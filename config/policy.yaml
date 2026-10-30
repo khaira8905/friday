@@ -90,6 +90,7 @@ tiers:
     - browser_submit
     - browser_fill_form
     - desktop_type
+    - close_app              # added 2026-10-31 at the user's request (Telegram /close is confirm-tier)
     - schedule_add
     - schedule_remove
     - send_file_to_phone

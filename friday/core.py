@@ -73,6 +73,7 @@ class Friday:
         self._queue: queue.Queue[Task] = queue.Queue()
         self.broker.listeners.append(lambda kind, data: self.emit("pending", kind=kind, data=data))
         self.on("tick", lambda **_: self._daily_routines())
+        self.on("tick", lambda **_: self.schedules.tick())
         if start_worker:
             threading.Thread(target=self._worker, daemon=True, name="friday-worker").start()
 
@@ -233,6 +234,15 @@ class Friday:
         if cmd == "status":
             return self.status_text()
         return ""
+
+    def enqueue(self, task: Task) -> None:
+        """Queue a task Friday started itself (schedules, daily routines); no user message echoed."""
+        self._queue.put(task)
+
+    @property
+    def schedules(self):
+        from friday.schedules import _get
+        return _get(self)
 
     # ---- routines ---------------------------------------------------------------------------
     @property

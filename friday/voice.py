@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 RATE = 16000
 SILENCE_RMS = 0.012
 SILENCE_STOP_S = 1.5
+HINDI_LOOKALIKES = {"ur", "pa", "sd", "ne", "mr"}
 
 
 def speakable(text: str) -> str:
@@ -75,8 +76,15 @@ class Voice:
         model = self.load()
         segments, info = model.transcribe(audio, beam_size=1, vad_filter=True, condition_on_previous_text=False)
         text = " ".join(s.text.strip() for s in segments).strip()
+        lang = info.language
+        if lang in HINDI_LOOKALIKES:
+            # Whisper often labels spoken Hindi/Hinglish as Urdu (Arabic script) or Punjabi; the user speaks
+            # Hindi, English or Hinglish, so decode again as Hindi to get Devanagari the fast path understands.
+            segments, _ = model.transcribe(audio, beam_size=1, vad_filter=True, condition_on_previous_text=False,
+                                           language="hi")
+            text, lang = " ".join(s.text.strip() for s in segments).strip(), "hi"
         self.last_used = time.time()
-        return text, info.language
+        return text, lang
 
     # ---- recording ---------------------------------------------------------------------------
     def toggle(self) -> None:

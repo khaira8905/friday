@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from friday import winshell
-from friday.policy import PolicyDenied, norm
+from friday.policy import PolicyDenied, norm, resolve
 from friday.tools.base import B, I, S, Assessment, ToolError, tool, untrusted
 
 if TYPE_CHECKING:
@@ -149,7 +149,8 @@ def _assess_write(args: dict, core: "Friday") -> Assessment:
 @tool("write_file", "Create a text file in Downloads\\Friday or Documents\\Friday.",
       {"path": S, "content": S, "overwrite": B}, ["path", "content"], assess=_assess_write)
 def write_file(args: dict, core: "Friday"):
-    p = core.policy.check_write(args["path"])
+    core.policy.check_write(args["path"])
+    p = resolve(args["path"])
     if os.path.exists(p) and not args.get("overwrite"):
         raise ToolError("file already exists; set overwrite to replace it")
     os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -163,16 +164,20 @@ def write_file(args: dict, core: "Friday"):
       assess=lambda a, c: (c.policy.check_write(a["path"]),
                            Assessment(tier="confirm", title="Create a folder", payload={"Folder": a["path"]}))[1])
 def make_folder(args: dict, core: "Friday"):
-    p = core.policy.check_write(args["path"])
+    core.policy.check_write(args["path"])
+    p = resolve(args["path"])
     os.makedirs(p, exist_ok=True)
     return f"Created {args['path']}"
 
 
 def _move_target(args: dict, core: "Friday") -> tuple[str, str]:
-    src = core.policy.check_read(args["src"])
-    dst = core.policy.check_write(args["dst"])
+    """Checked with case-folded paths; returned with the real letter case for the move itself."""
+    core.policy.check_read(args["src"])
+    core.policy.check_write(args["dst"])
+    src, dst = resolve(args["src"]), resolve(args["dst"])
     if os.path.isdir(dst):
-        dst = core.policy.check_write(os.path.join(dst, os.path.basename(src)))
+        dst = os.path.join(dst, os.path.basename(src))
+        core.policy.check_write(dst)
     return src, dst
 
 
@@ -199,8 +204,10 @@ def _rename_target(args: dict, core: "Friday") -> tuple[str, str]:
     name = args["new_name"].strip()
     if not name or any(ch in name for ch in '\\/:*?"<>|') or name in (".", ".."):
         raise PolicyDenied("new_name must be a plain file name")
-    src = core.policy.check_write(args["path"])
-    dst = core.policy.check_write(os.path.join(os.path.dirname(src), name))
+    core.policy.check_write(args["path"])
+    src = resolve(args["path"])
+    dst = os.path.join(os.path.dirname(src), name)
+    core.policy.check_write(dst)
     return src, dst
 
 
@@ -232,7 +239,8 @@ def _assess_recycle(args: dict, core: "Friday") -> Assessment:
 @tool("recycle_file", "Send a file or folder in the read zones to the Recycle Bin (never a permanent "
       "delete). Can be undone.", {"path": S}, ["path"], assess=_assess_recycle)
 def recycle_file(args: dict, core: "Friday"):
-    p = core.policy.check_read(args["path"])
+    core.policy.check_read(args["path"])
+    p = resolve(args["path"])
     winshell.recycle(p)
     core.undo.record("recycle", p)
     return f"Moved {args['path']} to the Recycle Bin"

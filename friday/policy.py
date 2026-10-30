@@ -34,7 +34,13 @@ def _freeze(x: Any) -> Any:
 
 
 def norm(path: str | os.PathLike) -> str:
-    """Absolute, junction/symlink-resolved, case-folded path. Refuses paths that could dodge checks."""
+    """Absolute, junction/symlink-resolved, case-folded path, for permission checks."""
+    return os.path.normcase(resolve(path))
+
+
+def resolve(path: str | os.PathLike) -> str:
+    """Like norm() but keeps the letter case, for the actual file operation after the checks passed.
+    Refuses paths that could dodge checks."""
     s = os.path.expandvars(os.path.expanduser(str(path))).strip().strip('"')
     if not s:
         raise PolicyDenied("empty path")
@@ -50,7 +56,7 @@ def norm(path: str | os.PathLike) -> str:
     drive, rest = os.path.splitdrive(real)
     # Win32 silently drops trailing dots and spaces ("C:\Windows." == "C:\Windows").
     parts = [p.rstrip(" .") or p for p in rest.split("\\")]
-    return os.path.normcase(drive + "\\".join(parts))
+    return drive + "\\".join(parts)
 
 
 def _under(p: str, base: str) -> bool:

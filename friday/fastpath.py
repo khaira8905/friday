@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable
 
+from friday import hindi
+
 if TYPE_CHECKING:
     from friday.core import Friday
 
@@ -20,7 +22,7 @@ _HINGLISH = re.compile(r"\b(kya|hai|hain|karo|kar do|kholo|khol do|chalao|badhao
 
 
 def clean(text: str) -> str:
-    t = text.strip()
+    t = hindi.to_hinglish(text.strip())   # Devanagari -> Hinglish so the patterns below match
     t = _PREFIX.sub("", t, count=1)
     t = _SUFFIX.sub("", t, count=1)
     return re.sub(r"\s+", " ", t).strip().lower()
@@ -44,7 +46,8 @@ _CONTROL = [
     ("resume", re.compile(r"/resume|resume|unpause|wapas shuru karo")),
     ("continue", re.compile(r"/continue|continue|done|i'?m done|ho gaya|ho gya|kar diya|carry on|go ahead")),
     ("undo", re.compile(r"undo(?: that| it| the last(?: one| action| change)?)?|undo(?: the)? last (\d+)(?: actions?| changes?| steps?)?|"
-                        r"wapas karo|undo karo")),
+                        r"(?:pichla |pichhla |last )?(?:kaam |wala )?(?:wapas|undo) karo|undo kar do|wapas kar do|"
+                        r"(?:pichle|pichhle|last) (\d+)(?: kaam| changes?)? (?:wapas|undo) karo")),
     ("usage", re.compile(r"/usage|usage|how many (?:calls|requests)(?: today)?|aaj kitni calls")),
     ("status", re.compile(r"/status|status")),
 ]

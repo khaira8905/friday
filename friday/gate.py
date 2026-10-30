@@ -64,6 +64,8 @@ class Gate:
             return finish("handoff", tier, core.handoff(h.reason, h.instruction), True)
         except ToolError as e:
             return finish("error", tier, f"Error: {e}", False)
+        except Exception as e:  # noqa: BLE001 — bad arguments etc.: refuse, and still log it
+            return finish("error", tier, f"Error: {type(e).__name__}: {e}", False)
 
         tier = tier_max(tier, a.tier)
         if gemini and name in (gem.get("confirm_tools") or ()):

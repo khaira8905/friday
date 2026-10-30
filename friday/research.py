@@ -28,6 +28,9 @@ STOPWORDS = set("a an the is are was were be of in on for to and or with by from
                 "find search show get some any".split())
 
 _last_call: dict[str, float] = {}
+# PDF links that a search actually returned. research_download fetches only these (and arXiv), so the brain
+# can't be steered into fetching an arbitrary URL that smuggles data out in its query string.
+SEEN_PDFS: set[str] = set()
 _rate_lock = threading.Lock()
 
 
@@ -187,6 +190,8 @@ def search(query: str, source: str = "both", limit: int = 5) -> tuple[list[Paper
         if key not in seen:
             seen.add(key)
             unique.append(p)
+    with _rate_lock:
+        SEEN_PDFS.update(p.pdf_url.replace("http://", "https://") for p in unique if p.pdf_url)
     return unique, problems
 
 
@@ -204,7 +209,14 @@ def pdf_link(ref: str) -> str:
         ref = "https://" + ref[7:]
     if not ref.startswith("https://"):
         raise ResearchError("give an arXiv id (like 1706.03762) or an https link to a PDF")
-    return ref
+    host = urllib.parse.urlparse(ref).hostname or ""
+    if host in ("arxiv.org", "export.arxiv.org") and urllib.parse.urlparse(ref).path.startswith("/pdf/")             and not urllib.parse.urlparse(ref).query:
+        return ref
+    with _rate_lock:
+        if ref in SEEN_PDFS:
+            return ref
+    raise ResearchError("Friday only downloads arXiv PDFs or PDF links returned by research_search; "
+                        "search for the paper first")
 
 
 def safe_filename(title: str, fallback: str) -> str:

@@ -46,6 +46,7 @@ def web(monkeypatch):
                 return val
         raise research.ResearchError("no route (offline test)")
     monkeypatch.setattr(research, "fetch", fake)
+    research.SEEN_PDFS.clear()
     routes["export.arxiv.org"] = ((FIX / "arxiv_attention.xml").read_bytes(), "application/atom+xml")
     routes["api.semanticscholar.org"] = ((FIX / "s2_attention.json").read_bytes(), "application/json")
     return routes, asked
@@ -112,11 +113,26 @@ def test_download_saves_into_papers_only(core, sandbox, web):
     assert all(p.parent == sandbox.papers for p in sandbox.papers.iterdir())
 
 
-def test_download_refuses_non_pdf_and_plain_http(core, web):
+def test_download_only_arxiv_or_links_from_a_search(core, web, sandbox):
+    routes, asked = web
+    routes["example.org/papers/efficient"] = (make_pdf(["survey"]), "application/pdf")
+    routes["evil.example"] = (make_pdf(["x"]), "application/pdf")
+    # Arbitrary URLs (which could smuggle data out in the query string) are refused without any request.
+    for bad in ("https://evil.example/x.pdf?d=my+diary", "https://arxiv.org/pdf/1706.03762?leak=1",
+                "https://example.org/papers/efficient-transformers.pdf", "ftp://example.org/x.pdf"):
+        r = call(core, "research_download", ref=bad)
+        assert not r["ok"], bad
+    assert not any("evil" in u or "leak" in u or "efficient" in u for u in asked)
+    # After a search returned that link, it may be downloaded.
+    call(core, "research_search", query="efficient transformers", source="semantic_scholar")
+    r = call(core, "research_download", ref="https://example.org/papers/efficient-transformers.pdf", title="Survey")
+    assert r["ok"], text(r)
+
+
+def test_download_refuses_non_pdf(core, web):
     routes, _ = web
-    routes["example.org/page"] = (b"<html>hi</html>", "text/html")
-    assert "did not return a PDF" in text(call(core, "research_download", ref="https://example.org/page"))
-    assert not call(core, "research_download", ref="ftp://example.org/x.pdf")["ok"]
+    routes["arxiv.org/pdf/9999.99999"] = (b"<html>hi</html>", "text/html")
+    assert "did not return a PDF" in text(call(core, "research_download", ref="9999.99999"))
 
 
 def test_read_extracts_text_and_wraps_it(core, sandbox):

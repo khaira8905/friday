@@ -132,6 +132,11 @@ def main() -> int:
         core.notify("Friday", "These hotkeys are taken by another app: " + ", ".join(failed))
     threading.Thread(target=lambda: core.audit.catch_up(core.usage.day), daemon=True).start()
     threading.Thread(target=ticker, args=(core, quit_event), daemon=True, name="friday-tick").start()
+    from friday import quit as quitmod
+    quit_handle = quitmod.create_event()   # `python -m friday.quit` sets it: a clean quit like tray → Quit
+    if quit_handle:
+        threading.Thread(target=lambda: (quitmod.wait(quit_handle), quit_all()), daemon=True,
+                         name="friday-quit").start()
     core.emit("started")
     try:
         quit_event.wait()

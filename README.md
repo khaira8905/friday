@@ -15,6 +15,7 @@ cd C:\Users\GURJASHAN\Friday
 | What | Command |
 |---|---|
 | Start Friday (no window; orb + tray icon appear) | `.venv\Scripts\pythonw -m friday` |
+| Quit a running Friday cleanly (same as tray → Quit) | `.venv\Scripts\python -m friday.quit` |
 | Chat in the terminal instead (for testing) | `.venv\Scripts\python -m friday.chat` |
 | Check its memory use | `.venv\Scripts\python -m friday.ramcheck` |
 | Run the tests | `.venv\Scripts\python -m pytest -q` |
@@ -120,7 +121,7 @@ Friday changes only when you ask Claude Code (the guardian) in this folder. Afte
 .venv\Scripts\python -m pytest -q                          # should all pass
 ```
 
-Then quit Friday from the tray and start it again. Every change is a git commit, so `git log` shows what
+Then quit Friday (tray → Quit, or `.venv\Scripts\python -m friday.quit`) and start it again. Every change is a git commit, so `git log` shows what
 changed and `git revert <commit>` undoes one.
 
 ## If something breaks

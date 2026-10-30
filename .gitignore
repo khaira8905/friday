@@ -1,0 +1,12 @@
+# Runtime data and personal content stay out of git
+.venv/
+.venv-clean/
+__pycache__/
+*.pyc
+.pytest_cache/
+logs/
+data/
+screens/
+escalations/
+_avg_/
+.claude/settings.local.json

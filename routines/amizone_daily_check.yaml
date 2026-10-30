@@ -1,0 +1,16 @@
+name: amizone_daily_check
+kind: smart
+description: Once a day, check Amizone for pending feedback forms and quizzes with due dates, and notify you.
+stop_before_submit: true
+model: haiku
+daily_at: "09:00"
+start_url: https://s.amizone.net/
+params: []
+prompt: |
+  Daily Amizone check (read only: do not fill, click submit or change anything).
+  1. Open Amizone. If it needs login, a handoff happens automatically; wait for it.
+  2. Look on the dashboard/notifications for pending faculty feedback forms and pending side quizzes,
+     with their due dates.
+  3. Call the notify tool once with title "Amizone" and a one-line summary, for example
+     "2 feedback forms (due 5 Nov), 1 quiz (due 3 Nov)" or "Nothing pending".
+  4. Reply with the same summary.

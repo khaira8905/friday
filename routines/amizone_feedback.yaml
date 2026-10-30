@@ -1,0 +1,22 @@
+name: amizone_feedback
+kind: smart
+description: Fill every pending Amizone faculty feedback form with your ratings and comments; you press submit.
+stop_before_submit: true
+model: sonnet
+start_url: https://s.amizone.net/
+params:
+  - name: rating
+    prompt: "Rating to give on every question (e.g. 5 = Excellent, or the option text)"
+  - name: comments
+    prompt: "Comment to write where a comment box exists"
+    default: "Good teaching, thank you."
+prompt: |
+  Fill my pending faculty feedback forms on Amizone.
+  1. Open Amizone. If it asks me to log in, a handoff will happen automatically; wait for it.
+  2. Find the Faculty Feedback section (it may be under a menu or a dashboard tile) and list the pending forms.
+  3. For each pending form, one at a time: set every rating question to "{rating}" (pick the option whose
+     text or value matches best) and type "{comments}" in each comment box. Use browser_fill_form so I can
+     check the values. Do not change anything else.
+  4. Do not press the final submit button on any form. If a form must be submitted before the next one
+     opens, stop there and tell me which faculty is ready for me to submit.
+  5. Finish with a short list: faculty names done, and anything you could not fill.

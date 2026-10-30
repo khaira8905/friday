@@ -1,0 +1,18 @@
+name: amizone_quizzes
+kind: smart
+description: Answer pending ungraded practice side quizzes on Amizone and stop on the review page so you can check and submit.
+stop_before_submit: true
+model: sonnet
+start_url: https://s.amizone.net/
+params: []
+prompt: |
+  These are ungraded practice side quizzes on Amizone. The user has confirmed they are ungraded practice
+  pieces, not graded assessments. If a quiz page says it is graded, counts towards marks, or is an exam,
+  stop and tell the user instead of answering it.
+  1. Open Amizone. If it asks for login, a handoff will happen automatically; wait for it.
+  2. Find the pending side quizzes and list them with their due dates.
+  3. For each pending quiz, one at a time: open it, read every question carefully, and choose or type the
+     answer you think is correct (use browser_fill_form / browser_click on the options).
+  4. Go to the review page if there is one and stop there. Do NOT press the final submit.
+  5. Report, per quiz: each question in short, the answer you chose, and how confident you are
+     (sure / likely / guess), so the user can check before submitting.

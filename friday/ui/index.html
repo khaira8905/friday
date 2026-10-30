@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Friday</title>
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body class="orb-mode">
+
+<div id="orb" title="Friday — click to open, drag the ring to move">
+  <div id="ring" class="pywebview-drag-region"></div>
+  <button id="core" aria-label="Open Friday"></button>
+  <span id="badge-pending" class="badge" hidden></span>
+  <span id="badge-gemini" class="badge gem" hidden>Gemini</span>
+</div>
+
+<div id="panel">
+  <header class="pywebview-drag-region">
+    <span class="title">Friday</span>
+    <select id="brain" title="Brain (only you can switch)">
+      <option value="claude">Claude</option>
+      <option value="gemini">Gemini</option>
+    </select>
+    <span class="spacer"></span>
+    <button id="tab-memory" class="ghost" title="Memories">Memory</button>
+    <button id="pause" class="ghost">Pause</button>
+    <button id="kill" class="danger" title="Stop everything (Ctrl+Shift+F12)">Kill</button>
+    <button id="collapse" class="ghost" title="Back to orb">&#8211;</button>
+  </header>
+
+  <div id="usage" title="Brain calls today"></div>
+  <div id="status"></div>
+
+  <div id="handoff" hidden>
+    <div id="handoff-text"></div>
+    <button id="continue">Continue</button>
+  </div>
+
+  <div id="pending"></div>
+
+  <div id="memory-view" hidden>
+    <input id="memory-q" placeholder="Search memories…">
+    <div id="memory-list"></div>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="attachments"></div>
+  <form id="composer" autocomplete="off">
+    <button type="button" id="mic" title="Push to talk (Ctrl+Alt+F)" hidden>&#127908;</button>
+    <textarea id="input" rows="1" placeholder="Ask Friday… (English, Hindi or Hinglish)"></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+</div>
+
+<script src="/ui/app.js"></script>
+</body>
+</html>

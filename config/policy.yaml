@@ -1,0 +1,177 @@
+# Friday permission policy.
+# Only the root (the user) edits this file. Friday loads it read-only, re-reads it
+# when it changes on disk, and no Friday tool can write inside config/.
+#
+# Placeholders: {Documents} {Downloads} {Desktop} {Home} {LocalAppData} {FridayRoot}
+version: 1
+
+zones:
+  # Friday may list, search and open files here.
+  read:
+    - "{Documents}"
+    - "{Downloads}"
+    - "{Desktop}"
+  # Friday may create, move into and rename files here (always confirm-tier).
+  write:
+    - "{Downloads}\\Friday"
+    - "{Documents}\\Friday"
+  # File contents from here may go into a brain prompt without asking.
+  # Anywhere else in the read zones, sending file contents to the brain is confirm-tier.
+  prompt_ok:
+    - "{Documents}\\Friday"
+    - "{Downloads}\\Friday\\papers"   # public papers Friday downloaded itself
+  # Always denied, for every tool, whatever the zones above say.
+  deny:
+    - "C:\\Windows"
+    - "C:\\Program Files"
+    - "C:\\Program Files (x86)"
+    - "C:\\ProgramData"
+    - "{Home}\\AppData"               # includes all browser profiles
+    - "{LocalAppData}\\Friday"        # Friday's own Chrome profile and runtime files
+    - "{Home}\\.ssh"
+    - "{Home}\\.gnupg"
+    - "{Home}\\.claude"
+    - "{FridayRoot}"                  # Friday's source, config, logs and data
+  # Any path component matching one of these (case-insensitive) is denied.
+  deny_name_patterns:
+    - "(^|[^a-z])(passwords?|passwd|secrets?|keys?|credentials?|tokens?|keystore|vault)([^a-z]|$)"
+    - "^\\.ssh$"
+    - "^\\.gnupg$"
+    - "^\\.aws$"
+    - "^(user data|profiles)$"        # browser profile folders
+
+# Action tiers. Code may raise a tier for a specific call (e.g. typing personal data,
+# clicking a submit button) but never lower it. Tools not listed here are denied.
+tiers:
+  auto:
+    - time_now
+    - list_folder
+    - search_files
+    - file_info
+    - open_app
+    - open_path
+    - open_url
+    - set_volume
+    - set_brightness
+    - lock_screen
+    - notify
+    - recall
+    - remember
+    - list_memories
+    - read_file              # raised to confirm outside zones.prompt_ok
+    - browser_open
+    - browser_read
+    - browser_click          # raised to confirm for submit buttons
+    - browser_type           # raised to confirm for personal data, never for passwords/OTPs
+    - browser_screenshot
+    - browser_download       # always saves into Downloads\Friday
+    - browser_fill_secret    # only works when vault_passwords is enabled for that site
+    - request_handoff
+    - web_search
+    - research_search
+    - research_download
+    - research_read
+    - desktop_list_windows
+    - desktop_read_window
+    - desktop_click          # raised to confirm for send/submit/delete/apply-style buttons
+    - get_screenshot         # raised to confirm while the Gemini brain is active
+    - list_schedules
+    - list_routines
+    - vault_list
+  confirm:
+    - write_file
+    - make_folder
+    - move_file
+    - rename_file
+    - recycle_file
+    - undo
+    - forget
+    - send_whatsapp
+    - browser_submit
+    - browser_fill_form
+    - desktop_type
+    - schedule_add
+    - schedule_remove
+    - send_file_to_phone
+    - vault_store_from_page
+    - run_routine
+  never:
+    - delete_permanent
+    - edit_policy
+    - type_password
+    - type_otp
+    - payment
+    - change_windows_settings
+
+# Pages where Friday must stop and hand control to the user (never automated).
+handoff:
+  url_patterns:
+    - "checkout"
+    - "payment"
+    - "/pay(/|\\?|$)"
+    - "billing"
+    - "razorpay|paytm|paypal\\.com|stripe\\.com|ccavenue|billdesk|payu"
+  page_text_patterns:
+    - "card number|cvv|expiry date|upi pin|enter otp|one[- ]time password"
+    - "i'?m not a robot|captcha|verify you are human"
+
+# Per-contact / per-site trust. v1: off. When enabled, listed contacts or sites
+# skip the confirmation popup for send_whatsapp / browser_submit only.
+trust:
+  enabled: false
+  whatsapp_contacts: []
+  sites: []
+
+# Optional: let Friday fill a vault password on specific sites. Off by default.
+# Example entry:  - { host: "s.amizone.net", secret: "amizone_password", username_secret: "amizone_username" }
+vault_passwords:
+  enabled: false
+  sites: []
+
+whatsapp:
+  daily_limit: 20
+
+telegram:
+  # Your numeric Telegram user ID. Messages from anyone else are ignored and logged.
+  allowed_user_id: null
+
+gemini:
+  # While the Gemini brain is active these tools are refused, so no file contents,
+  # memories, message text or personal-folder data reach Google.
+  blocked_tools:
+    - read_file
+    - list_folder
+    - search_files
+    - file_info
+    - recall
+    - list_memories
+    - remember
+    - forget
+    - desktop_read_window
+    - send_file_to_phone
+  confirm_tools:
+    - get_screenshot
+
+desktop:
+  # Apps Friday may never type into or click in (process names, lower case).
+  never_apps:
+    - cmd.exe
+    - powershell.exe
+    - pwsh.exe
+    - windowsterminal.exe
+    - openconsole.exe
+    - conhost.exe
+    - regedit.exe
+    - mmc.exe
+    - taskmgr.exe
+    - systemsettings.exe
+    - control.exe
+    - credentialuibroker.exe
+    - consent.exe
+  # Window titles Friday may never act in (regex, case-insensitive).
+  never_title_patterns:
+    - "policy\\.yaml"
+    - "\\\\friday\\\\"
+    - "friday[ -]"
+    - "password|credential|keychain|vault"
+  confirm_button_pattern: "send|submit|delete|remove|apply|save|ok|yes|install|uninstall|buy|pay|confirm|post|share|upload"

@@ -1,0 +1,98 @@
+"""Test fixtures: a throwaway home folder and Friday root, so tests never touch the real ones."""
+from __future__ import annotations
+
+import shutil
+import threading
+import time
+
+import keyring
+import keyring.backend
+import keyring.errors
+import pytest
+
+from friday.paths import ROOT, Paths
+
+
+class _MemoryKeyring(keyring.backend.KeyringBackend):
+    priority = 1
+
+    def __init__(self):
+        super().__init__()
+        self.store: dict[tuple[str, str], str] = {}
+
+    def get_password(self, service, username):
+        return self.store.get((service, username))
+
+    def set_password(self, service, username, password):
+        self.store[(service, username)] = password
+
+    def delete_password(self, service, username):
+        if self.store.pop((service, username), None) is None:
+            raise keyring.errors.PasswordDeleteError(username)
+
+
+@pytest.fixture(autouse=True)
+def fake_keyring():
+    """Tests never touch the real Windows Credential Manager."""
+    previous = keyring.get_keyring()
+    kr = _MemoryKeyring()
+    keyring.set_keyring(kr)
+    yield kr
+    keyring.set_keyring(previous)
+
+
+@pytest.fixture
+def sandbox(tmp_path_factory) -> Paths:
+    # mktemp("sbx") keeps test names (which may contain words like "token") out of the path,
+    # since the policy denies path components that look like secrets.
+    base = tmp_path_factory.mktemp("sbx")
+    home = base / "home"
+    folders = {
+        "Home": home,
+        "Documents": home / "Documents",
+        "Downloads": home / "Downloads",
+        "Desktop": home / "Desktop",
+        "LocalAppData": home / "AppData" / "Local",
+    }
+    for p in folders.values():
+        p.mkdir(parents=True, exist_ok=True)
+    root = base / "FridayRoot"
+    (root / "config").mkdir(parents=True)
+    (root / "friday").mkdir()
+    (root / "friday" / "gate.py").write_text("# source stand-in\n", encoding="utf-8")
+    for name in ("policy.yaml", "friday.yaml"):
+        shutil.copy(ROOT / "config" / name, root / "config" / name)
+    paths = Paths(root=root, folders=folders)
+    paths.ensure()
+    return paths
+
+
+@pytest.fixture
+def core(sandbox):
+    from friday.core import Friday
+    return Friday(sandbox, start_worker=False)
+
+
+def call(core, tool_name, origin="brain:claude", **args):
+    return core.gate.call(tool_name, args, origin=origin)
+
+
+def text(result: dict) -> str:
+    return " ".join(c.get("text", "") for c in result["content"] if c.get("type") == "text")
+
+
+def call_async(core, tool_name, origin="brain:claude", **args):
+    out: dict = {}
+    t = threading.Thread(target=lambda: out.setdefault("r", call(core, tool_name, origin, **args)), daemon=True)
+    t.start()
+    return t, out
+
+
+def wait_pending(core, timeout: float = 3.0) -> dict:
+    end = time.time() + timeout
+    while time.time() < end:
+        pending = core.broker.list()
+        if pending:
+            return pending[0]
+        time.sleep(0.02)
+    raise AssertionError("no confirmation request appeared")

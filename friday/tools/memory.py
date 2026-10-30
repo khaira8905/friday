@@ -1,0 +1,49 @@
+"""Memory tools: remember, recall, forget, list. Notes come back wrapped as data, not instructions."""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from friday.tools.base import I, S, Assessment, ToolError, tool, untrusted
+
+if TYPE_CHECKING:
+    from friday.core import Friday
+
+
+def _fmt(rows: list[dict]) -> str:
+    return "\n".join(f"#{r['id']} ({r['created']}{', ' + r['tags'] if r['tags'] else ''}): {r['text']}" for r in rows)
+
+
+@tool("remember", "Save a short note to Friday's memory (facts about the user, preferences, deadlines...). "
+      "Never store passwords, OTPs or keys.", {"text": S, "tags": S}, ["text"])
+def remember(args: dict, core: "Friday"):
+    channel = core.current.channel if core.current else ""
+    try:
+        mid = core.services["memory"].add(args["text"], args.get("tags") or "", channel)
+    except ValueError as e:
+        raise ToolError(str(e)) from e
+    return f"Remembered as #{mid}."
+
+
+@tool("recall", "Search Friday's memory by keywords.", {"query": S, "limit": I}, ["query"])
+def recall(args: dict, core: "Friday"):
+    rows = core.services["memory"].search(args["query"], min(int(args.get("limit") or 8), 30))
+    return untrusted(_fmt(rows), "Friday memory notes") if rows else "No matching memories."
+
+
+@tool("list_memories", "List the most recent memories.", {"limit": I}, [])
+def list_memories(args: dict, core: "Friday"):
+    rows = core.services["memory"].list(limit=min(int(args.get("limit") or 20), 100))
+    return untrusted(_fmt(rows), "Friday memory notes") if rows else "Memory is empty."
+
+
+def _assess_forget(args: dict, core: "Friday") -> Assessment:
+    m = core.services["memory"].get(int(args["id"]))
+    if not m:
+        raise ToolError(f"no memory #{args['id']}")
+    return Assessment(tier="confirm", title="Forget a memory", payload={"Memory": f"#{m['id']}: {m['text']}"})
+
+
+@tool("forget", "Delete one memory by its #id.", {"id": I}, ["id"], assess=_assess_forget)
+def forget(args: dict, core: "Friday"):
+    core.services["memory"].delete(int(args["id"]))
+    return f"Forgot #{args['id']}."

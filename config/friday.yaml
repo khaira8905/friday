@@ -1,0 +1,44 @@
+# Friday settings (not permissions). Only the user edits this file.
+
+brain:
+  default: claude
+  claude_simple_model: haiku
+  claude_complex_model: sonnet
+  gemini_model: gemini-flash-latest
+  session_idle_minutes: 30        # start a fresh claude session after this much quiet
+  usage_warn:                     # warn when a day's calls pass these counts
+    haiku: 60
+    sonnet: 20
+    gemini: 200
+
+browser:
+  idle_close_minutes: 5
+
+voice:
+  whisper_model: base             # tiny or base
+  unload_after_minutes: 2
+  max_record_seconds: 20
+
+hotkeys:
+  kill: "ctrl+shift+f12"
+  push_to_talk: "ctrl+alt+f"
+  screen_question: "ctrl+alt+s"
+
+screens:
+  keep_hours: 24
+
+# Short names for the fast path "open X". Anything else is looked up in the Start menu.
+apps:
+  notepad: notepad.exe
+  calculator: calc.exe
+  calc: calc.exe
+  explorer: explorer.exe
+  file explorer: explorer.exe
+  paint: mspaint.exe
+  chrome: chrome
+  edge: msedge
+  vs code: code
+  vscode: code
+  code: code
+  settings: "ms-settings:"
+  task manager: taskmgr.exe

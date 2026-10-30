@@ -1,0 +1,146 @@
+"""Rule-based fast path: simple local commands handled with no brain call at all.
+
+`control()` recognises commands about Friday itself (switch brain, stop, pause, undo...).
+`match()` recognises simple local actions and maps them to a tool call.
+Both understand common English, Hindi and Hinglish phrasings.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Callable
+
+if TYPE_CHECKING:
+    from friday.core import Friday
+
+_PREFIX = re.compile(r"^(?:(?:hey|hi|ok|okay|ae|arre)\s+)?(?:friday)?[\s,!.:]*(?:please|plz|pls|zara|jaldi)?\s*", re.I)
+_SUFFIX = re.compile(r"[\s,]*(?:please|plz|pls|na|yaar|friday|for me|abhi)?[\s.!?।]*$", re.I)
+_HINGLISH = re.compile(r"\b(kya|hai|hain|karo|kar do|kholo|khol do|chalao|badhao|kam|ghatao|baje|aaj|"
+                       r"batao|band|awaaz|abhi|mera|meri|mujhe|wapas|ruko|ho gaya)\b|[ऀ-ॿ]", re.I)
+
+
+def clean(text: str) -> str:
+    t = text.strip()
+    t = _PREFIX.sub("", t, count=1)
+    t = _SUFFIX.sub("", t, count=1)
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+
+def is_hinglish(text: str) -> bool:
+    return bool(_HINGLISH.search(text))
+
+
+# ---- control commands ------------------------------------------------------------------------
+_CONTROL = [
+    ("record", re.compile(r"record(?: a)?(?: new)? routine ([a-z][a-z0-9_]{1,40})(?: (?:at|on|from) (\S+))?")),
+    ("stop_recording", re.compile(r"stop recording|recording (?:band|stop) karo|save (?:the )?recording")),
+    ("routine", re.compile(r"(?:run|start|do)(?: the| my)? routine ([a-z][a-z0-9_]{1,40})(?:\s.*)?|"
+                           r"routine ([a-z][a-z0-9_]{1,40}) chalao(?:\s.*)?")),
+    ("brain", re.compile(r"(?:/brain\s+|(?:switch|change)(?: the)?(?: brain| model)?(?: to| over to)?\s+|use\s+)"
+                         r"(gemini|claude)(?: brain| instead| now)?|(gemini|claude)(?: pe| par)?(?: switch karo| use karo| chalao)")),
+    ("kill", re.compile(r"/stop|stop(?: it| that| now| everything| the task)?|kill(?: it| switch)?|abort|"
+                        r"cancel(?: it| that| everything)?|ruko|ruk jao|band karo|bas karo|रुको")),
+    ("pause", re.compile(r"/pause|pause(?: friday)?")),
+    ("resume", re.compile(r"/resume|resume|unpause|wapas shuru karo")),
+    ("continue", re.compile(r"/continue|continue|done|i'?m done|ho gaya|ho gya|kar diya|carry on|go ahead")),
+    ("undo", re.compile(r"undo(?: that| it| the last(?: one| action| change)?)?|undo(?: the)? last (\d+)(?: actions?| changes?| steps?)?|"
+                        r"wapas karo|undo karo")),
+    ("usage", re.compile(r"/usage|usage|how many (?:calls|requests)(?: today)?|aaj kitni calls")),
+    ("status", re.compile(r"/status|status")),
+]
+
+
+def control(text: str) -> tuple[str, str] | None:
+    t = clean(text)
+    for name, rx in _CONTROL:
+        m = rx.fullmatch(t)
+        if m:
+            arg = next((g for g in m.groups() if g), "") if m.groups() else ""
+            return name, arg
+    return None
+
+
+# ---- local actions ---------------------------------------------------------------------------
+@dataclass
+class Intent:
+    tool: str
+    args: dict
+    reply: Callable[[dict, bool], str]   # (gate result, hinglish) -> reply text
+
+
+def _text(res: dict) -> str:
+    return " ".join(c.get("text", "") for c in res.get("content", []) if c.get("type") == "text")
+
+
+def _simple(en: str, hi: str) -> Callable[[dict, bool], str]:
+    def reply(res: dict, hinglish: bool) -> str:
+        if not res["ok"]:
+            return _text(res)
+        return hi if hinglish else en
+    return reply
+
+
+def _echo(res: dict, hinglish: bool) -> str:
+    return _text(res)
+
+
+_TIME = re.compile(r"(?:what(?:'s| is) the time(?: now)?|what time is it(?: now)?|time(?: kya hai| kya ho raha hai| batao)?|"
+                   r"(?:abhi )?kitne baje(?: hain| hai)?(?: abhi)?|(?:abhi )?time kya hai|samay kya hai|टाइम क्या है|समय क्या है)")
+_DATE = re.compile(r"(?:what(?:'s| is) (?:the |today'?s )?date(?: today)?|what day is (?:it|today)|today'?s date|"
+                   r"aaj (?:ki )?(?:date|tarikh|tareekh)(?: kya hai)?|aaj kya (?:din|date|tarikh) hai|आज की तारीख क्या है)")
+_VOL_UP = re.compile(r"(?:turn |increase |raise )?(?:the )?volume up|(?:increase|raise) (?:the )?volume|louder|"
+                     r"volume (?:badhao|badha do|tez karo|up)|awaaz (?:badhao|badha do|tez karo)")
+_VOL_DOWN = re.compile(r"(?:turn |decrease |lower )?(?:the )?volume down|(?:decrease|lower|reduce) (?:the )?volume|quieter|"
+                       r"volume (?:kam karo|kam kar do|ghatao|down)|awaaz (?:kam karo|kam kar do|dheere karo)")
+_MUTE = re.compile(r"(?:un)?mute(?: the)?(?: volume| sound| audio)?|mute karo|awaaz band karo|sound band karo")
+_VOL_SET = re.compile(r"(?:set )?(?:the )?volume(?: to| at| par| pe)? (\d{1,3})(?: ?%| percent)?(?: kar do| karo)?")
+_BRIGHT = re.compile(r"(?:set )?(?:the )?(?:screen )?brightness(?: to| at| par| pe)? (\d{1,3})(?: ?%| percent)?(?: kar do| karo)?")
+_LOCK = re.compile(r"lock(?: the| my)? (?:screen|computer|pc|laptop|system)|lock it|(?:screen|laptop) lock(?: karo| kar do)?|lock karo")
+_URL = re.compile(r"(?:open|go to|visit|kholo)\s+((?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*"
+                  r"\.(?:com|org|net|in|io|edu|ai|dev|co|gov|me|app|ac\.in|co\.in)(?:/\S*)?)(?: kholo| khol do)?")
+_FOLDER = re.compile(r"(?:open|show)(?: my| the)? (downloads|documents|desktop)(?: folder)?|"
+                     r"(downloads|documents|desktop)(?: folder)? (?:kholo|khol do|dikhao)")
+_APP = re.compile(r"(?:open|launch|start|run)\s+(?:the |my )?([a-z0-9][a-z0-9 .+'-]{0,30}?)(?: app)?|"
+                  r"([a-z0-9][a-z0-9 .+'-]{0,30}?) (?:kholo|khol do|chalao|chala do|start karo|open karo)")
+_NOT_APP = re.compile(r"\b(and|then|aur|phir|website|site|page|file|tab|link|email|mail|message|whatsapp|"
+                      r"folder|amizone|search|google|youtube)\b")
+
+
+def match(text: str, core: "Friday | None" = None) -> Intent | None:
+    t = clean(text)
+    if _TIME.fullmatch(t):
+        return Intent("time_now", {}, lambda r, h: (f"Abhi {_text(r).split(', ')[-1]} ho rahe hain." if h
+                                                     else f"It's {_text(r).split(', ')[-1]}.") if r["ok"] else _text(r))
+    if _DATE.fullmatch(t):
+        return Intent("time_now", {}, lambda r, h: (f"Aaj {_text(r).split(', ')[0]} hai." if h
+                                                     else f"Today is {_text(r).split(', ')[0]}.") if r["ok"] else _text(r))
+    if m := _VOL_SET.fullmatch(t):
+        return Intent("set_volume", {"action": "set", "level": int(m.group(1))}, _echo)
+    if _VOL_UP.fullmatch(t):
+        return Intent("set_volume", {"action": "up"}, _simple("Volume up.", "Volume badha diya."))
+    if _VOL_DOWN.fullmatch(t):
+        return Intent("set_volume", {"action": "down"}, _simple("Volume down.", "Volume kam kar diya."))
+    if _MUTE.fullmatch(t):
+        return Intent("set_volume", {"action": "mute"}, _simple("Toggled mute.", "Mute toggle kar diya."))
+    if m := _BRIGHT.fullmatch(t):
+        return Intent("set_brightness", {"level": int(m.group(1))}, _echo)
+    if _LOCK.fullmatch(t):
+        return Intent("lock_screen", {}, _simple("Locked.", "Lock kar diya."))
+    if m := _URL.fullmatch(t):
+        url = m.group(1)
+        if not url.startswith("http"):
+            url = "https://" + url
+        return Intent("open_url", {"url": url}, _simple(f"Opened {url}.", f"{url} khol diya."))
+    if m := _FOLDER.fullmatch(t):
+        which = (m.group(1) or m.group(2)).title()
+        if core is None:
+            return Intent("open_path", {"path": which}, _echo)
+        return Intent("open_path", {"path": str(core.paths.folders[which])},
+                      _simple(f"Opened {which}.", f"{which} khol diya."))
+    if (m := _APP.fullmatch(t)) and core is not None:
+        name = (m.group(1) or m.group(2) or "").strip()
+        if name and len(name.split()) <= 4 and not _NOT_APP.search(name):
+            from friday.tools.system import find_app
+            if find_app(name, core):
+                return Intent("open_app", {"name": name}, _simple(f"Opened {name}.", f"{name} khol diya."))
+    return None

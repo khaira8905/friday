@@ -88,6 +88,11 @@ def main() -> int:
         core.services["voice"] = Voice(core)   # registers Ctrl+Alt+F via the "hotkeys" event below
     except ImportError as e:
         print(f"voice disabled: {e}", file=sys.stderr)
+    try:
+        from friday.screen import ScreenQuestions
+        core.services["screen"] = ScreenQuestions(core)   # registers Ctrl+Alt+S, deletes old screenshots
+    except ImportError as e:
+        print(f"screen questions disabled: {e}", file=sys.stderr)
 
     def refresh_orb(**_) -> None:
         pending = len(core.broker.list())

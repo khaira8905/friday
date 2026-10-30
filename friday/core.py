@@ -66,6 +66,7 @@ class Friday:
         self._lock = threading.RLock()
         self._listeners: dict[str, list[Callable[..., Any]]] = {}
         self.handoff_info: dict | None = None
+        self.pending_screens: list[str] = []      # Ctrl+Alt+S captures waiting for the next message
         self._handoff_done = threading.Event()
         self.services: dict[str, Any] = {"memory": Memory(self.paths.data / "memory.db"),
                                          "vault": Vault(self.state)}
@@ -135,7 +136,13 @@ class Friday:
     # ---- tasks ------------------------------------------------------------------------------
     def submit(self, text: str, channel: str = "desktop", voice: bool = False,
                attachments: list[str] | None = None, flags: dict | None = None) -> Task:
-        task = Task(text=text, channel=channel, voice=voice, attachments=attachments or [], flags=flags or {})
+        attachments = list(attachments or [])
+        if channel in ("desktop", "terminal") and self.pending_screens:
+            attachments += self.pending_screens
+            self.pending_screens = []
+        from friday.screen import valid_name
+        attachments = [a for a in dict.fromkeys(attachments) if valid_name(a)]
+        task = Task(text=text, channel=channel, voice=voice, attachments=attachments, flags=flags or {})
         self.say(text, channel, role="user")
         c = fastpath.control(text)
         # Control commands act immediately, even while another task is running.

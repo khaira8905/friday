@@ -183,6 +183,7 @@ def api_state(core: "Friday") -> dict:
         "last_id": core.messages[-1]["id"] if core.messages else 0,
         "features": [k for k in core.services if k != "http"],
         "recording": bool(getattr(core.services.get("voice"), "recording", False)),
+        "screens": list(core.pending_screens),
     }
 
 

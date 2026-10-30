@@ -225,6 +225,7 @@ async function poll() {
   try {
     state = await api("/api/state");
     renderState(state);
+    for (const s of state.screens || []) window.fridayAttach(s);
     if (state.last_id > lastId) {
       const r = await api("/api/messages?since=" + lastId);
       for (const m of r.messages) { addMessage(m); lastId = Math.max(lastId, m.id); }

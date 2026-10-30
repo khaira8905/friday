@@ -1,0 +1,12 @@
+{"total": 81234, "offset": 0, "next": 2, "data": [
+ {"paperId": "204e3073870fae3d05bcbc2f6a8e263d9b72e776", "externalIds": {"DBLP": "conf/nips/VaswaniSPUJGKP17", "MAG": "2963403868", "ArXiv": "1706.03762", "CorpusId": 13756489},
+  "url": "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776", "title": "Attention is All you Need",
+  "venue": "Neural Information Processing Systems", "year": 2017, "citationCount": 150000,
+  "openAccessPdf": {"url": "", "status": null}, "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.",
+  "authors": [{"authorId": "40348417", "name": "Ashish Vaswani"}, {"authorId": "1846258", "name": "Noam M. Shazeer"}]},
+ {"paperId": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b", "externalIds": {"DOI": "10.1000/example.2020.1", "CorpusId": 1},
+  "url": "https://www.semanticscholar.org/paper/0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b", "title": "A Survey of Efficient Transformers",
+  "venue": "ACM Computing Surveys", "year": 2022, "citationCount": 1200,
+  "openAccessPdf": {"url": "https://example.org/papers/efficient-transformers.pdf", "status": "GREEN"}, "abstract": null,
+  "authors": [{"authorId": "2", "name": "Yi Tay"}]}
+]}

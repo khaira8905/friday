@@ -30,6 +30,10 @@ class Usage:
         with self._lock:
             return dict(self._data.get(date.today().isoformat(), {}))
 
+    def day(self, d) -> dict[str, int]:
+        with self._lock:
+            return dict(self._data.get(d.isoformat(), {}))
+
     def summary(self) -> str:
         t = self.today()
         if not t:

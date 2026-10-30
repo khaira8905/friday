@@ -37,7 +37,7 @@ def ticker(core: Friday, stop: threading.Event) -> None:
     while not stop.wait(30):
         core.policy.maybe_reload()
         if date.today() != last_day:
-            core.audit.write_daily_summary(last_day)
+            core.audit.write_daily_summary(last_day, core.usage.day(last_day))
             last_day = date.today()
         core.emit("tick")
 
@@ -130,6 +130,7 @@ def main() -> int:
     failed = hotkeys.wait_ready()
     if failed:
         core.notify("Friday", "These hotkeys are taken by another app: " + ", ".join(failed))
+    threading.Thread(target=lambda: core.audit.catch_up(core.usage.day), daemon=True).start()
     threading.Thread(target=ticker, args=(core, quit_event), daemon=True, name="friday-tick").start()
     core.emit("started")
     try:

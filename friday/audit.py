@@ -5,7 +5,7 @@ import json
 import re
 import threading
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -78,9 +78,9 @@ class Audit:
     def tail(self, n: int = 20) -> list[dict]:
         return self.records()[-n:]
 
-    def write_daily_summary(self, day: date) -> Path | None:
+    def write_daily_summary(self, day: date, usage: dict | None = None) -> Path | None:
         recs = self.records(day)
-        if not recs:
+        if not recs and not usage:
             return None
         path = self.dir / "daily" / f"{day.isoformat()}.md"
         if path.exists():
@@ -90,7 +90,8 @@ class Audit:
         lines = [f"# Friday daily summary — {day.isoformat()}", "",
                  f"- Tool calls: {len(recs)}",
                  "- Decisions: " + ", ".join(f"{k} {v}" for k, v in decisions.most_common()),
-                 "- Tools: " + ", ".join(f"{k} {v}" for k, v in tools.most_common()), ""]
+                 "- Tools: " + ", ".join(f"{k} {v}" for k, v in tools.most_common()),
+                 "- Brain calls: " + (", ".join(f"{k} {v}" for k, v in sorted((usage or {}).items())) or "none"), ""]
         notable = [r for r in recs if r["decision"] in ("approved", "rejected", "denied", "error", "handoff")]
         if notable:
             lines += ["## Notable", ""]
@@ -98,3 +99,13 @@ class Audit:
                 lines.append(f"- {r['time'][11:16]} `{r['tool']}` {r['decision']}: {r['result'][:140]}")
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
+
+    def catch_up(self, usage_for, days: int = 7) -> list[Path]:
+        """Writes summaries for recent days that have none (the laptop was off or asleep at midnight)."""
+        out = []
+        for i in range(days, 0, -1):
+            d = date.today() - timedelta(days=i)
+            p = self.write_daily_summary(d, usage_for(d))
+            if p:
+                out.append(p)
+        return out

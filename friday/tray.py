@@ -35,6 +35,8 @@ class Tray:
                                  checked=lambda _: core.brain_name == "gemini", radio=True),
             )),
             pystray.MenuItem("Logs", lambda: os.startfile(core.paths.logs)),
+            pystray.MenuItem("Unlock phone remote", self._unlock_phone,
+                             visible=lambda _: bool(core.state.get("telegram_locked"))),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit Friday", lambda: self.on_quit()),
         )
@@ -49,6 +51,12 @@ class Tray:
         msg = self.core.switch_brain(name)
         self.core.say(msg)
         self._notify("Friday", msg)
+
+    def _unlock_phone(self) -> None:
+        from friday.telegram.pin import PinGuard
+        PinGuard(self.core).unlock()
+        self.core.say("Phone remote unlocked.")
+        self._notify("Friday", "Phone remote unlocked.")
 
     def _notify(self, title: str, text: str) -> None:
         try:

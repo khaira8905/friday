@@ -1,0 +1,94 @@
+"""Phone-remote PIN: 4 digits, stored in the vault only as a salted PBKDF2-SHA256 hash (`telegram_pin_hash`).
+
+After MAX_FAILURES wrong PINs in a row, every remote command is locked until the user unlocks it on the
+laptop (tray "Unlock phone remote", or `python -m friday.telegram unlock`). The lock lives in
+data/state.json, so restarting Friday does not clear it.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from friday.core import Friday
+
+SECRET = "telegram_pin_hash"
+ITERATIONS = 300_000
+MAX_FAILURES = 5
+PIN_RX = re.compile(r"^\d{4}$")
+
+
+def make_hash(pin: str) -> str:
+    if not PIN_RX.match(pin or ""):
+        raise ValueError("the PIN must be exactly 4 digits")
+    salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, ITERATIONS)
+    return f"pbkdf2_sha256${ITERATIONS}${salt.hex()}${dk.hex()}"
+
+
+def check_hash(pin: str, stored: str) -> bool:
+    try:
+        algo, iters, salt, want = stored.split("$")
+        if algo != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac("sha256", (pin or "").encode(), bytes.fromhex(salt), int(iters))
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(dk.hex(), want)
+
+
+class PinGuard:
+    def __init__(self, core: "Friday"):
+        self.core = core
+
+    @property
+    def vault(self):
+        return self.core.services["vault"]
+
+    def is_set(self) -> bool:
+        return self.vault.has(SECRET)
+
+    def set_pin(self, pin: str) -> None:
+        self.vault.set(SECRET, make_hash(pin))
+        self.unlock("pin changed")
+
+    @property
+    def locked(self) -> bool:
+        return bool(self.core.state.get("telegram_locked"))
+
+    @property
+    def failures(self) -> int:
+        return int(self.core.state.get("telegram_pin_failures") or 0)
+
+    def check(self, pin: str) -> tuple[bool, str]:
+        """(ok, message). Every failure is logged; the fifth locks the remote."""
+        if self.locked:
+            return False, "The phone remote is locked. Unlock it on the laptop (tray menu → Unlock phone remote)."
+        stored = self.vault.get(SECRET)
+        if not stored:
+            return False, "No PIN is set yet. Run the setup wizard on the laptop."
+        if PIN_RX.match(pin or "") and check_hash(pin, stored):
+            self.core.state.set("telegram_pin_failures", 0)
+            return True, ""
+        n = self.failures + 1
+        self.core.state.set("telegram_pin_failures", n)
+        self.core.audit.log("telegram_pin_failed", {"attempt": n}, "-", "denied", "wrong PIN", origin="phone",
+                            channel="phone")
+        if n >= MAX_FAILURES:
+            self.core.state.set("telegram_locked", True)
+            self.core.emit("state")
+            self.core.audit.log("telegram_locked", {"failures": n}, "-", "denied", "remote locked after wrong PINs",
+                                origin="phone", channel="phone")
+            self.core.notify("Friday", f"Phone remote locked after {n} wrong PINs. Unlock it from the tray menu.")
+            self.core.say(f"Phone remote locked after {n} wrong PINs. Unlock it from the tray menu if it was you.")
+            return False, "Wrong PIN. The phone remote is now locked; unlock it on the laptop."
+        return False, f"Wrong PIN ({MAX_FAILURES - n} tries left before the remote locks)."
+
+    def unlock(self, why: str = "unlocked on the laptop") -> None:
+        self.core.state.set("telegram_locked", False)
+        self.core.state.set("telegram_pin_failures", 0)
+        self.core.audit.log("telegram_unlocked", {}, "-", "user", why, origin="user")
+        self.core.emit("state")

@@ -78,6 +78,7 @@ tiers:
     - list_schedules
     - list_routines
     - vault_list
+    - send_screen_to_phone   # added 2026-10-31 at the user's request: /screen, PIN-gated, no brain can call it
   confirm:
     - write_file
     - make_folder

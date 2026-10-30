@@ -40,6 +40,12 @@ class Gate:
         if core.paused and origin != "user":
             return finish("denied", "-", "Friday is paused by the user.", False)
 
+        # A brain may only call tools offered to it, even if it guesses another tool's name.
+        if (origin.startswith("brain:claude") and not tool.claude) or \
+                (origin.startswith("brain:gemini") and not tool.gemini) or \
+                (origin.startswith("brain:") and not origin.startswith(("brain:claude", "brain:gemini"))):
+            return finish("denied", "never", f"Denied: '{name}' is not available to the brain.", False)
+
         tier = policy.tool_tier(name)
         if tier == "never":
             return finish("denied", tier, f"Denied: '{name}' is never allowed by policy.", False)

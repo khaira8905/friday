@@ -93,6 +93,12 @@ def main() -> int:
         core.services["screen"] = ScreenQuestions(core)   # registers Ctrl+Alt+S, deletes old screenshots
     except ImportError as e:
         print(f"screen questions disabled: {e}", file=sys.stderr)
+    try:
+        from friday.telegram import start_remote
+        if start_remote(core) is None:
+            print("phone remote off (run: python -m friday.telegram.setup)", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001 — the remote is optional; Friday runs without it
+        print(f"phone remote disabled: {e}", file=sys.stderr)
 
     def refresh_orb(**_) -> None:
         pending = len(core.broker.list())

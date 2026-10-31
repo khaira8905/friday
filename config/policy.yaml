@@ -79,7 +79,17 @@ tiers:
     - list_routines
     - vault_list
     - send_screen_to_phone   # added 2026-10-31 at the user's request: /screen, PIN-gated, no brain can call it
+    # Gmail (added 2026-11-01 at the user's request). label/archive/mark are raised to confirm for >10 emails.
+    - gmail_search
+    - gmail_read_thread
+    - gmail_summary
+    - gmail_draft            # saves to Drafts; nothing is sent
+    - gmail_label
+    - gmail_archive
+    - gmail_mark
   confirm:
+    - gmail_send             # added 2026-11-01: shows To, Cc, subject and the full body
+    - gmail_trash            # added 2026-11-01: Trash only; no permanent-delete scope is ever requested
     - write_file
     - make_folder
     - move_file
@@ -151,6 +161,16 @@ gemini:
     - forget
     - desktop_read_window
     - send_file_to_phone
+    # Email never goes to Gemini (added 2026-11-01 at the user's request)
+    - gmail_search
+    - gmail_read_thread
+    - gmail_summary
+    - gmail_draft
+    - gmail_send
+    - gmail_label
+    - gmail_archive
+    - gmail_mark
+    - gmail_trash
   confirm_tools:
     - get_screenshot
   # Added 2026-11-01, approved by the user: window titles (which can name files, chats and pages)

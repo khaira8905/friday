@@ -113,6 +113,8 @@ def main(argv: list[str]) -> int:
     state = State(Paths().data / "state.json")
     vault = Vault(state)
     print(__doc__)
+    if "--imap" in argv:
+        return imap_setup(label, state, vault)
     raw = vault.get(CLIENT_SECRET)
     if not raw:
         print(STEPS)
@@ -141,12 +143,42 @@ def main(argv: list[str]) -> int:
         print(f"You signed in as {email}, but '{label}' is {hint}. Nothing was saved; run it again.")
         return 1
     vault.set(accounts.secret_name(label), refresh)
-
-    class _Core:   # enough of Friday for the registry helpers
-        def __init__(self):
-            self.state, self.services = state, {"vault": vault}
-    accounts.add(_Core(), label, email)
+    accounts.add(_Core(state, vault), label, email, backend="oauth")
+    signed = dict(state.get("gmail_signed_in") or {})
+    signed[label] = time.time()          # the day-6 re-sign-in reminder counts from here
+    state.set("gmail_signed_in", signed)
     print(f"Done: '{label}' = {email}. Restart Friday, then try 'summarise my {label} mail'.")
+    return 0
+
+
+class _Core:   # enough of Friday for the registry helpers
+    def __init__(self, state, vault):
+        self.state, self.services = state, {"vault": vault}
+
+
+def imap_setup(label: str, state, vault) -> int:
+    """Switch an account to IMAP/SMTP with a Google app password (entered hidden; stored only in the vault)."""
+    import getpass
+
+    from friday.gmail import accounts
+    from friday.gmail.api import GmailError
+    from friday.gmail.imap import ImapGmail
+    known = {a["label"]: a.get("email", "") for a in state.get("gmail_accounts") or []}
+    address = known.get(label) or input(f"Gmail address for '{label}': ").strip().lower()
+    print(f"IMAP/SMTP for '{label}' ({address}). Create an app password at https://myaccount.google.com/apppasswords "
+          "(2-Step Verification must be on). Type it below; nothing will show while you type.")
+    pw = getpass.getpass("App password (hidden): ").replace(" ", "").strip()
+    if len(pw) != 16 or not pw.isalpha():
+        print("Google app passwords are 16 letters. Nothing was saved.")
+        return 1
+    try:
+        ImapGmail(address, lambda: pw).label_info("INBOX")
+    except GmailError as e:
+        print(f"Couldn't sign in to Gmail IMAP: {e}. Nothing was saved.")
+        return 1
+    vault.set(accounts.app_password_name(label), pw)
+    accounts.add(_Core(state, vault), label, address, backend="imap")
+    print(f"Done: '{label}' now uses IMAP/SMTP (no weekly re-sign-in). Restart Friday.")
     return 0
 
 

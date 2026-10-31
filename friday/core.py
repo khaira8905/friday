@@ -79,6 +79,7 @@ class Friday:
         self.broker.listeners.append(lambda kind, data: self.emit("pending", kind=kind, data=data))
         self.on("tick", lambda **_: self._daily_routines())
         self.on("tick", lambda **_: self.schedules.tick())
+        self.on("tick", lambda **_: self._gmail_reminders())
         if start_worker:
             threading.Thread(target=self._worker, daemon=True, name="friday-worker").start()
 
@@ -271,6 +272,10 @@ class Friday:
         if cmd == "status":
             return self.status_text()
         return ""
+
+    def _gmail_reminders(self) -> None:
+        from friday.gmail import reminders
+        reminders.check(self)
 
     def enqueue(self, task: Task) -> None:
         """Queue a task Friday started itself (schedules, daily routines); no user message echoed."""

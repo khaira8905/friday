@@ -45,10 +45,20 @@ def email_of(core: "Friday", label: str) -> str:
     return next((a.get("email", "") for a in registry(core) if a["label"] == label), "")
 
 
-def add(core: "Friday", label: str, email: str, make_default: bool = False) -> None:
+def app_password_name(label: str) -> str:
+    return f"gmail_app_password_{label}"
+
+
+def backend(core: "Friday", label: str) -> str:
+    """'oauth' (Gmail API) or 'imap' (IMAP/SMTP with an app password)."""
+    return next((a.get("backend", "oauth") for a in registry(core) if a["label"] == label), "oauth")
+
+
+def add(core: "Friday", label: str, email: str, make_default: bool = False, backend: str = "oauth") -> None:
     if not LABEL_RX.match(label):
         raise AccountError("account labels are short lower-case words, like personal or academic")
-    accounts = [a for a in registry(core) if a["label"] != label] + [{"label": label, "email": email.lower()}]
+    accounts = [a for a in registry(core) if a["label"] != label] + [{"label": label, "email": email.lower(),
+                                                                         "backend": backend}]
     core.state.set("gmail_accounts", accounts)
     if make_default or not core.state.get("gmail_default"):
         core.state.set("gmail_default", label)
@@ -59,6 +69,7 @@ def remove(core: "Friday", label: str) -> bool:
     if label not in labels(core):
         return False
     core.services["vault"].delete(secret_name(label))
+    core.services["vault"].delete(app_password_name(label))
     core.state.set("gmail_accounts", [a for a in registry(core) if a["label"] != label])
     if core.state.get("gmail_default") == label:
         rest = labels(core)
@@ -100,7 +111,12 @@ def client(core: "Friday", label: str) -> "GmailAPI":
     from friday.gmail.oauth import TokenProvider
     key = f"gmail:{label}"
     if key not in core.services:
-        core.services[key] = GmailAPI(TokenProvider(core, refresh_secret=secret_name(label)))
+        if backend(core, label) == "imap":
+            from friday.gmail.imap import ImapGmail
+            vault = core.services["vault"]
+            core.services[key] = ImapGmail(email_of(core, label), lambda: vault.get(app_password_name(label)))
+        else:
+            core.services[key] = GmailAPI(TokenProvider(core, refresh_secret=secret_name(label)))
     return core.services[key]
 
 

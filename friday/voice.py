@@ -178,12 +178,18 @@ class Voice:
             try:
                 import pyttsx3
                 engine = pyttsx3.init()
+                wanted = str(self.core.settings.get("voice.tts_voice", "") or "").lower()   # Phase 30: panel choice
+                if wanted and not re.search(r"[ऀ-ॿ]", text):
+                    for v in engine.getProperty("voices"):
+                        if wanted in (v.name or "").lower():
+                            engine.setProperty("voice", v.id)
+                            break
                 if re.search(r"[ऀ-ॿ]", text):
                     for v in engine.getProperty("voices"):
                         if "hindi" in (v.name or "").lower() or "hi-in" in (v.id or "").lower():
                             engine.setProperty("voice", v.id)
                             break
-                engine.setProperty("rate", 185)
+                engine.setProperty("rate", int(self.core.settings.get("voice.rate", 185) or 185))
                 engine.connect("started-word", lambda *a, **k: self.core.emit("speech_word"))  # orb pulses per word
                 self.speaking = True
                 self.core.emit("state")

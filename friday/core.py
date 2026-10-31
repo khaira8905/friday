@@ -118,7 +118,9 @@ class Friday(CoreOps):
         kind = kind or ("approval" if "approval" in low else "handoff" if "your turn" in low else "")
         if focus_active(self) and not quiet.current(self) and not urgent and kind not in ("approval", "handoff"):
             return
-        if not quiet.allows(self, kind, sender, urgent):
+        held = not quiet.allows(self, kind, sender, urgent)
+        self.remember_notification(title, text, kind, held)        # Phase 30: notification centre
+        if held:
             quiet.hold(self, title, text, kind)
             return
         self.emit("notify", title=title, text=text)
@@ -181,6 +183,8 @@ class Friday(CoreOps):
         if "<untrusted_data" in text:          # e.g. a forwarded message: not the user's own words (Phase 26)
             flags.setdefault("tainted", "a forwarded message")
         task = Task(text=text, channel=channel, voice=voice, attachments=attachments, flags=flags)
+        if not flags.get("tainted") and channel in ("desktop", "terminal", "phone"):
+            self.remember_command(text)                             # Phase 30: command history
         self.say(text, channel, role="user")
         c = fastpath.control(text)
         # Control commands act immediately, even while another task is running.

@@ -80,6 +80,7 @@ def stop(core: "Friday", quiet: bool = False) -> str:
         return ""
     text = (f"{MODES[q['mode']]} off after {mins:.0f} min. Held back: {len(q['held'])}. "
             f"Focus today {s['today']:.0f} min, this week {s['week']:.0f} min, streak {s['streak']} day(s).")
+    core.remember_notification("Friday", text, "quiet")
     core.emit("notify", title="Friday", text=text)
     return text
 
@@ -173,6 +174,7 @@ def tick(core: "Friday") -> None:
             pomo.update(phase="work", n=pomo["n"] + 1, phase_end=now + WORK * 60)
             msg = f"Break over. Pomodoro {pomo['n']}: 25 minutes."
         core.state.set("quiet", q)
+        core.remember_notification("Study", msg, "pomodoro")
         core.emit("notify", title="Study", text=msg)      # the user asked for these, so they always show
     if q["mode"] in ("focus", "study"):
         minimise_blocked_apps(core)

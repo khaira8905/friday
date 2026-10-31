@@ -32,6 +32,7 @@ class Look:
     on_top: bool = True
     click_through: bool = False
     hide_fullscreen: bool = True
+    ring_menu: bool = True
     state_colors: dict = field(default_factory=dict)
 
     def render_key(self) -> str:
@@ -55,7 +56,7 @@ def from_prefs(get) -> Look:
             setattr(look, k, clamp(k, get(f"orb.{k}", getattr(look, k))))
         except (TypeError, ValueError):
             pass
-    for k in ("on_top", "click_through", "hide_fullscreen"):
+    for k in ("on_top", "click_through", "hide_fullscreen", "ring_menu"):
         v = get(f"orb.{k}", getattr(look, k))
         if isinstance(v, bool):
             setattr(look, k, v)
@@ -72,7 +73,7 @@ def look(core: "Friday") -> Look:
 
 # ---- presets --------------------------------------------------------------------------------------------------
 PRESET_KEYS = ("ui.theme", "ui.accent", "ui.accent2", "ui.accent3", "orb.size") + tuple(f"orb.{k}" for k in RANGES) + \
-              ("orb.on_top", "orb.click_through", "orb.hide_fullscreen", "orb.state_colors")
+              ("orb.on_top", "orb.click_through", "orb.hide_fullscreen", "orb.ring_menu", "orb.state_colors")
 
 
 def save_preset(core: "Friday", name: str) -> dict:

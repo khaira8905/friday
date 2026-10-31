@@ -82,21 +82,27 @@ def motion_allowed() -> bool:
 
 
 def blit(hwnd, img, size: int, alpha: int = 255) -> None:
-    """Push one RGBA frame to the layered window (premultiplied alpha; `alpha` is the whole-orb opacity)."""
+    """Push one square RGBA frame to the layered window (premultiplied alpha; `alpha` is the whole-orb opacity)."""
+    blit_rect(hwnd, img, alpha)
+
+
+def blit_rect(hwnd, img, alpha: int = 255) -> None:
+    """Push an RGBA image of any size to a layered window."""
     from PIL import Image, ImageChops
+    w, h = img.size
     r, g, b, a = img.split()
     img = Image.merge("RGBA", (ImageChops.multiply(r, a), ImageChops.multiply(g, a), ImageChops.multiply(b, a), a))
     data = img.tobytes("raw", "BGRA")
     screen = user32.GetDC(None)
     mem = gdi32.CreateCompatibleDC(screen)
-    bmi = _BMIH(biSize=ctypes.sizeof(_BMIH), biWidth=size, biHeight=-size, biPlanes=1, biBitCount=32)
+    bmi = _BMIH(biSize=ctypes.sizeof(_BMIH), biWidth=w, biHeight=-h, biPlanes=1, biBitCount=32)
     bits = ctypes.c_void_p()
     hbmp = gdi32.CreateDIBSection(mem, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
     ctypes.memmove(bits, data, len(data))
     old = gdi32.SelectObject(mem, hbmp)
     rect = wintypes.RECT()
     user32.GetWindowRect(hwnd, ctypes.byref(rect))
-    pos, sz, src = wintypes.POINT(rect.left, rect.top), wintypes.SIZE(size, size), wintypes.POINT(0, 0)
+    pos, sz, src = wintypes.POINT(rect.left, rect.top), wintypes.SIZE(w, h), wintypes.POINT(0, 0)
     blend = _BLEND(0, 0, max(20, min(255, alpha)), 1)
     user32.UpdateLayeredWindow(hwnd, screen, ctypes.byref(pos), ctypes.byref(sz), mem, ctypes.byref(src), 0,
                                ctypes.byref(blend), 2)

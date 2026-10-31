@@ -124,6 +124,9 @@ def main() -> int:
               on_menu=lambda action: orb_control.run_menu(core, action, open_panel=panel.open,
                                                           hide_orb=lambda: orb.set_hidden(True), quit_all=quit_all))
     orb.look = olook
+    orb.hover_text = lambda: orb_control.hover_text(core)
+    orb.ring_actions = lambda action: orb_control.run_menu(core, action, open_panel=panel.open,
+                                                           hide_orb=lambda: orb.set_hidden(True), quit_all=quit_all)
     panel = PanelLauncher(core, orb)
     core.services["panel"] = panel
     try:

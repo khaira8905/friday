@@ -68,7 +68,7 @@ async function loadSettings() {
     const r = await api("/api/gmail/add", { label: lab.value.trim() });
     toast(r.ok ? "The setup window opened: sign in there, then restart Friday" : r.error, !r.ok);
   }, "primary"));
-  box.append(look, orbc, voice, keys, br, start, trust, conn, mail);
+  box.append(look, orbc, voice, keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
 }
 addTab("settings", "Settings", "⚙️", loadSettings);
 

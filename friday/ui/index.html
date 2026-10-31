@@ -123,6 +123,20 @@
       <h2>Settings</h2><div id="settings"></div>
     </section>
 
+    <section id="v-history" class="view" role="tabpanel" hidden>
+      <h2>History</h2>
+      <div id="history-body"></div>
+    </section>
+
+    <section id="v-notifications" class="view" role="tabpanel" hidden>
+      <h2>Notifications</h2>
+      <div class="row"><input id="notes-q" placeholder="Search everything Friday told you" class="grow">
+        <select id="notes-kind" class="auto-w"></select>
+        <label class="auto-w"><input id="notes-held" type="checkbox" class="auto-w"> held only</label>
+        <button id="notes-clear" type="button">Clear</button></div>
+      <div id="notes-list" class="table"></div>
+    </section>
+
     <section id="v-focus" class="view" role="tabpanel" hidden>
       <h2>Focus</h2>
       <div id="focus-body"></div>
@@ -167,6 +181,7 @@
 <script src="/ui/js/home.js"></script>
 <script src="/ui/js/amizone.js"></script>
 <script src="/ui/js/focus.js"></script>
+<script src="/ui/js/history.js"></script>
 <script src="/ui/js/orbedit.js"></script>
 <script src="/ui/js/perms.js"></script>
 <script src="/ui/js/settings.js"></script>

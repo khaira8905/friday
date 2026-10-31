@@ -72,6 +72,10 @@ def run_menu(core: "Friday", action: str, *, open_panel: Callable[..., None], hi
         core.services["screen"].pick()
     elif action == "pause":
         core.say(core.control("resume" if core.paused else "pause"))
+    elif action.startswith("tab:"):                       # Phase 30 ring: open the panel on a tab
+        from friday import prefs
+        prefs.set_pref(core, "ui.tab", action[4:])
+        open_panel()
     elif action.startswith("quiet:"):
         core.say(core.control("quiet", action[6:]))
     elif action.startswith("mode:"):
@@ -83,6 +87,39 @@ def run_menu(core: "Friday", action: str, *, open_panel: Callable[..., None], hi
         core.say(core.kill())
     elif action == "quit":
         quit_all()
+
+
+def hover_text(core: "Friday") -> list[str]:
+    """The orb's hover readout (Phase 30): local data only, no network."""
+    from friday import modes, quiet
+    lines = [f"Friday · {modes.mode_label(core)}" + (" · paused" if core.paused else "")]
+    if core.current is not None:
+        lines.append("Working: " + core.current.text[:40])
+    q = quiet.current(core)
+    if q:
+        import time
+        lines.append(f"{quiet.MODES[q['mode']]}: {max(0, int((q['until'] - time.time()) / 60))} min left")
+    n = len(core.broker.list())
+    if n:
+        lines.append(f"{n} approval{'s' if n > 1 else ''} waiting")
+    unread = core.state.get("mail_unread")
+    if isinstance(unread, dict) and sum(unread.values()):
+        lines.append("Unread mail: " + ", ".join(f"{k} {v}" for k, v in unread.items() if v))
+    if "amizone" in core.services or core.services["vault"].has("amizone_username"):
+        from friday.amizone.alerts import parse_due
+        from friday.amizone.bunk import level, pct
+        from friday.amizone.sync import get
+        st = get(core).store
+        now = __import__("time").time()
+        due = sorted((t, a) for t, a in ((parse_due(a["due"]), a) for a in st.assignments()) if t and t > now)
+        if due:
+            hrs = (due[0][0] - now) / 3600
+            lines.append(f"Next due: {due[0][1]['code']} in {hrs:.0f} h" if hrs < 48 else
+                         f"Next due: {due[0][1]['code']} in {hrs / 24:.0f} days")
+        low = [c["code"] for c in st.courses() if level(pct(c["attended"], c["total"])) != "ok"]
+        if low:
+            lines.append("Attendance low: " + ", ".join(low[:4]))
+    return lines
 
 
 def drop_files(core: "Friday", paths: list[str]) -> list[str]:

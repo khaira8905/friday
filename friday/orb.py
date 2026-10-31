@@ -21,6 +21,7 @@ from PIL import Image
 from friday import orb_art
 from friday.orb_behave import CHECK_TIMER, OrbBehaviour
 from friday.orb_look import Look
+from friday.orb_popups import WM_MOUSELEAVE, WM_MOUSEMOVE, OrbPopups
 
 from friday.orb_win import _modulate, blit, motion_allowed, snap  # noqa: F401
 from friday.orb_win import (  # noqa: F401
@@ -34,7 +35,7 @@ MORPH_S = 0.25
 SIZES = {"small": 52, "medium": 68, "large": 92}
 
 
-class Orb(OrbBehaviour, threading.Thread):
+class Orb(OrbPopups, OrbBehaviour, threading.Thread):
     def __init__(self, on_click: Callable[[], None], logical_size: int = 64, position: tuple[int, int] | None = None,
                  on_double_click: Callable[[], None] | None = None, on_drop: Callable[[list[str]], None] | None = None,
                  on_moved: Callable[[int, int], None] | None = None,
@@ -201,7 +202,13 @@ class Orb(OrbBehaviour, threading.Thread):
                 threading.Thread(target=self.on_moved, args=(x, y), daemon=True).start()
             return 0
         if msg == WM_RBUTTONUP:
-            self._popup()
+            self.open_ring() if self.look.ring_menu else self._popup()   # Phase 30: quick-action ring
+            return 0
+        if msg == WM_MOUSEMOVE:
+            self.hover_move()                                           # Phase 30: status readout
+            return 0
+        if msg == WM_MOUSELEAVE:
+            self.hover_leave()
             return 0
         if msg == WM_DROPFILES:
             paths = []
@@ -234,32 +241,6 @@ class Orb(OrbBehaviour, threading.Thread):
         self._click_timer = threading.Timer(user32.GetDoubleClickTime() / 1000, self.on_click)
         self._click_timer.daemon = True
         self._click_timer.start()
-
-    def _popup(self) -> None:
-        if not self.menu:
-            return
-        actions: dict[int, str] = {}
-
-        def build(items) -> int:
-            h = user32.CreatePopupMenu()
-            for item in items:
-                if item == "-":
-                    user32.AppendMenuW(h, 0x800, 0, None)                      # MF_SEPARATOR
-                elif isinstance(item[1], list):
-                    user32.AppendMenuW(h, 0x10, build(item[1]), item[0])      # MF_POPUP
-                else:
-                    label, action, checked = (list(item) + [False])[:3]
-                    actions[len(actions) + 1] = action
-                    user32.AppendMenuW(h, 0x8 if checked else 0, len(actions), label)   # MF_CHECKED
-            return h
-        hmenu = build(self.menu())
-        pt = wintypes.POINT()
-        user32.GetCursorPos(ctypes.byref(pt))
-        user32.SetForegroundWindow(self.hwnd)
-        cmd = user32.TrackPopupMenu(hmenu, 0x100 | 0x80, pt.x, pt.y, 0, self.hwnd, None)   # RETURNCMD | NONOTIFY
-        user32.DestroyMenu(hmenu)
-        if cmd in actions and self.on_menu:
-            threading.Thread(target=self.on_menu, args=(actions[cmd],), daemon=True).start()
 
     def _render(self) -> None:
         blit(self.hwnd, self._image(), self.size, int(255 * self.opacity))

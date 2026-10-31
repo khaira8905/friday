@@ -47,6 +47,15 @@ ALLOWED: dict[str, Any] = {
     "orb.on_top": lambda v: bool(v),
     "orb.click_through": lambda v: bool(v),
     "orb.hide_fullscreen": lambda v: bool(v),
+    "orb.ring_menu": lambda v: bool(v),
+    "voice.rate": lambda v: int(_num(v, 100, 300)),
+    "voice.tts_voice": lambda v: str(v).strip()[:80],
+    "amizone.sync_hours": lambda v: _num(v, 1, 24),
+    "amizone.warn_percent": lambda v: _num(v, 50, 100),
+    "amizone.danger_percent": lambda v: _num(v, 50, 100),
+    "amizone.alert_offsets_h": lambda v: sorted({int(_num(x, 1, 336)) for x in
+                                                 (v if isinstance(v, list) else str(v).split(",")) if str(x).strip()})[:5],
+    "ui.tab": lambda v: _match(v, re.compile(r"^[a-z]{0,20}$")),
     "orb.state_colors": lambda v: _state_colors(v),
     "orb.presets": lambda v: _presets(v),
     # Phase 29: quiet-mode allow-lists and the Focus app block list

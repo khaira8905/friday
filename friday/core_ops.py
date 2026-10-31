@@ -139,6 +139,19 @@ class CoreOps:
                 self._queue.put(_task()(text=smart_instructions(r, r.values({})[0]), channel="schedule", model=r.model,
                                      flags={"no_submit": r.stop_before_submit, "complex": True, "routine": r.name}))
 
+    # ---- Phase 30: command history and the notification centre (data/state.json) ------------------------------
+    def remember_command(self, text: str) -> None:
+        text = text.strip()[:300]
+        if not text or text.startswith("<untrusted_data"):
+            return
+        hist = [h for h in (self.state.get("cmd_history") or []) if h["text"] != text]
+        self.state.set("cmd_history", ([{"text": text, "t": time.time()}] + hist)[:100])
+
+    def remember_notification(self, title: str, text: str, kind: str = "", held: bool = False) -> None:
+        items = self.state.get("notifications") or []
+        items.append({"t": time.time(), "title": title[:120], "text": text[:400], "kind": kind, "held": held})
+        self.state.set("notifications", items[-300:])
+
     # ---- Phase 26: the 5-second "Sending... Undo" window for messages sent automatically ----------------------
     def undo_window(self, title: str, payload: dict) -> bool:
         """Shows a Sending... Undo toast (panel, and the phone for phone tasks); True if the user let it go."""

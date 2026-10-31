@@ -8,18 +8,45 @@ pending, so WebView2's memory is only used while the panel is actually in use.
 from __future__ import annotations
 
 import ctypes
+import shutil
+import subprocess
 import json
 import sys
 import threading
 import time
 import urllib.request
 from ctypes import wintypes
+from pathlib import Path
 
 import webview
 
-PANEL_W, PANEL_H = 400, 640
+PANEL_W, PANEL_H = 760, 680
+MINI_W, MINI_H = 380, 150
 IDLE_CLOSE_S = 600
+CREATE_NO_WINDOW, CREATE_NEW_CONSOLE = 0x08000000, 0x00000010
+ROOT = Path(__file__).resolve().parent.parent
 user32 = ctypes.windll.user32
+
+
+def write_policy(pin: str, text: str) -> dict:
+    """Runs the one-shot policy helper (no port, no daemon involvement) and returns its answer."""
+    from friday.brain.claude_cli import pythonw
+    try:
+        out = subprocess.run([pythonw(), "-m", "friday.policy_helper"], cwd=str(ROOT), capture_output=True,
+                             input=json.dumps({"pin": str(pin), "text": str(text)}) + "\n", text=True, timeout=60,
+                             creationflags=CREATE_NO_WINDOW)
+        return json.loads((out.stdout or "{}").strip().splitlines()[-1])
+    except (subprocess.TimeoutExpired, json.JSONDecodeError, IndexError, OSError) as e:
+        return {"ok": False, "error": f"the policy helper failed: {e}"}
+
+
+def guardian_command(request: str) -> list[str]:
+    """Windows Terminal in the Friday folder running claude with the request prefilled (no shell parsing)."""
+    prompt = ("Guardian request from the Friday panel (read CLAUDE.md, FRIDAY_SPEC.md and PROGRESS.md first): "
+              + request.strip())[:4000]
+    if shutil.which("wt.exe"):
+        return ["wt.exe", "-d", str(ROOT), "claude", prompt]
+    return [shutil.which("claude") or "claude", prompt]
 
 
 class _JsApi:
@@ -31,6 +58,29 @@ class _JsApi:
 
     def expand(self) -> None:  # the page is always in panel mode here
         pass
+
+    def set_mini(self, mini: bool) -> None:
+        try:
+            if mini:
+                self._panel.window.resize(MINI_W, MINI_H)
+            else:
+                self._panel.window.resize(PANEL_W, PANEL_H)
+            self._panel._place()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def policy_write(self, pin: str, text: str) -> dict:
+        return write_policy(pin, text)
+
+    def ask_guardian(self, request: str) -> dict:
+        if not str(request or "").strip():
+            return {"ok": False, "error": "type what you want changed first"}
+        cmd = guardian_command(str(request))
+        try:
+            subprocess.Popen(cmd, cwd=str(ROOT), creationflags=0 if cmd[0] == "wt.exe" else CREATE_NEW_CONSOLE)
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True}
 
 
 class Panel:
@@ -47,8 +97,8 @@ class Panel:
         x, y = max(area.left / scale + 8, x), max(area.top / scale + 8, y)
         self.window = webview.create_window(
             "Friday panel", f"http://127.0.0.1:{self.port}/ui?t={self.token}&mode=panel",
-            width=PANEL_W, height=PANEL_H, x=int(x), y=int(y), min_size=(320, 420),
-            frameless=True, on_top=True, easy_drag=False, resizable=True, background_color="#14161c",
+            width=PANEL_W, height=PANEL_H, x=int(x), y=int(y), min_size=(MINI_W, MINI_H),
+            frameless=True, on_top=True, easy_drag=False, resizable=True, background_color="#0f1117",
             js_api=_JsApi(self))
         self.orb = cfg.get("orb")
         self.area = area

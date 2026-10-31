@@ -1,60 +1,68 @@
-"""The floating orb: a tiny native, round, always-on-top window (per-pixel-alpha layered Win32 window).
+"""The floating orb (Phase 19): a tiny native, round, always-on-top layered Win32 window.
 
-Drawn with PIL, no browser engine, so it costs almost nothing while Friday idles.
-Click: open the chat panel. Drag: move. Colour shows state; badges show pending approvals and the Gemini brain.
+Native on purpose: an always-open WebView2 orb measured ~445 MB working set, which alone breaks the 300 MB idle
+budget, while this one costs a few MB. Frames come from friday.orb_art (cached loops), played with a Win32
+timer at the state's fps (<= 30). Animation stops completely while hidden, on battery saver, or when Windows
+"show animations" is off (reduce motion): a single still frame is shown instead.
+
+Click: open the panel. Double-click: push-to-talk. Right-click: quick actions. Drag: move; it snaps to the
+nearest screen edge and the position is remembered. Drop a file on it: ask about that file.
 """
 from __future__ import annotations
 
 import ctypes
 import threading
+import time
 from ctypes import wintypes
 from typing import Callable
 
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageChops
 
-user32, gdi32, kernel32 = ctypes.windll.user32, ctypes.windll.gdi32, ctypes.windll.kernel32
+from friday import orb_art
+
+user32, gdi32, kernel32, shell32 = ctypes.windll.user32, ctypes.windll.gdi32, ctypes.windll.kernel32, ctypes.windll.shell32
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
-
-user32.DefWindowProcW.restype = LRESULT
-user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-user32.CreateWindowExW.restype = wintypes.HWND
-user32.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int,
-                                   ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, wintypes.HMENU,
-                                   wintypes.HINSTANCE, wintypes.LPVOID]
-user32.SendMessageW.restype = LRESULT
-user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-user32.GetDC.restype = wintypes.HDC
-user32.GetDC.argtypes = [wintypes.HWND]
-user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
-user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
-user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
-user32.DragDetect.argtypes = [wintypes.HWND, wintypes.POINT]
-user32.UpdateLayeredWindow.argtypes = [wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT),
-                                       ctypes.POINTER(wintypes.SIZE), wintypes.HDC, ctypes.POINTER(wintypes.POINT),
-                                       wintypes.COLORREF, ctypes.c_void_p, wintypes.DWORD]
-gdi32.CreateCompatibleDC.restype = wintypes.HDC
-gdi32.CreateCompatibleDC.argtypes = [wintypes.HDC]
-gdi32.CreateDIBSection.restype = wintypes.HBITMAP
-gdi32.CreateDIBSection.argtypes = [wintypes.HDC, ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p),
-                                   wintypes.HANDLE, wintypes.DWORD]
-gdi32.SelectObject.restype = wintypes.HGDIOBJ
-gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
-gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
-gdi32.DeleteDC.argtypes = [wintypes.HDC]
+for fn, res, args in [
+    (user32.DefWindowProcW, LRESULT, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
+    (user32.CreateWindowExW, wintypes.HWND, [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+                                             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND,
+                                             wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID]),
+    (user32.SendMessageW, LRESULT, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
+    (user32.PostMessageW, wintypes.BOOL, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
+    (user32.GetDC, wintypes.HDC, [wintypes.HWND]), (user32.ReleaseDC, ctypes.c_int, [wintypes.HWND, wintypes.HDC]),
+    (user32.GetWindowRect, wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]),
+    (user32.ClientToScreen, wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]),
+    (user32.DragDetect, wintypes.BOOL, [wintypes.HWND, wintypes.POINT]),
+    (user32.UpdateLayeredWindow, wintypes.BOOL, [wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT),
+                                                  ctypes.POINTER(wintypes.SIZE), wintypes.HDC,
+                                                  ctypes.POINTER(wintypes.POINT), wintypes.COLORREF, ctypes.c_void_p,
+                                                  wintypes.DWORD]),
+    (user32.SetTimer, ctypes.c_size_t, [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]),
+    (user32.KillTimer, wintypes.BOOL, [wintypes.HWND, ctypes.c_size_t]),
+    (user32.CreatePopupMenu, wintypes.HMENU, []),
+    (user32.AppendMenuW, wintypes.BOOL, [wintypes.HMENU, wintypes.UINT, ctypes.c_size_t, wintypes.LPCWSTR]),
+    (user32.TrackPopupMenu, wintypes.BOOL, [wintypes.HMENU, wintypes.UINT, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                            wintypes.HWND, ctypes.c_void_p]),
+    (user32.MonitorFromWindow, wintypes.HANDLE, [wintypes.HWND, wintypes.DWORD]),
+    (gdi32.CreateCompatibleDC, wintypes.HDC, [wintypes.HDC]),
+    (gdi32.CreateDIBSection, wintypes.HBITMAP, [wintypes.HDC, ctypes.c_void_p, wintypes.UINT,
+                                                ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD]),
+    (gdi32.SelectObject, wintypes.HGDIOBJ, [wintypes.HDC, wintypes.HGDIOBJ]),
+    (gdi32.DeleteObject, wintypes.BOOL, [wintypes.HGDIOBJ]), (gdi32.DeleteDC, wintypes.BOOL, [wintypes.HDC]),
+    (shell32.DragQueryFileW, wintypes.UINT, [wintypes.HANDLE, wintypes.UINT, wintypes.LPWSTR, wintypes.UINT]),
+    (shell32.DragFinish, None, [wintypes.HANDLE]), (shell32.DragAcceptFiles, None, [wintypes.HWND, wintypes.BOOL]),
+]:
+    fn.restype, fn.argtypes = res, args
 kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
 WS_POPUP = 0x80000000
-WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE = 0x80000, 0x8, 0x80, 0x08000000
-WM_DESTROY, WM_CLOSE, WM_LBUTTONDOWN, WM_NCLBUTTONDOWN, WM_USER = 0x2, 0x10, 0x201, 0xA1, 0x400
+WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE, WS_EX_ACCEPTFILES = 0x80000, 0x8, 0x80, 0x8000000, 0x10
+WM_DESTROY, WM_CLOSE, WM_TIMER, WM_LBUTTONDOWN, WM_RBUTTONUP = 0x2, 0x10, 0x113, 0x201, 0x205
+WM_NCLBUTTONDOWN, WM_EXITSIZEMOVE, WM_DROPFILES, WM_USER = 0xA1, 0x232, 0x233, 0x400
 WM_RENDER = WM_USER + 1
-HTCAPTION, SW_SHOWNOACTIVATE = 2, 4
-
-COLORS = {"idle": ((185, 200, 255), (108, 140, 255), (59, 79, 184)),
-          "busy": ((200, 230, 255), (80, 170, 255), (30, 90, 190)),
-          "attention": ((255, 224, 168), (245, 166, 35), (168, 106, 0)),
-          "paused": ((221, 221, 221), (138, 143, 153), (85, 85, 85))}
+HTCAPTION, SW_SHOWNOACTIVATE, SW_HIDE = 2, 4, 0
+ANIM_TIMER, SNAP_PX, MARGIN_PX = 1, 40, 12
 
 
 class _BLEND(ctypes.Structure):
@@ -69,52 +77,68 @@ class _BMIH(ctypes.Structure):
                 ("biYPelsPerMeter", ctypes.c_long), ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
 
 
-def draw_orb(size: int, mood: str = "idle", pending: int = 0, gemini: bool = False) -> Image.Image:
-    """Antialiased orb image (drawn 4x then downscaled)."""
-    s = size * 4
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    hi, mid, lo = COLORS.get(mood, COLORS["idle"])
-    c = s / 2
-    glow = s * 0.48
-    for i in range(24):  # soft outer glow
-        r = glow - i * s * 0.004
-        d.ellipse((c - r, c - r, c + r, c + r), fill=mid + (int(6 + i * 2.2),))
-    core_r = s * 0.34
-    steps = 60
-    for i in range(steps):  # radial gradient, light from upper-left
-        t = i / (steps - 1)
-        r = core_r * (1 - t)
-        col = tuple(int(lo[k] + (mid[k] - lo[k]) * min(1, t * 1.6) + (hi[k] - mid[k]) * max(0, t * 1.6 - 0.6))
-                    for k in range(3))
-        off = core_r * 0.28 * t
-        d.ellipse((c - off - r, c - off - r, c - off + r, c - off + r), fill=col + (255,))
-    font = ImageFont.load_default(size=int(s * 0.13))
-    if pending:
-        bx, by, br = s * 0.80, s * 0.20, s * 0.13
-        d.ellipse((bx - br, by - br, bx + br, by + br), fill=(245, 166, 35, 255))
-        d.text((bx, by), str(min(pending, 9)), fill=(0, 0, 0, 255), font=font, anchor="mm")
-    if gemini:   # mode badge: True/"G" Gemini, "L" Local, "O" Offline
-        letter = gemini if isinstance(gemini, str) else "G"
-        fill = {"G": (26, 115, 232, 255), "L": (46, 160, 67, 255), "O": (110, 110, 120, 255)}.get(letter,
-                                                                                               (26, 115, 232, 255))
-        bx, by, br = s * 0.5, s * 0.86, s * 0.11
-        d.rounded_rectangle((bx - br * 1.6, by - br, bx + br * 1.6, by + br), radius=br, fill=fill)
-        d.text((bx, by), letter, fill=(255, 255, 255, 255), font=font, anchor="mm")
-    return img.resize((size, size), Image.LANCZOS)
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
+                ("dwFlags", wintypes.DWORD)]
+
+
+class _POWER(ctypes.Structure):
+    _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte), ("BatteryLifePercent", ctypes.c_ubyte),
+                ("SystemStatusFlag", ctypes.c_ubyte), ("BatteryLifeTime", wintypes.DWORD),
+                ("BatteryFullLifeTime", wintypes.DWORD)]
+
+
+def snap(rect: tuple[int, int, int, int], work: tuple[int, int, int, int], threshold: int = SNAP_PX,
+         margin: int = MARGIN_PX) -> tuple[int, int]:
+    """Top-left after a drop: pulled to an edge within `threshold`, and always kept fully on the work area."""
+    l, t, r, b = rect
+    wl, wt, wr, wb = work
+    w, h = r - l, b - t
+    x, y = l, t
+    if l - wl < threshold:
+        x = wl + margin
+    elif wr - r < threshold:
+        x = wr - w - margin
+    if t - wt < threshold:
+        y = wt + margin
+    elif wb - b < threshold:
+        y = wb - h - margin
+    return max(wl, min(x, wr - w)), max(wt, min(y, wb - h))
+
+
+def motion_allowed() -> bool:
+    """False on battery saver or when Windows animations are turned off (reduce motion)."""
+    anim = wintypes.BOOL(1)
+    user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(anim), 0)    # SPI_GETCLIENTAREAANIMATION
+    p = _POWER()
+    saver = bool(kernel32.GetSystemPowerStatus(ctypes.byref(p)) and p.SystemStatusFlag & 1)
+    return bool(anim.value) and not saver
 
 
 class Orb(threading.Thread):
-    def __init__(self, on_click: Callable[[], None], logical_size: int = 64):
+    def __init__(self, on_click: Callable[[], None], logical_size: int = 64, position: tuple[int, int] | None = None,
+                 on_double_click: Callable[[], None] | None = None, on_drop: Callable[[list[str]], None] | None = None,
+                 on_moved: Callable[[int, int], None] | None = None,
+                 menu: Callable[[], list] | None = None, on_menu: Callable[[str], None] | None = None):
         super().__init__(daemon=True, name="friday-orb")
-        self.on_click = on_click
-        self.logical_size = logical_size
-        self.mood, self.pending, self.gemini = "idle", 0, False
+        self.on_click, self.on_double_click, self.on_drop = on_click, on_double_click, on_drop
+        self.on_moved, self.menu, self.on_menu = on_moved, menu, on_menu
+        self.logical_size, self.position = logical_size, position
+        self.state, self.pending, self.badge = "idle", 0, ""
+        self.level = self._kick = 0.0
         self.hwnd = None
         self.size = logical_size
+        self.hidden = False
+        self._frame = 0
+        self._fps = 0
+        self._motion = True
+        self._motion_checked = 0.0
+        self._error_until = 0.0
+        self._click_timer: threading.Timer | None = None
         self._ready = threading.Event()
-        self._proc = WNDPROC(self._wndproc)  # keep a reference so it isn't garbage-collected
+        self._proc = WNDPROC(self._wndproc)
 
+    # ---- window thread -----------------------------------------------------------------------------
     def run(self) -> None:
         user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
         scale = user32.GetDpiForSystem() / 96 or 1.0
@@ -129,16 +153,16 @@ class Orb(threading.Thread):
 
         user32.LoadCursorW.restype = wintypes.HANDLE
         wc = WNDCLASSW(lpfnWndProc=self._proc, hInstance=hinst, lpszClassName="FridayOrb",
-                       hCursor=user32.LoadCursorW(None, ctypes.c_void_p(32649)))  # IDC_HAND
+                       hCursor=user32.LoadCursorW(None, ctypes.c_void_p(32649)))
         user32.RegisterClassW(ctypes.byref(wc))
-        area = wintypes.RECT()
-        user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0)
-        margin = int(16 * scale)
-        x, y = area.right - self.size - margin, area.bottom - self.size - margin
-        self.hwnd = user32.CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                           "FridayOrb", "Friday", WS_POPUP, x, y, self.size, self.size,
-                                           None, None, hinst, None)
-        self._render()
+        work = self._work()
+        x, y = self.position or (work[2] - self.size - MARGIN_PX, work[3] - self.size - MARGIN_PX)
+        x, y = snap((x, y, x + self.size, y + self.size), work, threshold=0)    # keep it on screen
+        self.hwnd = user32.CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+                                           | WS_EX_ACCEPTFILES, "FridayOrb", "Friday", WS_POPUP, x, y,
+                                           self.size, self.size, None, None, hinst, None)
+        shell32.DragAcceptFiles(self.hwnd, True)
+        self._apply()
         user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
         self._ready.set()
         msg = wintypes.MSG()
@@ -146,7 +170,51 @@ class Orb(threading.Thread):
             user32.TranslateMessage(ctypes.byref(msg))
             user32.DispatchMessageW(ctypes.byref(msg))
 
+    def _work(self) -> tuple[int, int, int, int]:
+        mi = _MONITORINFO(cbSize=ctypes.sizeof(_MONITORINFO))
+        mon = user32.MonitorFromWindow(self.hwnd, 2) if self.hwnd else None     # MONITOR_DEFAULTTONEAREST
+        if mon and user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            r = mi.rcWork
+        else:
+            r = wintypes.RECT()
+            user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0)
+        return r.left, r.top, r.right, r.bottom
+
+    def _state_now(self) -> str:
+        return "error" if time.time() < self._error_until else self.state
+
+    def _apply(self) -> None:
+        """(Re)start or stop the animation timer for the current state, then draw."""
+        if time.time() - self._motion_checked > 5:
+            self._motion, self._motion_checked = motion_allowed(), time.time()
+        st = self._state_now()
+        fps = orb_art.FPS.get(st, 0) if (self._motion and not self.hidden) else 0
+        if fps != self._fps:
+            user32.KillTimer(self.hwnd, ANIM_TIMER)
+            if fps:
+                user32.SetTimer(self.hwnd, ANIM_TIMER, int(1000 / fps), None)
+            self._fps = fps
+        self._render()
+
+    def _image(self) -> Image.Image:
+        st = self._state_now()
+        if st == "listening":
+            return orb_art.frame(st, self.size, (self._frame % 30) / 30, self.badge, self.pending, self.level)
+        if st == "speaking":
+            self._kick *= 0.85
+            return orb_art.frame(st, self.size, (self._frame % 20) / 20, self.badge, self.pending, kick=self._kick)
+        frames = orb_art.loop(st, self.size, self.badge, self.pending)
+        return frames[self._frame % len(frames)] if self._fps else frames[len(frames) // 3 % len(frames)]
+
     def _wndproc(self, hwnd, msg, wparam, lparam):
+        if msg == WM_TIMER and wparam == ANIM_TIMER:
+            self._frame += 1
+            if self._error_until and time.time() >= self._error_until:
+                self._error_until = 0.0
+                self._apply()
+            else:
+                self._render()
+            return 0
         if msg == WM_LBUTTONDOWN:
             pt = wintypes.POINT(ctypes.c_short(lparam & 0xFFFF).value, ctypes.c_short((lparam >> 16) & 0xFFFF).value)
             user32.ClientToScreen(hwnd, ctypes.byref(pt))
@@ -154,18 +222,77 @@ class Orb(threading.Thread):
                 user32.ReleaseCapture()
                 user32.SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0)
             else:
-                threading.Thread(target=self.on_click, daemon=True).start()
+                self._click()
+            return 0
+        if msg == WM_EXITSIZEMOVE:
+            r = self.rect()
+            x, y = snap(r, self._work())
+            user32.SetWindowPos(hwnd, 0, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)
+            if self.on_moved:
+                threading.Thread(target=self.on_moved, args=(x, y), daemon=True).start()
+            return 0
+        if msg == WM_RBUTTONUP:
+            self._popup()
+            return 0
+        if msg == WM_DROPFILES:
+            paths = []
+            for i in range(shell32.DragQueryFileW(wparam, 0xFFFFFFFF, None, 0)):
+                buf = ctypes.create_unicode_buffer(1024)
+                shell32.DragQueryFileW(wparam, i, buf, 1024)
+                paths.append(buf.value)
+            shell32.DragFinish(wparam)
+            if paths and self.on_drop:
+                threading.Thread(target=self.on_drop, args=(paths,), daemon=True).start()
             return 0
         if msg == WM_RENDER:
-            self._render()
+            self._apply()
             return 0
         if msg == WM_DESTROY:
+            user32.KillTimer(hwnd, ANIM_TIMER)
             user32.PostQuitMessage(0)
             return 0
         return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
+    def _click(self) -> None:
+        """Single click opens the panel; a second click within the double-click time means push-to-talk."""
+        if self._click_timer and self._click_timer.is_alive():
+            self._click_timer.cancel()
+            self._click_timer = None
+            if self.on_double_click:
+                threading.Thread(target=self.on_double_click, daemon=True).start()
+            return
+        self._click_timer = threading.Timer(user32.GetDoubleClickTime() / 1000, self.on_click)
+        self._click_timer.daemon = True
+        self._click_timer.start()
+
+    def _popup(self) -> None:
+        if not self.menu:
+            return
+        actions: dict[int, str] = {}
+
+        def build(items) -> int:
+            h = user32.CreatePopupMenu()
+            for item in items:
+                if item == "-":
+                    user32.AppendMenuW(h, 0x800, 0, None)                      # MF_SEPARATOR
+                elif isinstance(item[1], list):
+                    user32.AppendMenuW(h, 0x10, build(item[1]), item[0])      # MF_POPUP
+                else:
+                    label, action, checked = (list(item) + [False])[:3]
+                    actions[len(actions) + 1] = action
+                    user32.AppendMenuW(h, 0x8 if checked else 0, len(actions), label)   # MF_CHECKED
+            return h
+        hmenu = build(self.menu())
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        user32.SetForegroundWindow(self.hwnd)
+        cmd = user32.TrackPopupMenu(hmenu, 0x100 | 0x80, pt.x, pt.y, 0, self.hwnd, None)   # RETURNCMD | NONOTIFY
+        user32.DestroyMenu(hmenu)
+        if cmd in actions and self.on_menu:
+            threading.Thread(target=self.on_menu, args=(actions[cmd],), daemon=True).start()
+
     def _render(self) -> None:
-        img = draw_orb(self.size, self.mood, self.pending, self.gemini)
+        img = self._image()
         r, g, b, a = img.split()
         img = Image.merge("RGBA", (ImageChops.multiply(r, a), ImageChops.multiply(g, a), ImageChops.multiply(b, a), a))
         data = img.tobytes("raw", "BGRA")
@@ -179,19 +306,38 @@ class Orb(threading.Thread):
         rect = wintypes.RECT()
         user32.GetWindowRect(self.hwnd, ctypes.byref(rect))
         pos, size, src = wintypes.POINT(rect.left, rect.top), wintypes.SIZE(self.size, self.size), wintypes.POINT(0, 0)
-        blend = _BLEND(0, 0, 255, 1)  # AC_SRC_OVER, AC_SRC_ALPHA
+        blend = _BLEND(0, 0, 255, 1)
         user32.UpdateLayeredWindow(self.hwnd, screen, ctypes.byref(pos), ctypes.byref(size), mem,
-                                   ctypes.byref(src), 0, ctypes.byref(blend), 2)  # ULW_ALPHA
+                                   ctypes.byref(src), 0, ctypes.byref(blend), 2)
         gdi32.SelectObject(mem, old)
         gdi32.DeleteObject(hbmp)
         gdi32.DeleteDC(mem)
         user32.ReleaseDC(None, screen)
 
-    # ---- called from any thread ----------------------------------------------------------------
-    def set_state(self, mood: str, pending: int, gemini: bool) -> None:
-        if (mood, pending, gemini) == (self.mood, self.pending, self.gemini):
+    # ---- called from any thread -------------------------------------------------------------------
+    def set_state(self, state: str, pending: int = 0, badge: str = "") -> None:
+        if (state, pending, badge) == (self.state, self.pending, self.badge):
             return
-        self.mood, self.pending, self.gemini = mood, pending, gemini
+        self.state, self.pending, self.badge = state, pending, badge
+        self._post()
+
+    def set_level(self, level: float) -> None:
+        self.level = max(0.0, min(1.0, level))
+
+    def kick(self) -> None:
+        self._kick = 1.0
+
+    def flash_error(self, seconds: float = 1.2) -> None:
+        self._error_until = time.time() + seconds
+        self._post()
+
+    def set_hidden(self, hidden: bool) -> None:
+        self.hidden = hidden
+        if self.hwnd:
+            user32.ShowWindow(self.hwnd, SW_HIDE if hidden else SW_SHOWNOACTIVATE)
+        self._post()
+
+    def _post(self) -> None:
         if self.hwnd:
             user32.PostMessageW(self.hwnd, WM_RENDER, 0, 0)
 
@@ -207,3 +353,10 @@ class Orb(threading.Thread):
     def close(self) -> None:
         if self.hwnd:
             user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
+
+
+def draw_orb(size: int, mood: str = "idle", pending: int = 0, gemini: bool | str = False) -> Image.Image:
+    """Older entry point (tests/tools): one still frame. `gemini` may be a mode badge letter."""
+    badge = gemini if isinstance(gemini, str) else ("G" if gemini else "")
+    state = {"busy": "thinking", "attention": "approval"}.get(mood, mood)
+    return orb_art.frame(state, size, 0.3, badge, pending)

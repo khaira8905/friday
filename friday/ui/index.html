@@ -1,58 +1,134 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
 <title>Friday</title>
 <link rel="stylesheet" href="/ui/style.css">
+<link rel="icon" href="data:,">
 </head>
-<body class="orb-mode">
-
-<div id="orb" title="Friday — click to open, drag the ring to move">
-  <div id="ring" class="pywebview-drag-region"></div>
-  <button id="core" aria-label="Open Friday"></button>
-  <span id="badge-pending" class="badge" hidden></span>
-  <span id="badge-gemini" class="badge gem" hidden>Gemini</span>
-</div>
-
-<div id="panel">
-  <header class="pywebview-drag-region">
-    <span class="title">Friday</span>
-    <select id="brain" title="Brain (only you can switch)">
-      <option value="claude">Claude</option>
-      <option value="gemini">Gemini</option>
-    </select>
-    <span class="spacer"></span>
-    <button id="tab-memory" class="ghost" title="Memories">Memory</button>
-    <button id="pause" class="ghost">Pause</button>
-    <button id="kill" class="danger" title="Stop everything (Ctrl+Shift+F12)">Kill</button>
-    <button id="collapse" class="ghost" title="Back to orb">&#8211;</button>
+<body class="panel-mode">
+<div id="app">
+  <header id="top" class="glass">
+    <div class="brand"><span id="dot" class="dot"></span><b>Friday</b></div>
+    <button id="mode-pill" class="pill" title="Mode (click to change)">Online: Claude</button>
+    <span id="status" class="muted grow"></span>
+    <button id="palette-btn" class="icon" title="Command palette (Ctrl+K)">⌘</button>
+    <button id="mini-btn" class="icon" title="Mini mode">▭</button>
+    <button id="kill" class="icon danger" title="Kill switch: stop everything (Ctrl+Shift+F12)">■</button>
+    <button id="collapse" class="icon" title="Close panel (Esc)">–</button>
   </header>
 
-  <div id="usage" title="Brain calls today"></div>
-  <div id="status"></div>
+  <nav id="tabs" class="glass" role="tablist" aria-label="Sections"></nav>
 
-  <div id="handoff" hidden>
-    <div id="handoff-text"></div>
-    <button id="continue">Continue</button>
-  </div>
+  <main id="views">
+    <section id="v-chat" class="view" role="tabpanel">
+      <div id="messages" aria-live="polite"></div>
+      <div id="timeline" class="timeline" hidden><div class="tl-head">Working…</div><ol id="steps"></ol></div>
+      <div id="handoff" class="banner" hidden><span id="handoff-text"></span><button id="handoff-go">Continue</button></div>
+      <div id="attachments" class="chips"></div>
+      <form id="composer" class="glass">
+        <button type="button" id="mic" class="icon" title="Talk (Ctrl+Alt+F)">🎙</button>
+        <textarea id="input" rows="1" placeholder="Ask Friday…  (Enter to send, Shift+Enter for a new line)"></textarea>
+        <button type="submit" id="send" class="primary" title="Send">➤</button>
+      </form>
+    </section>
 
-  <div id="pending"></div>
+    <section id="v-approvals" class="view" role="tabpanel" hidden>
+      <h2>Approvals</h2><p class="muted">Every risky action waits here with the exact payload.</p>
+      <div id="approvals"></div>
+    </section>
 
-  <div id="memory-view" hidden>
-    <input id="memory-q" placeholder="Search memories…">
-    <div id="memory-list"></div>
-  </div>
+    <section id="v-mode" class="view" role="tabpanel" hidden>
+      <h2>Mode &amp; resources</h2>
+      <div id="modes" class="seg" role="radiogroup"></div>
+      <p id="mode-note" class="muted"></p>
+      <div class="card"><label>Local model RAM budget: <b id="budget-val"></b> GB</label>
+        <input id="budget" type="range" min="1" max="12" step="0.5"><p class="muted" id="model-name"></p></div>
+      <div class="card"><div class="meter"><span>Friday</span><div class="bar"><i id="m-friday"></i></div><b id="t-friday"></b></div>
+        <div class="meter"><span>Local model</span><div class="bar"><i id="m-local"></i></div><b id="t-local"></b></div>
+        <div class="meter"><span>Free RAM</span><div class="bar"><i id="m-free"></i></div><b id="t-free"></b></div>
+        <div class="meter"><span>Friday CPU</span><div class="bar"><i id="m-cpu"></i></div><b id="t-cpu"></b></div></div>
+      <div class="card"><h3>Brain calls today</h3><div id="usage"></div></div>
+    </section>
 
-  <div id="messages"></div>
+    <section id="v-mail" class="view" role="tabpanel" hidden>
+      <h2>Mail</h2>
+      <div class="row"><button id="mail-summary">Inbox summary</button>
+        <input id="mail-q" placeholder="Search mail (Gmail syntax)"><button id="mail-search">Search</button></div>
+      <pre id="mail-out" class="out"></pre>
+      <div class="card"><h3>Draft or reply</h3>
+        <div class="row"><input id="mail-to" placeholder="To"><input id="mail-reply" placeholder="Reply to message id (optional)"></div>
+        <input id="mail-subject" placeholder="Subject"><textarea id="mail-body" rows="5" placeholder="Message"></textarea>
+        <div class="row"><button id="mail-draft">Save draft</button><button id="mail-send" class="primary">Send…</button></div></div>
+    </section>
 
-  <div id="attachments"></div>
-  <form id="composer" autocomplete="off">
-    <button type="button" id="mic" title="Push to talk (Ctrl+Alt+F)" hidden>&#127908;</button>
-    <textarea id="input" rows="1" placeholder="Ask Friday… (English, Hindi or Hinglish)"></textarea>
-    <button id="send" type="submit">Send</button>
-  </form>
+    <section id="v-messages" class="view" role="tabpanel" hidden>
+      <h2>Messages</h2>
+      <div class="card"><h3>Recent sends</h3><div id="sends"></div></div>
+      <div class="card"><h3>Contacts</h3><div id="contacts"></div>
+        <div class="row"><button id="contact-add">Add contact</button><button id="contacts-save" class="primary">Save contacts</button></div></div>
+    </section>
+
+    <section id="v-files" class="view" role="tabpanel" hidden>
+      <h2>Files</h2><div id="zones" class="row"></div><pre id="files-out" class="out"></pre>
+      <div class="card"><h3>Recent file actions</h3><div id="file-actions"></div>
+        <button id="undo-btn">Undo last…</button></div>
+    </section>
+
+    <section id="v-memory" class="view" role="tabpanel" hidden>
+      <h2>Memory</h2><input id="mem-q" placeholder="Search memories"><div id="memories"></div>
+    </section>
+
+    <section id="v-routines" class="view" role="tabpanel" hidden>
+      <h2>Routines</h2>
+      <div class="row"><input id="rec-name" placeholder="new_routine_name"><input id="rec-url" placeholder="https://start page (optional)">
+        <button id="rec-start">● Record</button><button id="rec-stop">Stop</button></div>
+      <div id="routines"></div>
+      <div class="card"><h3>Schedules</h3><div id="schedules"></div>
+        <div class="row"><button id="sched-add">Add schedule</button><button id="sched-save" class="primary">Save schedules</button></div></div>
+    </section>
+
+    <section id="v-logs" class="view" role="tabpanel" hidden>
+      <h2>Logs</h2><input id="log-q" placeholder="Search the audit log"><div id="logs" class="table"></div>
+      <div class="card"><h3>Escalation notes</h3><div id="escalations"></div><pre id="esc-out" class="out"></pre></div>
+    </section>
+
+    <section id="v-settings" class="view" role="tabpanel" hidden>
+      <h2>Settings</h2><div id="settings"></div>
+    </section>
+
+    <section id="v-permissions" class="view" role="tabpanel" hidden>
+      <h2>Permissions</h2>
+      <p class="muted">Read-only here. Saving needs your 4-digit PIN and is written by a separate helper that
+        Friday's tools and the brain can't reach.</p>
+      <div id="policy-summary"></div>
+      <details><summary>Edit policy.yaml</summary>
+        <textarea id="policy-text" rows="16" spellcheck="false"></textarea>
+        <div class="row"><input id="policy-pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN">
+          <button id="policy-save" class="primary">Save with PIN</button></div></details>
+    </section>
+
+    <section id="v-guardian" class="view" role="tabpanel" hidden>
+      <h2>Ask guardian</h2>
+      <p class="muted">Opens Windows Terminal in the Friday folder with Claude Code and your request, for changes
+        to Friday's own code. Friday itself can never edit its code.</p>
+      <textarea id="guardian-text" rows="5" placeholder="e.g. add a weather tool"></textarea>
+      <button id="guardian-go" class="primary">Open Claude Code</button>
+    </section>
+  </main>
 </div>
 
-<script src="/ui/app.js"></script>
+<div id="palette" class="overlay" hidden role="dialog" aria-label="Command palette">
+  <div class="palette glass"><input id="palette-input" placeholder="Type a command…"><ul id="palette-list"></ul></div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="/ui/js/core.js"></script>
+<script src="/ui/js/chat.js"></script>
+<script src="/ui/js/panes.js"></script>
+<script src="/ui/js/panes2.js"></script>
+<script src="/ui/js/settings.js"></script>
 </body>
 </html>

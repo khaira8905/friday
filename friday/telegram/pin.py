@@ -92,3 +92,32 @@ class PinGuard:
         self.core.state.set("telegram_pin_failures", 0)
         self.core.audit.log("telegram_unlocked", {}, "-", "user", why, origin="user")
         self.core.emit("state")
+
+
+def main(argv: list[str]) -> int:
+    """`python -m friday.telegram.pin set`: set (or change) your 4-digit PIN without the Telegram wizard.
+    The PIN guards /screen and /get on the phone and edits to policy.yaml in the panel."""
+    import getpass
+
+    from friday.paths import Paths
+    from friday.state import State
+    from friday.vault import Vault
+    if argv[:1] != ["set"]:
+        print(main.__doc__)
+        return 2
+    p1 = getpass.getpass("New 4-digit PIN (hidden): ").strip()
+    p2 = getpass.getpass("Same PIN again: ").strip()
+    if p1 != p2 or not PIN_RX.match(p1):
+        print("They didn't match or weren't 4 digits. Nothing changed.")
+        return 1
+    state = State(Paths().data / "state.json")
+    Vault(state).set(SECRET, make_hash(p1))
+    state.set("telegram_locked", False)
+    state.set("telegram_pin_failures", 0)
+    print("PIN saved (only a salted hash is stored).")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main(sys.argv[1:]))

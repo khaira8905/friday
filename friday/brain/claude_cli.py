@@ -85,7 +85,8 @@ class ClaudeBrain:
 
     def command(self, model: str, session: str | None) -> list[str]:
         mcp, system = self._write_run_files()
-        cmd = [find_claude(), "-p", "--output-format", "json", "--model", model,
+        cmd = [find_claude(), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+               "--model", model,
                "--mcp-config", str(mcp), "--strict-mcp-config",
                "--tools", BUILTIN_TOOLS,
                "--allowedTools", "mcp__friday", "WebSearch", "WebFetch",
@@ -116,18 +117,12 @@ class ClaudeBrain:
                                           env=child_env(), creationflags=CREATE_NO_WINDOW)
             proc = self._proc
         try:
-            out, err = proc.communicate(prompt.encode("utf-8"))
+            data, out_s, err_s = self._read_stream(proc, prompt, task)
         finally:
             with self._lock:
                 self._proc = None
         if core.cancel_event.is_set():
             return BrainResult(False, error="cancelled", model=model)
-        out_s = out.decode("utf-8", "replace").strip()
-        err_s = err.decode("utf-8", "replace").strip()
-        try:
-            data = json.loads(out_s[out_s.find("{"):]) if "{" in out_s else {}
-        except json.JSONDecodeError:
-            data = {}
         if not data:
             msg = (err_s or out_s or f"exit code {proc.returncode}")[-600:]
             if session:
@@ -141,6 +136,42 @@ class ClaudeBrain:
         if data.get("session_id"):
             self.sessions[task.channel] = (data["session_id"], time.time())
         return BrainResult(True, text=text.strip(), model=model, refused=bool(REFUSAL_RX.search(text[:200])))
+
+    def _read_stream(self, proc: subprocess.Popen, prompt: str, task: "Task") -> tuple[dict, str, str]:
+        """Reads `claude -p --output-format stream-json`: text deltas become "partial" events for the panel;
+        the final {"type": "result"} line is returned (same fields as --output-format json)."""
+        err_chunks: list[bytes] = []
+        t = threading.Thread(target=lambda: err_chunks.append(proc.stderr.read()), daemon=True)
+        t.start()
+        proc.stdin.write(prompt.encode("utf-8"))
+        proc.stdin.close()
+        result: dict = {}
+        text, other, last = "", [], 0.0
+        for raw in proc.stdout:
+            line = raw.decode("utf-8", "replace").strip()
+            if not line.startswith("{"):
+                other.append(line)
+                continue
+            try:
+                d = json.loads(line)
+            except json.JSONDecodeError:
+                other.append(line)
+                continue
+            if d.get("type") == "result":
+                result = d
+            elif d.get("type") == "stream_event":
+                ev = d.get("event") or {}
+                if ev.get("type") == "message_start":
+                    text = ""
+                delta = ev.get("delta") or {}
+                if ev.get("type") == "content_block_delta" and delta.get("type") == "text_delta":
+                    text += delta.get("text", "")
+                    if time.time() - last > 0.15:
+                        last = time.time()
+                        self.core.emit("partial", task=task.id, text=text)
+        proc.wait()
+        t.join(5)
+        return result, "\n".join(other)[-600:], b"".join(err_chunks).decode("utf-8", "replace").strip()
 
     def cancel(self) -> None:
         with self._lock:

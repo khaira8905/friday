@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         if ctype.startswith("text/html"):
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-                             "script-src 'self' 'unsafe-inline'; connect-src 'self'")
+                             "script-src 'self'; connect-src 'self'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -178,6 +178,10 @@ def api_state(core: "Friday") -> dict:
         "brains": list(core.brains),
         "paused": core.paused,
         "busy": core.current is not None,
+        "steps": core.steps if core.current is not None else [],
+        "partial": core.partial["text"] if core.partial else "",
+        "files": list(core.pending_files),
+        "prefs": dict(core.state.get("prefs") or {}),
         "task": core.current.text[:120] if core.current else "",
         "pending": core.broker.list(),
         "handoff": core.handoff_info,

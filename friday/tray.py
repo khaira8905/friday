@@ -34,6 +34,8 @@ class Tray:
                 for key, label in (("claude", "Online: Claude"), ("gemini", "Online: Gemini"),
                                    ("local", "Local"), ("offline", "Offline"))])),
             pystray.MenuItem("Logs", lambda: os.startfile(core.paths.logs)),
+            pystray.MenuItem(lambda _: "Show orb" if getattr(core.services.get("orb"), "hidden", False)
+                             else "Hide orb", self._toggle_orb),
             pystray.MenuItem("Unlock phone remote", self._unlock_phone,
                              visible=lambda _: bool(core.state.get("telegram_locked"))),
             pystray.Menu.SEPARATOR,
@@ -50,6 +52,11 @@ class Tray:
         msg = self.core.switch_brain(name)
         self.core.say(msg)
         self._notify("Friday", msg)
+
+    def _toggle_orb(self) -> None:
+        orb = self.core.services.get("orb")
+        if orb is not None:
+            orb.set_hidden(not orb.hidden)
 
     def _unlock_phone(self) -> None:
         from friday.telegram.pin import PinGuard

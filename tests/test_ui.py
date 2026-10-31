@@ -40,8 +40,8 @@ def test_panel_needs_token(live):
     with pytest.raises(urllib.error.HTTPError):
         _get(live, "/ui?t=wrong")
     status, body = _get(live, f"/ui?t={live.ui_token}")
-    assert status == 200 and b"/ui/app.js" in body
-    assert _get(live, "/ui/app.js")[0] == 200
+    assert status == 200 and b"/ui/js/core.js" in body
+    assert _get(live, "/ui/js/core.js")[0] == 200
     with pytest.raises(urllib.error.HTTPError):
         _get(live, "/ui/../config/policy.yaml")
     with pytest.raises(urllib.error.HTTPError):

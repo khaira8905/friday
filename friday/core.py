@@ -67,6 +67,10 @@ class Friday:
         self._listeners: dict[str, list[Callable[..., Any]]] = {}
         self.handoff_info: dict | None = None
         self.pending_screens: list[str] = []      # Ctrl+Alt+S captures waiting for the next message
+        self.pending_files: list[str] = []        # files dropped on the orb, for the next message
+        self.steps: list[dict] = []               # live timeline of the current task (panel)
+        self.partial: dict | None = None          # streaming reply text of the current task (panel)
+        self.on("partial", lambda task, text: setattr(self, "partial", {"task": task, "text": text}))
         self._handoff_done = threading.Event()
         self.services: dict[str, Any] = {"memory": Memory(self.paths.data / "memory.db"),
                                          "vault": Vault(self.state)}
@@ -147,6 +151,9 @@ class Friday:
                       text, re.I)
         if m and "browser" not in flags:   # "do this in Brave" picks the browser for this task only
             flags["browser"] = (m.group(1) or m.group(2)).lower()
+        if channel in ("desktop", "terminal") and self.pending_files:   # files dropped on the orb
+            flags.setdefault("files", list(self.pending_files))
+            self.pending_files = []
         task = Task(text=text, channel=channel, voice=voice, attachments=attachments, flags=flags)
         self.say(text, channel, role="user")
         c = fastpath.control(text)
@@ -162,6 +169,7 @@ class Friday:
             task = self._queue.get()
             self.cancel_event.clear()
             self.current = task
+            self.steps, self.partial = [], None
             self.emit("state")
             try:
                 reply = self.handle(task)
@@ -169,9 +177,20 @@ class Friday:
                 reply = f"Something went wrong: {type(e).__name__}: {e}"
             finally:
                 self.current = None
+                self.partial = None
                 self.emit("state")
+            if reply and reply.startswith(("I couldn't", "Something went wrong")):
+                self.emit("task_error")   # the orb flashes red
             if reply:
                 self.say(reply, task.channel, voice=task.voice)
+
+    def add_step(self, tool: str, decision: str, result: str) -> None:
+        """Live task timeline for the panel: one line per tool call of the current task."""
+        if self.current is None:
+            return
+        self.steps = (self.steps + [{"tool": tool, "decision": decision, "result": result[:160],
+                                      "time": time.time()}])[-40:]
+        self.emit("step")
 
     def handle(self, task: Task) -> str:
         text = task.text.strip()

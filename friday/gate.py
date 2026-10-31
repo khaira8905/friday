@@ -36,6 +36,7 @@ class Gate:
         def finish(decision: str, tier: str, result: Any, ok: bool) -> dict:
             content = to_content(result)
             core.audit.log(name, args, tier, decision, content, origin=origin, channel=channel)
+            core.add_step(name, decision, " ".join(c.get("text", "") for c in content if c.get("type") == "text"))
             if decision == "denied":
                 core.on_denied(name, args, str(result))
             return {"ok": ok, "content": content}

@@ -88,6 +88,25 @@ class Memory:
             r = self._db.execute("SELECT id, text, tags, created FROM memories WHERE id = ?", (mid,)).fetchone()
         return dict(r) if r else None
 
+    def update(self, mid: int, text: str, tags: str | None = None) -> bool:
+        """The user editing a memory in the panel. Secrets are refused here too."""
+        text = text.strip()
+        if not text:
+            raise ValueError("a memory can't be empty")
+        if looks_secret(text):
+            raise ValueError("that looks like a password or key; secrets go in the vault, never in memory")
+        old = self.get(mid)
+        if not old:
+            return False
+        tags = old["tags"] if tags is None else tags.strip()[:200]
+        with self._lock:
+            self._db.execute("INSERT INTO memories_fts(memories_fts, rowid, text, tags) VALUES ('delete', ?, ?, ?)",
+                             (mid, old["text"], old["tags"]))
+            self._db.execute("UPDATE memories SET text = ?, tags = ? WHERE id = ?", (text[:2000], tags, mid))
+            self._db.execute("INSERT INTO memories_fts(rowid, text, tags) VALUES (?, ?, ?)", (mid, text[:2000], tags))
+            self._db.commit()
+        return True
+
     def delete(self, mid: int) -> bool:
         with self._lock:
             cur = self._db.execute("DELETE FROM memories WHERE id = ?", (mid,))

@@ -1,0 +1,87 @@
+"""Connects the orb to Friday: which state it shows, its right-click menu, dropped files, double-click talk,
+remembered position. Kept out of daemon.py so it can be tested without a window.
+"""
+from __future__ import annotations
+
+import time
+from typing import TYPE_CHECKING, Callable
+
+from friday.modes import BADGE
+
+if TYPE_CHECKING:
+    from friday.core import Friday
+
+MODE_ITEMS = (("claude", "Online: Claude"), ("gemini", "Online: Gemini"), ("local", "Local"), ("offline", "Offline"))
+
+
+def orb_state(core: "Friday") -> tuple[str, int, str]:
+    """(state, pending count, mode badge), in priority order."""
+    pending = len(core.broker.list())
+    voice = core.services.get("voice")
+    browser = core.services.get("browser")
+    if core.paused:
+        state = "paused"
+    elif pending or core.handoff_info:
+        state = "approval"
+    elif voice is not None and getattr(voice, "recording", False):
+        state = "listening"
+    elif voice is not None and getattr(voice, "speaking", False):
+        state = "speaking"
+    elif core.current is not None:
+        busy_browser = browser is not None and getattr(browser, "active", False) and \
+            time.time() - getattr(browser, "last_used", 0) < 15
+        state = "browser" if busy_browser else "thinking"
+    else:
+        state = "idle"
+    return state, pending, BADGE.get(core.mode, "")
+
+
+def menu(core: "Friday") -> list:
+    return [("Open Friday", "open"), ("Push to talk", "talk"), ("Ask about the screen", "screen"), "-",
+            ("Resume" if core.paused else "Pause", "pause"),
+            ("Mode", [(label, f"mode:{key}", core.mode == key) for key, label in MODE_ITEMS]),
+            ("Mini mode", "mini"), "-", ("Hide the orb", "hide"), ("Kill (stop everything)", "kill"),
+            ("Quit Friday", "quit")]
+
+
+def run_menu(core: "Friday", action: str, *, open_panel: Callable[..., None], hide_orb: Callable[[], None],
+             quit_all: Callable[[], None]) -> None:
+    if action == "open":
+        open_panel()
+    elif action == "mini":
+        open_panel(mini=True)
+    elif action == "talk" and core.services.get("voice"):
+        core.services["voice"].toggle()
+    elif action == "screen" and core.services.get("screen"):
+        core.services["screen"].pick()
+    elif action == "pause":
+        core.say(core.control("resume" if core.paused else "pause"))
+    elif action.startswith("mode:"):
+        core.say(core.switch_mode(action[5:]))
+    elif action == "hide":
+        hide_orb()
+        core.notify("Friday", "The orb is hidden. Tray icon → Show orb brings it back.")
+    elif action == "kill":
+        core.say(core.kill())
+    elif action == "quit":
+        quit_all()
+
+
+def drop_files(core: "Friday", paths: list[str]) -> list[str]:
+    """Files dropped on the orb: those in the read zones are attached to the next message; others refused."""
+    from friday.policy import PolicyDenied
+    ok, refused = [], []
+    for p in paths[:5]:
+        try:
+            core.policy.check_read(p)
+            ok.append(p)
+        except PolicyDenied as e:
+            refused.append(f"{p} ({e})")
+    if ok:
+        core.pending_files = list(dict.fromkeys(core.pending_files + ok))
+        names = ", ".join(p.rsplit("\\", 1)[-1] for p in ok)
+        core.say(f"Got {names}. Ask me about it (reading it may need your approval).")
+    if refused:
+        core.say("I can't use these (outside my read zones or protected): " + "; ".join(refused))
+    core.audit.log("orb_drop", {"files": ok, "refused": len(refused)}, "-", "user", "", origin="user")
+    return ok

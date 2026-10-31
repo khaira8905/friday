@@ -75,6 +75,9 @@ def build_prompt(core: "Friday", task: "Task", brain: str) -> str:
     if task.attachments:
         lines.append("Screenshots attached for this request (call get_screenshot with the name to see one): "
                      + ", ".join(task.attachments))
+    if task.flags.get("files"):
+        lines.append("Files the user dropped on the orb to ask about (read them with read_file; reading files outside "
+                     "Documents\\Friday asks the user first): " + "; ".join(task.flags["files"]))
     if task.flags.get("routine_prompt"):
         lines.append(task.flags["routine_prompt"])
     lines.append("")

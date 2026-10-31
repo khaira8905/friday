@@ -50,7 +50,10 @@ class PanelLauncher:
         self.proc: subprocess.Popen | None = None
         self._lock = threading.Lock()
 
-    def open(self) -> None:
+    def open(self, mini: bool = False) -> None:
+        if mini:
+            from friday import prefs
+            prefs.set_pref(self.core, "ui.mini", True)   # the panel reads it and shrinks to mini mode
         with self._lock:
             if self.proc and self.proc.poll() is None:
                 hwnd = ctypes.windll.user32.FindWindowW(None, "Friday panel")
@@ -79,8 +82,25 @@ def main() -> int:
     (core.paths.run_dir / "friday.pid").write_text(str(os.getpid()), encoding="utf-8")
     quit_event = threading.Event()
 
+    from friday import orb_control, prefs
     panel: PanelLauncher | None = None
-    orb = Orb(on_click=lambda: panel and panel.open())
+
+    def on_moved(x: int, y: int) -> None:
+        try:
+            prefs.set_pref(core, "orb.position", [x, y])
+        except ValueError:
+            pass
+
+    def on_drop(paths: list[str]) -> None:
+        if orb_control.drop_files(core, paths):
+            panel.open()
+
+    pos = core.settings.get("orb.position")
+    orb = Orb(on_click=lambda: panel and panel.open(), position=tuple(pos) if pos else None,
+              on_double_click=lambda: core.services.get("voice") and core.services["voice"].toggle(),
+              on_drop=on_drop, on_moved=on_moved, menu=lambda: orb_control.menu(core),
+              on_menu=lambda action: orb_control.run_menu(core, action, open_panel=panel.open,
+                                                          hide_orb=lambda: orb.set_hidden(True), quit_all=quit_all))
     panel = PanelLauncher(core, orb)
     core.services["panel"] = panel
     try:
@@ -101,13 +121,14 @@ def main() -> int:
         print(f"phone remote disabled: {e}", file=sys.stderr)
 
     def refresh_orb(**_) -> None:
-        pending = len(core.broker.list())
-        mood = ("paused" if core.paused else "attention" if pending or core.handoff_info
-                else "busy" if core.current else "idle")
-        from friday.modes import BADGE
-        orb.set_state(mood, pending, BADGE.get(core.mode, ""))
+        orb.set_state(*orb_control.orb_state(core))
 
     core.on("state", refresh_orb)
+    core.on("step", refresh_orb)          # browser vs thinking can change with each tool call
+    core.on("voice_level", lambda level: orb.set_level(level))
+    core.on("speech_word", lambda **_: orb.kick())
+    core.on("task_error", lambda **_: orb.flash_error())
+    core.services["orb"] = orb
     core.on("pending", lambda kind, data: (refresh_orb(), panel.open() if kind == "new" else None))
     core.on("handoff", lambda **_: panel.open())
 

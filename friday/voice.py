@@ -40,6 +40,7 @@ class Voice:
         self.model_size = str(core.settings.get("voice.whisper_model", "base"))
         self.last_used = 0.0
         self.recording = False
+        self.speaking = False
         self._chunks: list[np.ndarray] = []
         self._stream = None
         self._lock = threading.Lock()
@@ -117,6 +118,7 @@ class Voice:
         chunk = indata[:, 0].copy()
         self._chunks.append(chunk)
         rms = float(np.sqrt(np.mean(chunk ** 2))) if len(chunk) else 0.0
+        self.core.emit("voice_level", level=min(1.0, rms * 12))   # the orb's live waveform ring
         now = time.time()
         if rms > SILENCE_RMS:
             self._heard_speech_at = now
@@ -160,7 +162,7 @@ class Voice:
 
     # ---- text to speech ----------------------------------------------------------------------
     def _on_message(self, msg: dict, voice: bool = False) -> None:
-        if voice and msg.get("role") == "friday":
+        if voice and msg.get("role") == "friday" and self.core.settings.get("voice.speak_replies", True) is not False:
             self.say(msg["text"])
 
     def say(self, text: str) -> None:
@@ -182,8 +184,14 @@ class Voice:
                             engine.setProperty("voice", v.id)
                             break
                 engine.setProperty("rate", 185)
+                engine.connect("started-word", lambda *a, **k: self.core.emit("speech_word"))  # orb pulses per word
+                self.speaking = True
+                self.core.emit("state")
                 engine.say(text)
                 engine.runAndWait()
                 engine.stop()
             except Exception:  # noqa: BLE001 — speech is best-effort
                 pass
+            finally:
+                self.speaking = False
+                self.core.emit("state")

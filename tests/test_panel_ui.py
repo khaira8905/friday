@@ -34,7 +34,7 @@ def page(core):
 
 def test_renders_all_tabs_without_errors(page):
     labels = page.locator("#tabs button .lbl").all_inner_texts()
-    assert labels == ["Chat", "Approvals", "Mode", "Mail", "Messages", "Files", "Memory", "Routines", "Logs",
+    assert labels == ["Home", "Chat", "Approvals", "Mode", "Mail", "Messages", "Files", "Memory", "Routines", "Logs",
                       "Settings", "Permissions", "Ask guardian"]
     for i in range(len(labels)):
         page.locator("#tabs button").nth(i).click()
@@ -43,7 +43,7 @@ def test_renders_all_tabs_without_errors(page):
 
 
 def test_keyboard_tabs_and_command_palette(page):
-    page.keyboard.press("Alt+3")
+    page.keyboard.press("Alt+4")
     assert page.locator("#v-mode").is_visible()
     page.keyboard.press("Control+k")
     assert page.locator("#palette").is_visible()
@@ -83,7 +83,7 @@ def test_approval_card_approve_from_panel(page, core):
 
 
 def test_mode_switch_and_budget_slider(page, core):
-    page.keyboard.press("Alt+3")
+    page.keyboard.press("Alt+4")
     page.wait_for_selector("#modes button")
     page.locator("#modes button", has_text="Offline").click()
     page.wait_for_timeout(400)
@@ -95,7 +95,7 @@ def test_mode_switch_and_budget_slider(page, core):
 
 
 def test_contacts_editor_saves(page, core):
-    page.keyboard.press("Alt+5")
+    page.keyboard.press("Alt+6")
     page.locator("#contact-add").click()
     page.locator("#contacts .grid-form input").nth(0).fill("Ansh Mehta")
     page.locator("#contacts .grid-form input").nth(4).fill("ansh@example.com")

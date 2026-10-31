@@ -91,6 +91,17 @@ tiers:
     # telegram_send / gmail_send, which are confirm-tier and show the exact text.
     - send_message
     - list_contacts
+    # Phase 24 (added 2026-11-01 at the user's request): local, nothing leaves the laptop
+    - reminder_add
+    - reminder_list
+    - reminder_cancel
+    - note_add
+    - note_search
+    - clipboard_search
+    - clipboard_clear
+    - screen_ocr             # raised to confirm while the Gemini brain is active
+    - media_control
+    - briefing
   confirm:
     - telegram_send          # added 2026-11-01
     - add_contact            # added 2026-11-01: Friday asks before adding a contact
@@ -179,8 +190,12 @@ gemini:
     - gmail_trash
     - list_contacts          # contacts are personal data (added 2026-11-01)
     - add_contact
+    - note_add               # notes and clipboard history are personal (added 2026-11-01)
+    - note_search
+    - clipboard_search
   confirm_tools:
     - get_screenshot
+    - screen_ocr
   # Added 2026-11-01, approved by the user: window titles (which can name files, chats and pages)
   # are replaced by the app name ("Chrome", "WhatsApp") in what Gemini sees.
   redact_window_titles: true

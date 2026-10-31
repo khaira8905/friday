@@ -23,6 +23,23 @@
   <nav id="tabs" class="glass" role="tablist" aria-label="Sections"></nav>
 
   <main id="views">
+    <section id="v-home" class="view" role="tabpanel" hidden>
+      <h2>Home</h2>
+      <div class="tiles" id="home-tiles"></div>
+      <div class="card"><h3>Briefing</h3><p id="home-briefing" class="muted"></p>
+        <div class="row"><button id="home-brief">Brief me now</button>
+          <label class="muted">Daily at</label><input id="home-brief-time" class="auto-w" placeholder="07:30" maxlength="5"></div></div>
+      <div class="card"><h3>Reminders</h3><div id="home-reminders"></div>
+        <div class="row"><input id="rem-text" placeholder="call mom"><input id="rem-when" class="auto-w" placeholder="at 6 / in 10 minutes">
+          <button id="rem-add">Add</button></div></div>
+      <div class="card"><h3>Today</h3><div id="home-schedules"></div></div>
+      <div class="card"><h3>Recent actions</h3><div id="home-actions" class="table"></div></div>
+      <div class="card"><h3>Heaviest apps</h3><div id="home-heavy"></div></div>
+      <div class="card"><h3>Focus mode</h3>
+        <div class="row"><label class="grow"><input type="checkbox" id="focus-on"> Block sites in Friday's browsers and mute notifications</label></div>
+        <div class="row"><input id="focus-hours" class="auto-w" placeholder="09:00-17:00"><input id="focus-sites" placeholder="youtube.com, instagram.com">
+          <button id="focus-save">Save</button></div></div>
+    </section>
     <section id="v-chat" class="view" role="tabpanel">
       <div id="messages" aria-live="polite"></div>
       <div id="timeline" class="timeline" hidden><div class="tl-head">Working…</div><ol id="steps"></ol></div>
@@ -135,6 +152,7 @@
 <script src="/ui/js/chat.js"></script>
 <script src="/ui/js/panes.js"></script>
 <script src="/ui/js/panes2.js"></script>
+<script src="/ui/js/home.js"></script>
 <script src="/ui/js/settings.js"></script>
 </body>
 </html>

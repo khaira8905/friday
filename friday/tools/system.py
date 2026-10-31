@@ -114,7 +114,9 @@ def remember_site(url: str, core: "Friday") -> None:
 def _assess_new_site(url: str, core: "Friday") -> Assessment:
     """Policy web.approve_new_domains: a site never approved and not from a search result asks once."""
     from friday.tools.base import call_origin
+    from friday.tools.extras import focus_check
     from friday.trust import host_of, trust
+    focus_check(core, url)   # focus mode blocks listed sites for everyone, the user included
     if call_origin.get() == "user":
         return Assessment()   # the user typed this command themselves; that is the approval
     if trust(core).needs_approval(url):

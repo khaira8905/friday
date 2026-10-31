@@ -80,6 +80,7 @@ class Friday:
         self.on("tick", lambda **_: self._daily_routines())
         self.on("tick", lambda **_: self.schedules.tick())
         self.on("tick", lambda **_: self._gmail_reminders())
+        self.on("tick", lambda **_: self._phase24_tick())
         if start_worker:
             threading.Thread(target=self._worker, daemon=True, name="friday-worker").start()
 
@@ -102,7 +103,11 @@ class Friday:
         self.emit("message", msg=msg, voice=voice)
         return msg
 
-    def notify(self, title: str, text: str) -> None:
+    def notify(self, title: str, text: str, urgent: bool = False) -> None:
+        """Windows notification. Muted in focus mode unless urgent (approvals and handoffs still get through)."""
+        from friday.tools.extras import focus_active
+        if focus_active(self) and not urgent and "approval" not in text.lower() and "your turn" not in text.lower():
+            return
         self.emit("notify", title=title, text=text)
 
     # ---- brain selection and usage -----------------------------------------------------------
@@ -272,6 +277,22 @@ class Friday:
         if cmd == "status":
             return self.status_text()
         return ""
+
+    def _phase24_tick(self) -> None:
+        """Due reminders/timers/alarms, the daily briefing at its time, and low RAM / battery warnings."""
+        from datetime import datetime
+
+        from friday.features import desk, store
+        store.announce_due(self)
+        bt = str(self.settings.get("briefing.time", "") or "")
+        today = datetime.now().strftime("%Y-%m-%d")
+        if bt and datetime.now().strftime("%H:%M") >= bt.zfill(5) and self.state.get("briefing_day") != today:
+            self.state.set("briefing_day", today)
+            text = desk.briefing(self)
+            self.state.set("briefing_text", text)
+            self.say(text, voice=True)
+            self.notify("Friday briefing", text[:240])
+        desk.system_warnings(self, self.services.setdefault("monitor_state", {}))
 
     def _gmail_reminders(self) -> None:
         from friday.gmail import reminders

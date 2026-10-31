@@ -144,7 +144,8 @@ function closePalette() { $("palette").hidden = true; }
 function paletteItems() {
   const q = $("palette-input").value.toLowerCase().trim();
   const tabs = F.tabs.map((t, i) => ({ label: "Go to " + t.label, hint: "Alt+" + (i + 1), run: () => show(t.id) }));
-  return tabs.concat(F.commands).filter((c) => !q || c.label.toLowerCase().includes(q));
+  const quick = q.length >= 2 ? (F.quick || []) : [];
+  return tabs.concat(F.commands).filter((c) => !q || c.label.toLowerCase().includes(q)).concat(quick);
 }
 function renderPalette() {
   const list = clear($("palette-list"));

@@ -123,6 +123,11 @@ def main() -> int:
             print("phone remote off (run: python -m friday.telegram.setup)", file=sys.stderr)
     except Exception as e:  # noqa: BLE001 — the remote is optional; Friday runs without it
         print(f"phone remote disabled: {e}", file=sys.stderr)
+    try:
+        from friday.features.desk import start_watchers
+        start_watchers(core)              # clipboard history (text only; password managers excluded)
+    except Exception as e:  # noqa: BLE001
+        print(f"clipboard history disabled: {e}", file=sys.stderr)
 
     current_look = {"v": orb_control.look(core)}
 

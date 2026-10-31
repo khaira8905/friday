@@ -87,7 +87,13 @@ tiers:
     - gmail_label
     - gmail_archive
     - gmail_mark
+    # Messages (added 2026-11-01 at the user's request). send_message only routes to send_whatsapp /
+    # telegram_send / gmail_send, which are confirm-tier and show the exact text.
+    - send_message
+    - list_contacts
   confirm:
+    - telegram_send          # added 2026-11-01
+    - add_contact            # added 2026-11-01: Friday asks before adding a contact
     - gmail_send             # added 2026-11-01: shows To, Cc, subject and the full body
     - gmail_trash            # added 2026-11-01: Trash only; no permanent-delete scope is ever requested
     - write_file
@@ -171,6 +177,8 @@ gemini:
     - gmail_archive
     - gmail_mark
     - gmail_trash
+    - list_contacts          # contacts are personal data (added 2026-11-01)
+    - add_contact
   confirm_tools:
     - get_screenshot
   # Added 2026-11-01, approved by the user: window titles (which can name files, chats and pages)

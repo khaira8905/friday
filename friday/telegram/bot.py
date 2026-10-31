@@ -121,6 +121,11 @@ class PhoneRemote:
             self.core.audit.log("telegram_ignored", {"from_id": (user or {}).get("id"),
                                                      "chat_type": (chat or {}).get("type")},
                                 "-", "denied", "not the allowlisted user", origin="phone", channel="phone")
+            if user and user.get("username") and (chat or {}).get("type") == "private":
+                # Their message is ignored, but now the bot may write to them (telegram_send, after approval).
+                seen = dict(self.core.state.get("telegram_seen") or {})
+                seen["@" + user["username"].lower()] = int(chat["id"])
+                self.core.state.set("telegram_seen", seen)
             return
         if not text:
             self.reply("I only understand text messages.")

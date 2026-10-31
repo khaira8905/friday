@@ -11,7 +11,8 @@ if TYPE_CHECKING:
 
 def make_brains(core: "Friday") -> dict:
     from friday.brain.claude_cli import ClaudeBrain
-    brains = {"claude": ClaudeBrain(core)}
+    from friday.brain.ollama import OllamaBrain
+    brains = {"claude": ClaudeBrain(core), "local": OllamaBrain(core)}
     try:
         from friday.brain.gemini import GeminiBrain
         brains["gemini"] = GeminiBrain(core)

@@ -8,7 +8,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from friday.policy import PolicyDenied, tier_max
-from friday.tools.base import REGISTRY, Assessment, HandoffNeeded, ToolError, call_origin, to_content
+from friday.tools.base import (REGISTRY, Assessment, HandoffNeeded, ToolError, call_origin, needs_network,
+                               to_content)
 
 if TYPE_CHECKING:
     from friday.core import Friday
@@ -48,10 +49,16 @@ class Gate:
             return finish("denied", "-", "Friday is paused by the user.", False)
 
         # A brain may only call tools offered to it, even if it guesses another tool's name.
-        if (origin.startswith("brain:claude") and not tool.claude) or \
+        if (origin.startswith(("brain:claude", "brain:local")) and not tool.claude) or \
                 (origin.startswith("brain:gemini") and not tool.gemini) or \
-                (origin.startswith("brain:") and not origin.startswith(("brain:claude", "brain:gemini"))):
+                (origin.startswith("brain:") and
+                 not origin.startswith(("brain:claude", "brain:gemini", "brain:local"))):
             return finish("denied", "never", f"Denied: '{name}' is not available to the brain.", False)
+        # Offline mode: nothing in Friday reaches the internet, whoever asks.
+        from friday.modes import offline
+        if offline(core) and needs_network(name):
+            return finish("denied", "-", f"Offline mode: '{name}' needs the internet. Switch to Local or an "
+                                         "online mode if you want this.", False)
 
         tier = policy.tool_tier(name)
         if tier == "never":

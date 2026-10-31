@@ -38,8 +38,10 @@ _CONTROL = [
     ("stop_recording", re.compile(r"stop recording|recording (?:band|stop) karo|save (?:the )?recording")),
     ("routine", re.compile(r"(?:run|start|do)(?: the| my)? routine ([a-z][a-z0-9_]{1,40})(?:\s.*)?|"
                            r"routine ([a-z][a-z0-9_]{1,40}) chalao(?:\s.*)?")),
-    ("brain", re.compile(r"(?:/brain\s+|(?:switch|change)(?: the)?(?: brain| model)?(?: to| over to)?\s+|use\s+)"
-                         r"(gemini|claude)(?: brain| instead| now)?|(gemini|claude)(?: pe| par)?(?: switch karo| use karo| chalao)")),
+    ("brain", re.compile(r"(?:/brain\s+|/mode\s+|(?:switch|change)(?: the)?(?: brain| model| mode)?(?: to| over to)?\s+"
+                         r"|use\s+|go\s+)(gemini|claude|local|offline|online)(?: brain| mode| instead| now)?|"
+                         r"(gemini|claude|local|offline)(?: mode)?(?: pe| par)?(?: switch karo| use karo| chalao| karo)|"
+                         r"(local|offline) mode")),
     ("kill", re.compile(r"/stop|stop(?: it| that| now| everything| the task)?|kill(?: it| switch)?|abort|"
                         r"cancel(?: it| that| everything)?|ruko|ruk jao|band karo|bas karo|रुको")),
     ("pause", re.compile(r"/pause|pause(?: friday)?")),

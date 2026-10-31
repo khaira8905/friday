@@ -47,11 +47,11 @@ class Friday:
         self.paths = paths or Paths()
         self.paths.ensure()
         self.policy = Policy(self.paths.policy_file, self.paths.folders)
-        self.settings = Settings(self.paths.settings_file)
+        self.state = State(self.paths.data / "state.json")
+        self.settings = Settings(self.paths.settings_file, overlay=lambda: self.state.get("prefs") or {})
         self.audit = Audit(self.paths.logs)
         self.broker = Broker()
         self.usage = Usage(self.paths.data / "usage.json")
-        self.state = State(self.paths.data / "state.json")
         self.escalations = Escalations(self.paths.escalations, self.audit)
         self.undo = UndoJournal(self.paths.data / "undo.jsonl")
         self.gate = Gate(self)
@@ -102,21 +102,21 @@ class Friday:
 
     # ---- brain selection and usage -----------------------------------------------------------
     @property
-    def brain_name(self) -> str:
-        name = self.state.get("brain") or self.settings.get("brain.default", "claude")
-        return name if name in self.brains else "claude"
+    def mode(self) -> str:
+        from friday import modes
+        return modes.current(self)
 
-    def switch_brain(self, name: str) -> str:
+    @property
+    def brain_name(self) -> str:
+        from friday import modes
+        return modes.brain_for(self)
+
+    def switch_mode(self, name: str) -> str:
         """Only ever called from a user command (tray, panel, phone, or the user's own words)."""
-        name = name.lower().strip()
-        if name not in self.brains:
-            return f"I don't have a {name} brain yet."
-        if name == "gemini" and not self.brains["gemini"].ready():
-            return "The Gemini brain needs an API key in the vault first (ask me: 'get me a Gemini API key')."
-        self.state.set("brain", name)
-        self.audit.log("switch_brain", {"to": name}, "-", "user", f"brain is now {name}", origin="user")
-        self.emit("state")
-        return f"Switched to the {name.title()} brain."
+        from friday import modes
+        return modes.switch(self, name)
+
+    switch_brain = switch_mode   # older callers ("switch to Gemini", Telegram /brain)
 
     def count_usage(self, model: str) -> None:
         n = self.usage.add(model)
@@ -187,12 +187,15 @@ class Friday:
 
     def think(self, task: Task) -> str:
         brain = self.brains[self.brain_name]
+        mode = self.mode
+        # Friday may suggest another mode, never switch on its own.
+        other = {"claude": "gemini" if "gemini" in self.brains else "", "gemini": "claude", "local": "claude",
+                 "offline": ""}.get(mode, "")
         res = None
         for _ in range(2):
             res = brain.run(task)
             if self.cancel_event.is_set():
                 return "Stopped."
-            other = next((n for n in self.brains if n != brain.name), "")
             if res.ok:
                 text = res.text or "Done."
                 if res.refused and other:
@@ -202,11 +205,14 @@ class Friday:
             task.tried.append(f"{brain.name} error: {res.error[:300]}")
             if res.limit_hit:
                 what = "Claude's allowance" if brain.name == "claude" else "Gemini's free-tier limit"
-                offer = f"Say 'switch to {other.title()}' if you want to continue on {other.title()}, or try" \
-                    if other else "Try"
+                offer = (f"Say 'switch to {other.title()}' if you want to continue on {other.title()}, or try"
+                         if other else "Try")
                 return f"{what} looks used up for now. {offer} again later."
         self.escalations.write(task.text, "Friday failed this task twice", task.tried, task.channel, key=task.id)
-        return f"I couldn't do that (tried twice). I wrote an escalation note for the guardian. Last error: {res.error[:300]}"
+        msg = f"I couldn't do that (tried twice). I wrote an escalation note for the guardian. Last error: {res.error[:300]}"
+        if mode == "local":
+            msg += "\n\nThe local model may be too small for this one. If you want, say 'switch to Claude' and ask again."
+        return msg
 
     # ---- control ----------------------------------------------------------------------------
     def control(self, cmd: str, arg: str = "", text: str = "") -> str:
@@ -217,8 +223,8 @@ class Friday:
             return self.recorder.stop()
         if cmd == "routine":
             return self.run_routine_command(arg, text)
-        if cmd == "brain":
-            return self.switch_brain(arg)
+        if cmd in ("brain", "mode"):
+            return self.switch_mode(arg)
         if cmd == "kill":
             return self.kill()
         if cmd == "pause":
@@ -327,7 +333,7 @@ class Friday:
     # ---- policy denials and handoff -----------------------------------------------------------
     def on_denied(self, tool: str, args: dict, message: str) -> None:
         task = self.current
-        if "use a full path" in message or "no tool called" in message:
+        if "use a full path" in message or "no tool called" in message or message.startswith("Offline mode"):
             return  # input mistakes the brain can fix itself, not policy questions for the guardian
         if task:
             task.tried.append(f"{tool} {args} -> {message[:200]}")

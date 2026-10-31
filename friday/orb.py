@@ -94,10 +94,13 @@ def draw_orb(size: int, mood: str = "idle", pending: int = 0, gemini: bool = Fal
         bx, by, br = s * 0.80, s * 0.20, s * 0.13
         d.ellipse((bx - br, by - br, bx + br, by + br), fill=(245, 166, 35, 255))
         d.text((bx, by), str(min(pending, 9)), fill=(0, 0, 0, 255), font=font, anchor="mm")
-    if gemini:
+    if gemini:   # mode badge: True/"G" Gemini, "L" Local, "O" Offline
+        letter = gemini if isinstance(gemini, str) else "G"
+        fill = {"G": (26, 115, 232, 255), "L": (46, 160, 67, 255), "O": (110, 110, 120, 255)}.get(letter,
+                                                                                               (26, 115, 232, 255))
         bx, by, br = s * 0.5, s * 0.86, s * 0.11
-        d.rounded_rectangle((bx - br * 1.6, by - br, bx + br * 1.6, by + br), radius=br, fill=(26, 115, 232, 255))
-        d.text((bx, by), "G", fill=(255, 255, 255, 255), font=font, anchor="mm")
+        d.rounded_rectangle((bx - br * 1.6, by - br, bx + br * 1.6, by + br), radius=br, fill=fill)
+        d.text((bx, by), letter, fill=(255, 255, 255, 255), font=font, anchor="mm")
     return img.resize((size, size), Image.LANCZOS)
 
 

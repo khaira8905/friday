@@ -28,12 +28,11 @@ class Tray:
             pystray.MenuItem("Open", lambda: self.on_open(), default=True),
             pystray.MenuItem(lambda _: "Resume" if core.paused else "Pause", self._toggle_pause),
             pystray.MenuItem("Kill (stop everything)", lambda: core.say(core.kill())),
-            pystray.MenuItem("Brain", pystray.Menu(
-                pystray.MenuItem("Claude", lambda: self._brain("claude"),
-                                 checked=lambda _: core.brain_name == "claude", radio=True),
-                pystray.MenuItem("Gemini", lambda: self._brain("gemini"),
-                                 checked=lambda _: core.brain_name == "gemini", radio=True),
-            )),
+            pystray.MenuItem("Mode", pystray.Menu(*[
+                pystray.MenuItem(label, (lambda key: lambda: self._brain(key))(key),
+                                 checked=(lambda key: lambda _: core.mode == key)(key), radio=True)
+                for key, label in (("claude", "Online: Claude"), ("gemini", "Online: Gemini"),
+                                   ("local", "Local"), ("offline", "Offline"))])),
             pystray.MenuItem("Logs", lambda: os.startfile(core.paths.logs)),
             pystray.MenuItem("Unlock phone remote", self._unlock_phone,
                              visible=lambda _: bool(core.state.get("telegram_locked"))),

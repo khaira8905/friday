@@ -1,0 +1,68 @@
+"""Mode switch, preferences and live resources for the panel/orb."""
+from __future__ import annotations
+
+import os
+from typing import TYPE_CHECKING
+
+import psutil
+
+from friday import modes, prefs
+from friday.webapi import get, post
+
+if TYPE_CHECKING:
+    from friday.core import Friday
+
+_cpu_primed: set[int] = set()
+
+
+def friday_usage() -> dict:
+    """RAM and CPU of Friday's own processes (daemon + panel + helpers; not the local model)."""
+    me = psutil.Process(os.getpid())
+    procs = [me]
+    try:
+        procs += me.children(recursive=True)
+    except psutil.Error:
+        pass
+    rss = cpu = 0.0
+    for p in procs:
+        try:
+            if p.name().lower().startswith(("ollama", "llama", "chrome", "brave", "msedgewebview2")):
+                continue
+            rss += p.memory_info().rss
+            cpu += p.cpu_percent(None) if p.pid in _cpu_primed else (_cpu_primed.add(p.pid) or 0.0)
+        except psutil.Error:
+            continue
+    return {"ram_mb": round(rss / 1024 / 1024, 1), "cpu": round(cpu / max(1, psutil.cpu_count()), 1)}
+
+
+@get("/api/resources")
+def resources(core: "Friday", q: dict) -> dict:
+    from friday.brain.ollama import local_ram_mb
+    vm = psutil.virtual_memory()
+    local = core.brains.get("local")
+    return {"friday": friday_usage(), "local_model_mb": local_ram_mb(),
+            "free_gb": round(vm.available / 1024 ** 3, 1), "total_gb": round(vm.total / 1024 ** 3, 1),
+            "budget_gb": local.budget_gb if local else None, "model": local.model if local else None,
+            "usage": core.usage.today(), "mode": core.mode}
+
+
+@post("/api/mode")
+def set_mode(core: "Friday", body: dict) -> dict:
+    reply = core.switch_mode(str(body.get("mode") or ""))
+    core.say(reply)
+    return {"ok": core.mode == modes.ALIASES.get(str(body.get("mode") or "").lower()), "reply": reply,
+            "mode": core.mode}
+
+
+@post("/api/prefs")
+def set_pref(core: "Friday", body: dict) -> dict:
+    try:
+        value = prefs.set_pref(core, str(body.get("key") or ""), body.get("value"))
+    except (ValueError, TypeError, IndexError) as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "value": value}
+
+
+@get("/api/prefs")
+def get_prefs(core: "Friday", q: dict) -> dict:
+    return {"prefs": prefs.get_all(core), "allowed": sorted(prefs.ALLOWED)}

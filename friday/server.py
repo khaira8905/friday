@@ -31,7 +31,7 @@ def tool_list(core: "Friday", brain: str | None = None) -> list[dict]:
     blocked = set(core.policy.section("gemini", {}).get("blocked_tools") or ()) if brain == "gemini" else set()
     out = []
     for t in sorted(REGISTRY.values(), key=lambda t: t.name):
-        if core.policy.tool_tier(t.name) == "never" or not (t.claude if brain == "claude" else t.gemini):
+        if core.policy.tool_tier(t.name) == "never" or not (t.gemini if brain == "gemini" else t.claude):
             continue
         if t.name in blocked:
             continue
@@ -151,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(core.gate.call("open_url", {"url": str(body.get("url") or "")}, origin="user"))
         if path == "/api/control":
             cmd = str(body.get("cmd"))
-            if cmd not in ("kill", "pause", "resume", "continue", "brain"):
+            if cmd not in ("kill", "pause", "resume", "continue", "brain", "mode"):
                 return self._json({"error": "unknown command"}, 400)
             return self._json({"ok": True, "reply": core.control(cmd, str(body.get("arg") or ""))})
         fn = self.extra_post.get(path)
@@ -170,8 +170,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def api_state(core: "Friday") -> dict:
+    from friday import modes
     return {
         "brain": core.brain_name,
+        "mode": core.mode,
+        "mode_label": modes.label(core.mode),
         "brains": list(core.brains),
         "paused": core.paused,
         "busy": core.current is not None,
@@ -188,7 +191,10 @@ def api_state(core: "Friday") -> dict:
 
 
 def start(core: "Friday") -> ThreadingHTTPServer:
-    handler = type("FridayHandler", (Handler,), {"core": core, "extra_get": {}, "extra_post": {}})
+    from friday import webapi
+    webapi.load_all()
+    handler = type("FridayHandler", (Handler,), {"core": core, "extra_get": dict(webapi.GET),
+                                                 "extra_post": dict(webapi.POST)})
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     httpd.daemon_threads = True
     core.port = httpd.server_address[1]

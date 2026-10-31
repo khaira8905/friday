@@ -104,7 +104,8 @@ def main() -> int:
         pending = len(core.broker.list())
         mood = ("paused" if core.paused else "attention" if pending or core.handoff_info
                 else "busy" if core.current else "idle")
-        orb.set_state(mood, pending, core.brain_name == "gemini")
+        from friday.modes import BADGE
+        orb.set_state(mood, pending, BADGE.get(core.mode, ""))
 
     core.on("state", refresh_orb)
     core.on("pending", lambda kind, data: (refresh_orb(), panel.open() if kind == "new" else None))

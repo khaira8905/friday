@@ -68,6 +68,16 @@ def tool(name: str, description: str, params: dict | None = None, required: list
 _TAG_RX = re.compile(r"<\s*(/?)\s*untrusted_data", re.I)
 
 
+# Tools that reach the internet. Offline mode refuses all of them (and the Telegram remote pauses).
+NETWORK_PREFIXES = ("browser_", "research_", "gmail_")
+NETWORK_TOOLS = {"open_url", "send_whatsapp", "vault_store_from_page", "send_screen_to_phone", "send_file_to_phone",
+                 "send_message", "telegram_send"}
+
+
+def needs_network(name: str) -> bool:
+    return name.startswith(NETWORK_PREFIXES) or name in NETWORK_TOOLS
+
+
 def untrusted(text: str, source: str) -> str:
     # The data can't close (or fake) the wrapper: any tag-like "untrusted_data" inside it is defused.
     text = _TAG_RX.sub(lambda m: f"[{m.group(1)}untrusted-data", str(text))

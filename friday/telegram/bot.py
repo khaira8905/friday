@@ -25,7 +25,7 @@ TICKET_SECONDS = 120
 STALE_SECONDS = 600
 THREADED = {"apps", "open", "close", "files", "lock", "screen", "get"}
 HELP = ("Friday phone remote\n"
-        "/status /usage /stop /pause /resume /brain claude|gemini\n"
+        "/status /usage /stop /pause /resume /mode claude|gemini|local|offline\n"
         "/apps · /open <app> · /close <app> · /files <folder> · /lock\n"
         "/screen <PIN> · /get <PIN> <full path>\n"
         "Anything else is a normal request, with the same approvals as on the laptop.")
@@ -55,7 +55,8 @@ class PhoneRemote:
             "start": lambda a, m: HELP, "help": lambda a, m: HELP,
             "status": lambda a, m: core.status_text(), "usage": lambda a, m: core.control("usage"),
             "stop": lambda a, m: core.control("kill"), "pause": lambda a, m: core.control("pause"),
-            "resume": lambda a, m: core.control("resume"), "brain": lambda a, m: core.switch_brain(a or "?"),
+            "resume": lambda a, m: core.control("resume"), "brain": lambda a, m: core.switch_mode(a or "?"),
+            "mode": lambda a, m: core.switch_mode(a or "?"),
             "apps": lambda a, m: self._tool("desktop_list_windows", {}),
             "open": lambda a, m: self._tool("open_app", {"name": a}) if a else "Which app? /open notepad",
             "close": self._close, "files": self._files, "lock": lambda a, m: self._tool("lock_screen", {}),
@@ -86,6 +87,10 @@ class PhoneRemote:
     def _loop(self) -> None:
         delay = 2.0
         while not self._stop.is_set():
+            from friday.modes import offline
+            if offline(self.core):        # Offline mode: no network at all, so no polling either
+                self._stop.wait(5)
+                continue
             try:
                 self.poll_once(timeout=25)
                 delay = 2.0

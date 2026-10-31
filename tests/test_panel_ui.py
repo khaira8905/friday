@@ -35,7 +35,7 @@ def page(core):
 def test_renders_all_tabs_without_errors(page):
     labels = page.locator("#tabs button .lbl").all_inner_texts()
     assert labels == ["Home", "Chat", "Approvals", "Mode", "Mail", "Messages", "Files", "Memory", "Routines", "Logs",
-                      "Settings", "Permissions", "Ask guardian"]
+                      "Amizone", "Settings", "Permissions", "Ask guardian"]
     for i in range(len(labels)):
         page.locator("#tabs button").nth(i).click()
         page.wait_for_timeout(120)

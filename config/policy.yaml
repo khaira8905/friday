@@ -105,6 +105,10 @@ tiers:
     # Phase 25 (added 2026-11-01 at the user's request): backups hold data only, never secrets
     - backup_create
     - backup_list
+    # Phase 27 (added 2026-10-31 at the user's request): Amizone, read-only on the site
+    - amizone_sync
+    - amizone_info
+    - amizone_threshold
   confirm:
     - telegram_send          # added 2026-11-01
     - add_contact            # added 2026-11-01: Friday asks before adding a contact
@@ -158,8 +162,10 @@ trust:
 # Optional: let Friday fill a vault password on specific sites. Off by default.
 # Example entry:  - { host: "s.amizone.net", secret: "amizone_password", username_secret: "amizone_username" }
 vault_passwords:
-  enabled: false
-  sites: []
+  # Enabled 2026-10-31 at the user's request, for Amizone only. CAPTCHA / Cloudflare / OTP stay handoffs.
+  enabled: true
+  sites:
+    - { host: "s.amizone.net", secret: "amizone_password", username_secret: "amizone_username" }
 
 whatsapp:
   daily_limit: 20
@@ -200,6 +206,9 @@ gemini:
     - backup_create          # backups contain memories and contacts (added 2026-11-01)
     - backup_list
     - backup_restore
+    - amizone_sync           # attendance, marks and timetable are personal (added 2026-10-31)
+    - amizone_info
+    - amizone_threshold
   confirm_tools:
     - get_screenshot
     - screen_ocr

@@ -79,10 +79,11 @@ def test_fill_secret_only_on_allowed_sites(core, site, sandbox):
     assert not r["ok"] and "not enabled" in text(r)
 
     pol = sandbox.policy_file
-    pol.write_text(pol.read_text(encoding="utf-8").replace(
-        "vault_passwords:\n  enabled: false\n  sites: []",
-        'vault_passwords:\n  enabled: true\n  sites:\n    - { host: "127.0.0.1", secret: "site_password" }'),
-        encoding="utf-8")
+    text_ = pol.read_text(encoding="utf-8")
+    assert "s.amizone.net" in text_                         # only Amizone is on the real list (Phase 27)
+    pol.write_text(text_.replace('  sites:\n    - { host: "s.amizone.net"',
+                                 '  sites:\n    - { host: "127.0.0.1", secret: "site_password" }\n    - { host: "s.amizone.net"'),
+                   encoding="utf-8")
     core.policy.reload()
     assert not call(core, "browser_fill_secret", ref=pw, secret="other")["ok"]
     r = call(core, "browser_fill_secret", ref=pw, secret="site_password")

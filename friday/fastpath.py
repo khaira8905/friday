@@ -112,8 +112,23 @@ _NOT_APP = re.compile(r"\b(and|then|aur|phir|website|site|page|file|tab|link|ema
                       r"folder|amizone|search|google|youtube)\b")
 
 
+_AMZ_CHECK = re.compile(r"(?:check|sync|refresh|update)(?: my)? amizone(?: now)?|amizone (?:check|sync)(?: karo| kar do)?")
+_AMZ_ASK = re.compile(r".*\b(attendance|bunk|(?:skip|miss) (?:class(?:es)? )?(?:tomorrow|today|kal|aaj)|can i skip\b.*|"
+                      r"what'?s due|due this week|deadlines?|did my marks|marks (?:aaye|came|come)|my marks|"
+                      r"amizone)\b.*")
+
+
+def _amizone_text(res: dict, hinglish: bool) -> str:
+    out = _text(res)
+    return re.sub(r"</?untrusted_data[^>]*>\n?", "", out).strip()   # the user's own data, shown to the user
+
+
 def match(text: str, core: "Friday | None" = None) -> Intent | None:
     t = clean(text)
+    if _AMZ_CHECK.fullmatch(t):
+        return Intent("amizone_sync", {}, _echo)
+    if _AMZ_ASK.fullmatch(t):
+        return Intent("amizone_info", {"question": t}, _amizone_text)
     if _TIME.fullmatch(t):
         return Intent("time_now", {}, lambda r, h: (f"Abhi {_text(r).split(', ')[-1]} ho rahe hain." if h
                                                      else f"It's {_text(r).split(', ')[-1]}.") if r["ok"] else _text(r))

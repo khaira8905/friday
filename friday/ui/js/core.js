@@ -31,6 +31,7 @@ const ICONS = {
   home: "M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6", chat: "M4 5h16v11H9l-5 4z", approvals: "M5 12l4 4 10-10M4 4h16v16H4z",
   mode: "M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z", mail: "M3 6h18v12H3zM3 7l9 7 9-7",
   messages: "M4 4h12v9H8l-4 3zM10 16v2h7l3 3V9h-2", files: "M3 6h7l2 2h9v11H3z", memory: "M7 4h10v16H7zM10 8h4M10 12h4M10 16h4",
+  amizone: "M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6",
   routines: "M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a5 5 0 1 0 1 6", logs: "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
   settings: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1",
   permissions: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", guardian: "M14 6l4 4-8 8H6v-4zM12 8l4 4",

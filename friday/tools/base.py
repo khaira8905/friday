@@ -70,7 +70,7 @@ _TAG_RX = re.compile(r"<\s*(/?)\s*untrusted_data", re.I)
 
 # Tools that reach the internet. Offline mode refuses all of them (and the Telegram remote pauses).
 NETWORK_PREFIXES = ("browser_", "research_", "gmail_")
-NETWORK_TOOLS = {"open_url", "send_whatsapp", "vault_store_from_page", "send_screen_to_phone", "send_file_to_phone",
+NETWORK_TOOLS = {"open_url", "amizone_sync", "send_whatsapp", "vault_store_from_page", "send_screen_to_phone", "send_file_to_phone",
                  "send_message", "telegram_send"}
 
 

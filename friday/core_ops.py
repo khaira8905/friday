@@ -65,6 +65,9 @@ class CoreOps:
             self.say(text, voice=True)
             self.notify("Friday briefing", text[:240])
         desk.system_warnings(self, self.services.setdefault("monitor_state", {}))
+        if self.services["vault"].has("amizone_username"):     # Phase 27: due reminders + sync every few hours
+            from friday.amizone.sync import get
+            get(self).tick()
 
     def _gmail_reminders(self) -> None:
         from friday.gmail import reminders

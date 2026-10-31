@@ -83,23 +83,24 @@ def exchange_code(client: dict, code: str, verifier: str, redirect_uri: str, tok
 class TokenProvider:
     """Gives a valid access token, refreshing it from the vault's refresh token when needed."""
 
-    def __init__(self, core: "Friday", token_uri: str = TOKEN_URI):
+    def __init__(self, core: "Friday", token_uri: str = TOKEN_URI, refresh_secret: str = REFRESH_SECRET):
         self.core = core
         self.token_uri = token_uri
+        self.refresh_secret = refresh_secret   # gmail_token_<label> for each connected account
         self._token = ""
         self._expires = 0.0
         self._lock = threading.Lock()
 
     def configured(self) -> bool:
         v = self.core.services["vault"]
-        return v.has(CLIENT_SECRET) and v.has(REFRESH_SECRET)
+        return v.has(CLIENT_SECRET) and v.has(self.refresh_secret)
 
     def token(self) -> str:
         with self._lock:
             if self._token and time.time() < self._expires - 60:
                 return self._token
             vault = self.core.services["vault"]
-            raw, refresh = vault.get(CLIENT_SECRET), vault.get(REFRESH_SECRET)
+            raw, refresh = vault.get(CLIENT_SECRET), vault.get(self.refresh_secret)
             if not raw or not refresh:
                 raise GmailAuthError("Gmail isn't set up yet (run: python -m friday.gmail.setup)")
             client = parse_client(raw)

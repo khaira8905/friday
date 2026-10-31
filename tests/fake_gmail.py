@@ -14,7 +14,8 @@ def b64(s: str) -> str:
 
 
 class FakeGmail:
-    def __init__(self):
+    def __init__(self, refresh: str = "refresh-abc", address: str = "me@example.com"):
+        self.refresh, self.address = refresh, address
         self.messages: dict[str, dict] = {}
         self.sent: list[dict] = []
         self.drafts: list[dict] = []
@@ -44,7 +45,7 @@ class FakeGmail:
                 if u.path == "/token":
                     fake.token_calls += 1
                     form = parse_qs(raw.decode())
-                    if form.get("refresh_token") != ["refresh-abc"]:
+                    if form.get("refresh_token") != [fake.refresh]:
                         return self._json({"error": "invalid_grant"}, 400)
                     return self._json({"access_token": f"access-{fake.token_calls}", "expires_in": 3600})
                 fake.auth_seen.append(self.headers.get("Authorization", ""))
@@ -76,7 +77,7 @@ class FakeGmail:
 
     def handle(self, method, p, q, body):
         if p == "profile":
-            return {"emailAddress": "me@example.com"}
+            return {"emailAddress": self.address}
         if p == "messages" and method == "GET":
             label = (q.get("labelIds") or [None])[0]
             query = (q.get("q") or [""])[0].lower()

@@ -44,8 +44,9 @@ def _channel(core: "Friday", c: dict, wanted: str) -> str:
 
 
 @tool("send_message", "Send a message to a contact. channel: whatsapp, telegram or email (use the one the user named; "
-      "if they didn't and the contact has several, ask). subject is for email. The user approves the exact text.",
-      {"to": S, "text": S, "channel": S, "subject": S}, ["to", "text"])
+      "if they didn't and the contact has several, ask). subject and account (e.g. academic) are for email. "
+      "The user approves the exact text.",
+      {"to": S, "text": S, "channel": S, "subject": S, "account": S}, ["to", "text"])
 def send_message(args: dict, core: "Friday"):
     c = _contact(core, args["to"])
     ch = _channel(core, c, args.get("channel") or "")
@@ -60,6 +61,9 @@ def send_message(args: dict, core: "Friday"):
     else:
         subject = (args.get("subject") or "").strip() or " ".join(text.split()[:8])[:80]
         name, sub = "gmail_send", {"to": c["email"], "subject": subject, "body": text}
+        account = (args.get("account") or c.get("email_account") or "").strip()   # named, else the contact's
+        if account:
+            sub["account"] = account
     r = core.gate.call(name, sub, origin=origin)
     out = " ".join(x.get("text", "") for x in r["content"] if x.get("type") == "text")
     if not r["ok"]:

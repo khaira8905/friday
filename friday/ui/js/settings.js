@@ -54,8 +54,25 @@ async function loadSettings() {
   const t = s.telegram;
   conn.append(el("p", "", "Telegram: " + (t.running ? "on" : t.token && t.user && t.pin ? "set up (restart to switch on)" :
     "not set up — run: .venv\\Scripts\\python -m friday.telegram.setup") + (t.locked ? " · LOCKED after wrong PINs" : "")));
-  conn.append(el("p", "", "Gmail: " + (s.gmail.configured ? "connected" : "not set up — run: .venv\\Scripts\\python -m friday.gmail.setup")));
-  box.append(look, voice, keys, br, start, trust, conn);
+  const mail = el("div", "card"); mail.append(el("h3", "", "Gmail accounts"));
+  const list = await api("/api/gmail/accounts");
+  if (!list.accounts.length) mail.append(el("p", "muted", "No Gmail account connected yet."));
+  for (const a of list.accounts) {
+    const row = el("div", "list-item");
+    row.append(el("div", "", `${a.label} — ${a.email || "?"}${a.default ? "  (default for sending)" : ""}`));
+    if (!a.default) row.append(btn("Make default", async () => { await api("/api/gmail/default", { label: a.label }); loadSettings(); }));
+    row.append(btn("Disconnect", async () => {
+      const r = await api("/api/gmail/disconnect", { label: a.label });
+      toast(r.ok ? `${a.label} disconnected (token deleted from the vault)` : r.error, !r.ok); loadSettings();
+    }, "danger"));
+    mail.append(row);
+  }
+  const lab = el("input"); lab.placeholder = "label, e.g. academic"; lab.style.width = "180px";
+  mail.append(field("Add account", lab), btn("Add account…", async () => {
+    const r = await api("/api/gmail/add", { label: lab.value.trim() });
+    toast(r.ok ? "The setup window opened: sign in there, then restart Friday" : r.error, !r.ok);
+  }, "primary"));
+  box.append(look, voice, keys, br, start, trust, conn, mail);
 }
 addTab("settings", "Settings", "⚙️", loadSettings);
 

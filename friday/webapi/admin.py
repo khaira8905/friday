@@ -105,7 +105,7 @@ def startup_registered() -> bool:
 def status(core: "Friday", q: dict) -> dict:
     from friday import prefs
     from friday.browser import BrowserMissing, find_brave
-    from friday.gmail.oauth import CLIENT_SECRET, REFRESH_SECRET
+    from friday.gmail import accounts as gmail_accounts
     from friday.telegram.pin import PinGuard
     from friday.trust import trust
     vault = core.services["vault"]
@@ -118,7 +118,7 @@ def status(core: "Friday", q: dict) -> dict:
             "telegram": {"token": vault.has("telegram_token"), "pin": pin.is_set(), "locked": pin.locked,
                          "user": core.policy.section("telegram", {}).get("allowed_user_id"),
                          "running": "phone" in core.services},
-            "gmail": {"configured": vault.has(CLIENT_SECRET) and vault.has(REFRESH_SECRET)},
+            "gmail": {"configured": bool(gmail_accounts.labels(core)), "accounts": gmail_accounts.registry(core)},
             "trusted": trust(core).load(),
             "hotkeys": {k: core.settings.get(f"hotkeys.{k}") for k in ("kill", "push_to_talk", "screen_question")}}
 

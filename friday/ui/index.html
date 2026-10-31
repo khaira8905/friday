@@ -55,6 +55,9 @@
 
     <section id="v-mail" class="view" role="tabpanel" hidden>
       <h2>Mail</h2>
+      <div class="row"><label for="mail-account" class="muted">Account</label>
+        <select id="mail-account" style="width:auto"><option value="both">Both</option></select>
+        <span id="mail-unread" class="grow"></span></div>
       <div class="row"><button id="mail-summary">Inbox summary</button>
         <input id="mail-q" placeholder="Search mail (Gmail syntax)"><button id="mail-search">Search</button></div>
       <pre id="mail-out" class="out"></pre>

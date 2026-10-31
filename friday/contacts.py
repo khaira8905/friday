@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from friday.core import Friday
 
-FIELDS = ("name", "nicknames", "whatsapp", "telegram", "email")
+FIELDS = ("name", "nicknames", "whatsapp", "telegram", "email", "email_account")
 EMAIL_RX = re.compile(r"^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$")
 HANDLE_RX = re.compile(r"^@?[A-Za-z0-9_]{5,32}$")
 _lock = threading.Lock()
@@ -32,7 +32,8 @@ def clean(c: dict) -> dict:
         nick = [n for n in re.split(r"[,;]", nick)]
     out = {"name": name, "nicknames": [n.strip() for n in nick if n.strip()][:10],
            "whatsapp": str(c.get("whatsapp") or "").strip()[:80],
-           "telegram": str(c.get("telegram") or "").strip(), "email": str(c.get("email") or "").strip()}
+           "telegram": str(c.get("telegram") or "").strip(), "email": str(c.get("email") or "").strip(),
+           "email_account": str(c.get("email_account") or "").strip().lower()[:16]}
     if out["email"] and not EMAIL_RX.match(out["email"]):
         raise ValueError(f"'{out['email']}' is not an email address")
     if out["telegram"]:

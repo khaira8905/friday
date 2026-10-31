@@ -52,17 +52,31 @@ async function mailRun(name, args) {
   const r = await tool(name, args);
   $("mail-out").textContent = r.text || r.error || "";
 }
-$("mail-summary").onclick = () => mailRun("gmail_summary", {});
-$("mail-search").onclick = () => mailRun("gmail_search", { query: $("mail-q").value || "is:unread" });
+const mailAccount = () => ($("mail-account").value === "both" ? "" : $("mail-account").value);
+async function loadMailAccounts() {
+  const r = await api("/api/gmail/accounts?unread=1");
+  const sel = $("mail-account"), keep = sel.value;
+  clear(sel).append(Object.assign(el("option", "", "Both"), { value: "both" }));
+  const counts = [];
+  for (const a of r.accounts) {
+    sel.append(Object.assign(el("option", "", `${a.label} (${a.email || "?"})`), { value: a.label }));
+    counts.push(`${a.label}: ${a.unread === null ? "?" : a.unread} unread`);
+  }
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "both";
+  $("mail-unread").textContent = r.accounts.length ? counts.join(" · ") : "No Gmail account connected (Settings → Add account).";
+}
+$("mail-summary").onclick = () => mailRun("gmail_summary", { account: mailAccount() });
+$("mail-search").onclick = () => mailRun("gmail_search", { query: $("mail-q").value || "is:unread", account: mailAccount() });
 $("mail-q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("mail-search").click(); });
 function mailArgs() {
   const a = { to: $("mail-to").value.trim(), subject: $("mail-subject").value.trim(), body: $("mail-body").value };
   const reply = $("mail-reply").value.trim(); if (reply) a.reply_to_message_id = reply;
+  if (mailAccount()) a.account = mailAccount();   // replies still go out from the receiving account
   return a;
 }
 $("mail-draft").onclick = async () => { const r = await tool("gmail_draft", mailArgs()); toast(r.text || r.error, !r.ok); };
 $("mail-send").onclick = async () => { const r = await tool("gmail_send", mailArgs()); if (!r.pending) toast(r.text || r.error, !r.ok); };
-addTab("mail", "Mail", "✉️");
+addTab("mail", "Mail", "✉️", loadMailAccounts);
 addCommand("Mail: inbox summary", () => { show("mail"); $("mail-summary").click(); });
 
 /* ---- Messages ---------------------------------------------------------------------------------------- */
@@ -84,11 +98,11 @@ async function loadMessages() {
 function renderContacts() {
   const box = clear($("contacts"));
   const head = el("div", "grid-form muted");
-  for (const h of ["Name", "Nicknames", "WhatsApp name", "Telegram @", "Email", ""]) head.append(el("small", "", h));
+  for (const h of ["Name", "Nicknames", "WhatsApp name", "Telegram @", "Email", "From account", ""]) head.append(el("small", "", h));
   box.append(head);
   contactsData.forEach((c, i) => {
     const row = el("div", "grid-form");
-    for (const f of ["name", "nicknames", "whatsapp", "telegram", "email"]) {
+    for (const f of ["name", "nicknames", "whatsapp", "telegram", "email", "email_account"]) {
       const inp = el("input"); inp.value = Array.isArray(c[f]) ? c[f].join(", ") : (c[f] || ""); inp.dataset.f = f;
       inp.oninput = () => { c[f] = f === "nicknames" ? inp.value.split(",").map((x) => x.trim()).filter(Boolean) : inp.value; };
       row.append(inp);

@@ -90,8 +90,12 @@ function renderApprovals(pending) {
 function approvalCard(p) {
   const card = el("div", "card approval");
   card.append(el("b", "", p.title), el("small", "muted", `  ${p.tool} · from ${p.origin}${p.channel ? " · " + p.channel : ""}`));
+  if (p.payload && p.payload.From) {   // big, so mail never leaves from the wrong account
+    card.append(el("div", "muted", "From"), el("div", "from", p.payload.From));
+  }
   const table = el("table");
   for (const [k, v] of Object.entries(p.payload || {})) {
+    if (k === "From") continue;
     const tr = el("tr"); tr.append(el("td", "", k), el("td", "", typeof v === "string" ? v : JSON.stringify(v, null, 1)));
     table.append(tr);
   }

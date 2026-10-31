@@ -111,10 +111,11 @@ def announce_due(core) -> list[dict]:
     for r in rows:
         label = {"timer": "Timer done", "alarm": "Alarm"}.get(r["kind"], "Reminder")
         msg = f"{label}: {r['text']}"
-        core.notify("Friday", msg)
+        from friday import quiet
+        core.notify("Friday", msg, kind=r["kind"])
         core.say(msg, "desktop")
         phone = core.services.get("phone")
-        if phone is not None:
+        if phone is not None and quiet.allows(core, r["kind"]):
             phone.reply(msg)
         core.audit.log("reminder_due", {"id": r["id"], "kind": r["kind"]}, "-", "auto", msg, origin="system")
     return rows

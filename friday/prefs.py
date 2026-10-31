@@ -49,7 +49,17 @@ ALLOWED: dict[str, Any] = {
     "orb.hide_fullscreen": lambda v: bool(v),
     "orb.state_colors": lambda v: _state_colors(v),
     "orb.presets": lambda v: _presets(v),
+    # Phase 29: quiet-mode allow-lists and the Focus app block list
+    "quiet.allow_contacts": lambda v: _names(v),
+    "quiet.allow_kinds": lambda v: [k for k in _names(v) if k in ("alarm", "reminder", "timer", "amizone",
+                                                                  "amizone_danger", "approval", "handoff")],
+    "quiet.block_apps": lambda v: [re.sub(r"[^a-z0-9._-]", "", n.lower()) for n in _names(v)][:30],
 }
+
+
+def _names(v) -> list:
+    items = v if isinstance(v, list) else str(v).split(",")
+    return [str(s).strip()[:60] for s in items if str(s).strip()][:50]
 THEME_CHOICES = ("solar", "magma", "toxic", "nebula", "arctic", "bloodmoon", "holo", "monochrome", "arc", "crimson",
                  "emerald", "amber", "violet", "ice", "mono", "custom")
 

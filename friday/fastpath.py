@@ -43,6 +43,10 @@ _CONTROL = [
                          r"(?: brain| mode| model| instead| now)?|"
                          r"(gemini|claude|local|offline)(?: mode)?(?: pe| par)?(?: switch karo| use karo| chalao| karo)|"
                          r"(local|offline) mode")),
+    ("quiet", re.compile(r"((?:start |turn on |enable |go into |begin )?(?:do not disturb|dnd|focus|study|sleep)"
+                         r"(?: mode| session)?(?: for \d+(?:\.\d+)? ?(?:m|min|mins|minutes?|h|hr|hrs|hours?))?|"
+                         r"(?:stop|end|turn off|disable|exit|cancel) (?:do not disturb|dnd|focus|study|sleep|quiet)"
+                         r"(?: mode| session)?|/(?:dnd|focus|study|sleep)(?: \d+)?|/quiet off)")),
     ("kill", re.compile(r"/stop|stop(?: it| that| now| everything| the task)?|kill(?: it| switch)?|abort|"
                         r"cancel(?: it| that| everything)?|ruko|ruk jao|band karo|bas karo|रुको")),
     ("pause", re.compile(r"/pause|pause(?: friday)?")),

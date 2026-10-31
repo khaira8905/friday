@@ -114,7 +114,7 @@ def test_sync_backs_off_and_hands_login_to_the_user(core):
 def test_sync_stores_and_alerts(core):
     core.services["vault"].set("amizone_username", "u")
     sent = []
-    core.notify = lambda title, text, urgent=False: sent.append((title, urgent))
+    core.notify = lambda title, text, urgent=False, kind="", sender="": sent.append((title, urgent))
     data = {"n": snap()}
     sy = Sync(core, fetch=lambda c: data["n"])
     core.services["amizone"] = sy

@@ -52,7 +52,11 @@ def menu(core: "Friday") -> list:
     return [("Open Friday", "open"), ("Push to talk", "talk"), ("Ask about the screen", "screen"), "-",
             ("Resume" if core.paused else "Pause", "pause"),
             ("Mode", [(label, f"mode:{key}", core.mode == key) for key, label in MODE_ITEMS]),
-            ("Mini mode", "mini"), "-", ("Hide the orb", "hide"), ("Kill (stop everything)", "kill"),
+            ("Mini mode", "mini"),
+            ("Quiet", [("Do not disturb (1 h)", "quiet:dnd 60", False), ("Focus (50 min)", "quiet:focus 50", False),
+                       ("Study, Pomodoro (100 min)", "quiet:study 100", False), ("Sleep", "quiet:sleep", False),
+                       ("Turn off", "quiet:stop quiet", False)]),
+            "-", ("Hide the orb", "hide"), ("Kill (stop everything)", "kill"),
             ("Quit Friday", "quit")]
 
 
@@ -68,6 +72,8 @@ def run_menu(core: "Friday", action: str, *, open_panel: Callable[..., None], hi
         core.services["screen"].pick()
     elif action == "pause":
         core.say(core.control("resume" if core.paused else "pause"))
+    elif action.startswith("quiet:"):
+        core.say(core.control("quiet", action[6:]))
     elif action.startswith("mode:"):
         core.say(core.switch_mode(action[5:]))
     elif action == "hide":

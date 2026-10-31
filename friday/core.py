@@ -99,6 +99,9 @@ class Friday(CoreOps):
                 pass
 
     def say(self, text: str, channel: str = "desktop", role: str = "friday", voice: bool = False) -> dict:
+        if voice:
+            from friday import quiet
+            voice = not quiet.silences_voice(self)          # quiet modes: text only, no speech
         with self._lock:
             self._msg_id += 1
             msg = {"id": self._msg_id, "role": role, "text": text, "channel": channel, "time": time.time()}
@@ -106,10 +109,17 @@ class Friday(CoreOps):
         self.emit("message", msg=msg, voice=voice)
         return msg
 
-    def notify(self, title: str, text: str, urgent: bool = False) -> None:
-        """Windows notification. Muted in focus mode unless urgent (approvals and handoffs still get through)."""
+    def notify(self, title: str, text: str, urgent: bool = False, kind: str = "", sender: str = "") -> None:
+        """Windows notification. Focus hours mute it unless urgent; a quiet mode (Phase 29) holds it unless its kind or
+        sender is on the allow-list (approvals and handoffs by default; Sleep only alarms and danger alerts)."""
+        from friday import quiet
         from friday.tools.extras import focus_active
-        if focus_active(self) and not urgent and "approval" not in text.lower() and "your turn" not in text.lower():
+        low = text.lower()
+        kind = kind or ("approval" if "approval" in low else "handoff" if "your turn" in low else "")
+        if focus_active(self) and not quiet.current(self) and not urgent and kind not in ("approval", "handoff"):
+            return
+        if not quiet.allows(self, kind, sender, urgent):
+            quiet.hold(self, title, text, kind)
             return
         self.emit("notify", title=title, text=text)
 

@@ -78,3 +78,26 @@ class OrbBehaviour:
         if self.hwnd and self._motion_ok():
             self.play_once("shutdown")
             time.sleep(seconds)
+
+    # ---- Phase 29: a countdown arc on the outer ring while a quiet mode runs ------------------------------------
+    _countdown: tuple | None = None
+
+    def set_countdown(self, value) -> None:
+        value = (round(value[0], 3), tuple(value[1])) if value else None
+        if value != self._countdown:
+            self._countdown = value
+            self._post()
+
+    def countdown_overlay(self, img):
+        if not self._countdown:
+            return img
+        from PIL import Image, ImageDraw
+        frac, col = self._countdown
+        s = img.size[0]
+        over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(over)
+        m, w = max(1, s // 40), max(2, s // 26)
+        d.arc((m, m, s - m, s - m), 0, 360, fill=tuple(col) + (50,), width=w)
+        if frac > 0:
+            d.arc((m, m, s - m, s - m), -90, -90 + 360 * frac, fill=tuple(col) + (235,), width=w)
+        return Image.alpha_composite(img, over)

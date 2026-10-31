@@ -62,6 +62,10 @@ class PhoneRemote:
             "open": lambda a, m: self._tool("open_app", {"name": a}) if a else "Which app? /open notepad",
             "close": self._close, "files": self._files, "lock": lambda a, m: self._tool("lock_screen", {}),
             "screen": self._screen, "get": self._get,
+            # Phase 29: quiet modes from the phone, e.g. /focus 50, /dnd, /study, /sleep, /quiet off
+            "dnd": lambda a, m: core.control("quiet", f"dnd {a}"), "focus": lambda a, m: core.control("quiet", f"focus {a}"),
+            "study": lambda a, m: core.control("quiet", f"study {a}"), "sleep": lambda a, m: core.control("quiet", "sleep"),
+            "quiet": lambda a, m: core.control("quiet", "stop quiet" if a.strip() in ("off", "stop") else f"dnd {a}"),
         }
 
     # ---- identity ---------------------------------------------------------------------------------

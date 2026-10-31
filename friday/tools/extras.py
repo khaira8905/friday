@@ -20,6 +20,9 @@ MEDIA_KEYS = {"play_pause": 0xB3, "next": 0xB0, "previous": 0xB1, "stop": 0xB2, 
 
 # ---- focus mode ------------------------------------------------------------------------------------------
 def focus_active(core: "Friday", now: datetime | None = None) -> bool:
+    from friday import quiet
+    if quiet.blocks_sites(core):              # Phase 29: Focus / Study sessions block the focus sites too
+        return True
     if not core.settings.get("focus.enabled", False):
         return False
     hours = str(core.settings.get("focus.hours", "09:00-17:00"))

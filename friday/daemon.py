@@ -157,8 +157,11 @@ def main() -> int:
             orb.set_look(*new_look)
             threading.Thread(target=orb_art.warm, args=(orb.size,), daemon=True).start()
         orb.set_state(*orb_control.orb_state(core))
+        from friday import quiet
+        orb.set_countdown(quiet.progress(core))          # Phase 29: quiet-mode countdown on the orb ring
 
     core.on("state", refresh_orb)
+    core.on("tick", refresh_orb)
     core.on("step", refresh_orb)          # browser vs thinking can change with each tool call
     core.on("voice_level", lambda level: orb.set_level(level))
     core.on("speech_word", lambda **_: orb.kick())

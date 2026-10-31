@@ -48,6 +48,15 @@ class CoreOps:
             return self.usage.summary() + f" Active brain: {self.brain_name}."
         if cmd == "status":
             return self.status_text()
+        if cmd == "quiet":                                       # Phase 29: dnd / focus / study / sleep / off
+            from friday import quiet
+            mode, minutes = quiet.parse(arg or text)
+            if mode == "off":
+                return quiet.stop(self)
+            try:
+                return quiet.start(self, mode or "dnd", minutes)
+            except ValueError as e:
+                return f"Couldn't start that: {e}."
         return ""
 
     def _phase24_tick(self) -> None:
@@ -65,6 +74,8 @@ class CoreOps:
             self.say(text, voice=True)
             self.notify("Friday briefing", text[:240])
         desk.system_warnings(self, self.services.setdefault("monitor_state", {}))
+        from friday import quiet
+        quiet.tick(self)                                         # Phase 29: session end, Pomodoro, app block list
         if self.services["vault"].has("amizone_username"):     # Phase 27: due reminders + sync every few hours
             from friday.amizone.sync import get
             get(self).tick()

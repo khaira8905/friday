@@ -113,7 +113,7 @@ function applyPrefs(p) {
   const key = JSON.stringify(p);
   if (key === lastPrefs) return;
   lastPrefs = key;
-  document.documentElement.dataset.theme = p["ui.theme"] || "arc";
+  document.documentElement.dataset.theme = p["ui.theme"] || "solar";
   setMini(!!p["ui.mini"], false);
 }
 let lastTheme = "";
@@ -185,6 +185,7 @@ $("mode-pill").onclick = () => show("mode");
 addCommand("Pause / resume", () => control(F.state.paused ? "resume" : "pause"));
 addCommand("Kill switch: stop everything", () => control("kill"), "Ctrl+Shift+F12");
 addCommand("Mini mode on/off", () => setMini(!document.body.classList.contains("mini")));
-for (const t of ["arc", "crimson", "emerald", "amber", "violet", "ice", "mono"]) addCommand("Theme: " + t, () => setPref("ui.theme", t));
+for (const t of ["solar", "magma", "toxic", "nebula", "arctic", "bloodmoon", "holo", "monochrome", "arc", "crimson", "emerald",
+  "amber", "violet", "ice", "mono"]) addCommand("Theme: " + t, () => setPref("ui.theme", t));
 for (const [m, l] of [["claude", "Online: Claude"], ["gemini", "Online: Gemini"], ["local", "Local"], ["offline", "Offline"]])
   addCommand("Mode: " + l, () => setMode(m));

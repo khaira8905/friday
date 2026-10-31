@@ -36,13 +36,16 @@ def orb_state(core: "Friday") -> tuple[str, int, str]:
     return state, pending, BADGE.get(core.mode, "")
 
 
-def look(core: "Friday") -> tuple[str, str, int]:
-    """(theme, custom accent, logical size) from the user's Settings."""
+def look(core: "Friday") -> tuple:
+    """(theme, custom accent, logical size, orb-editor Look, accent 2, accent 3) from the user's Settings."""
+    from friday import themes
     from friday.orb import SIZES
-    theme = str(core.settings.get("ui.theme", "arc"))
-    theme = theme if theme in ("arc", "crimson", "emerald", "amber", "violet", "ice", "mono", "custom") else "arc"
+    from friday.orb_look import look as editor
+    theme = str(core.settings.get("ui.theme", themes.DEFAULT))
+    theme = theme if theme in themes.LABELS else themes.DEFAULT
     size = SIZES.get(str(core.settings.get("orb.size", "medium")), SIZES["medium"])
-    return theme, str(core.settings.get("ui.accent", "") or ""), size
+    acc = [str(core.settings.get(k, "") or "") for k in ("ui.accent", "ui.accent2", "ui.accent3")]
+    return theme, acc[0], size, editor(core), acc[1], acc[2]
 
 
 def menu(core: "Friday") -> list:

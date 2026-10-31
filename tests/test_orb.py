@@ -140,7 +140,9 @@ def test_orb_size_and_theme_prefs(core):
     from friday import prefs
     prefs.set_pref(core, "orb.size", "large")
     prefs.set_pref(core, "ui.theme", "emerald")
-    assert orb_control.look(core) == ("emerald", "", orb.SIZES["large"])
+    theme, accent, size, look, a2, a3 = orb_control.look(core)
+    assert (theme, accent, size, a2, a3) == ("emerald", "", orb.SIZES["large"], "", "")
+    assert look.opacity == 1.0 and look.rings == 3
     with pytest.raises(ValueError):
         prefs.set_pref(core, "orb.size", "huge")
 

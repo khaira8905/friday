@@ -16,123 +16,25 @@ import time
 from ctypes import wintypes
 from typing import Callable
 
-from PIL import Image, ImageChops
+from PIL import Image
 
 from friday import orb_art
+from friday.orb_behave import CHECK_TIMER, OrbBehaviour
+from friday.orb_look import Look
 
-user32, gdi32, kernel32, shell32 = ctypes.windll.user32, ctypes.windll.gdi32, ctypes.windll.kernel32, ctypes.windll.shell32
-LRESULT = ctypes.c_ssize_t
-WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
-for fn, res, args in [
-    (user32.DefWindowProcW, LRESULT, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
-    (user32.CreateWindowExW, wintypes.HWND, [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
-                                             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND,
-                                             wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID]),
-    (user32.SendMessageW, LRESULT, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
-    (user32.PostMessageW, wintypes.BOOL, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]),
-    (user32.GetDC, wintypes.HDC, [wintypes.HWND]), (user32.ReleaseDC, ctypes.c_int, [wintypes.HWND, wintypes.HDC]),
-    (user32.GetWindowRect, wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]),
-    (user32.ClientToScreen, wintypes.BOOL, [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]),
-    (user32.DragDetect, wintypes.BOOL, [wintypes.HWND, wintypes.POINT]),
-    (user32.UpdateLayeredWindow, wintypes.BOOL, [wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT),
-                                                  ctypes.POINTER(wintypes.SIZE), wintypes.HDC,
-                                                  ctypes.POINTER(wintypes.POINT), wintypes.COLORREF, ctypes.c_void_p,
-                                                  wintypes.DWORD]),
-    (user32.SetTimer, ctypes.c_size_t, [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]),
-    (user32.KillTimer, wintypes.BOOL, [wintypes.HWND, ctypes.c_size_t]),
-    (user32.CreatePopupMenu, wintypes.HMENU, []),
-    (user32.AppendMenuW, wintypes.BOOL, [wintypes.HMENU, wintypes.UINT, ctypes.c_size_t, wintypes.LPCWSTR]),
-    (user32.TrackPopupMenu, wintypes.BOOL, [wintypes.HMENU, wintypes.UINT, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-                                            wintypes.HWND, ctypes.c_void_p]),
-    (user32.MonitorFromWindow, wintypes.HANDLE, [wintypes.HWND, wintypes.DWORD]),
-    (gdi32.CreateCompatibleDC, wintypes.HDC, [wintypes.HDC]),
-    (gdi32.CreateDIBSection, wintypes.HBITMAP, [wintypes.HDC, ctypes.c_void_p, wintypes.UINT,
-                                                ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD]),
-    (gdi32.SelectObject, wintypes.HGDIOBJ, [wintypes.HDC, wintypes.HGDIOBJ]),
-    (gdi32.DeleteObject, wintypes.BOOL, [wintypes.HGDIOBJ]), (gdi32.DeleteDC, wintypes.BOOL, [wintypes.HDC]),
-    (shell32.DragQueryFileW, wintypes.UINT, [wintypes.HANDLE, wintypes.UINT, wintypes.LPWSTR, wintypes.UINT]),
-    (shell32.DragFinish, None, [wintypes.HANDLE]), (shell32.DragAcceptFiles, None, [wintypes.HWND, wintypes.BOOL]),
-]:
-    fn.restype, fn.argtypes = res, args
-kernel32.GetModuleHandleW.restype = wintypes.HMODULE
-
-WS_POPUP = 0x80000000
-WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE, WS_EX_ACCEPTFILES = 0x80000, 0x8, 0x80, 0x8000000, 0x10
-WM_DESTROY, WM_CLOSE, WM_TIMER, WM_LBUTTONDOWN, WM_RBUTTONUP = 0x2, 0x10, 0x113, 0x201, 0x205
-WM_NCLBUTTONDOWN, WM_EXITSIZEMOVE, WM_DROPFILES, WM_USER = 0xA1, 0x232, 0x233, 0x400
-WM_RENDER = WM_USER + 1
-HTCAPTION, SW_SHOWNOACTIVATE, SW_HIDE = 2, 4, 0
-ANIM_TIMER, SNAP_PX, MARGIN_PX = 1, 40, 12
-
-
-class _BLEND(ctypes.Structure):
-    _fields_ = [("BlendOp", ctypes.c_ubyte), ("BlendFlags", ctypes.c_ubyte),
-                ("SourceConstantAlpha", ctypes.c_ubyte), ("AlphaFormat", ctypes.c_ubyte)]
-
-
-class _BMIH(ctypes.Structure):
-    _fields_ = [("biSize", wintypes.DWORD), ("biWidth", ctypes.c_long), ("biHeight", ctypes.c_long),
-                ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
-                ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", ctypes.c_long),
-                ("biYPelsPerMeter", ctypes.c_long), ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
-
-
-class _MONITORINFO(ctypes.Structure):
-    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT),
-                ("dwFlags", wintypes.DWORD)]
-
-
-class _POWER(ctypes.Structure):
-    _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte), ("BatteryLifePercent", ctypes.c_ubyte),
-                ("SystemStatusFlag", ctypes.c_ubyte), ("BatteryLifeTime", wintypes.DWORD),
-                ("BatteryFullLifeTime", wintypes.DWORD)]
+from friday.orb_win import _modulate, blit, motion_allowed, snap  # noqa: F401
+from friday.orb_win import (  # noqa: F401
+    user32, gdi32, kernel32, shell32, LRESULT, WNDPROC, WS_POPUP, WS_EX_LAYERED,
+    WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE, WS_EX_ACCEPTFILES, WM_DESTROY, WM_CLOSE, WM_TIMER, WM_LBUTTONDOWN,
+    WM_RBUTTONUP, WM_NCLBUTTONDOWN, WM_EXITSIZEMOVE, WM_DROPFILES, WM_USER, WM_RENDER, HTCAPTION, SW_SHOWNOACTIVATE,
+    SW_HIDE, ANIM_TIMER, SNAP_PX, MARGIN_PX, _BLEND, _BMIH, _MONITORINFO, _POWER)
 
 
 MORPH_S = 0.25
 SIZES = {"small": 52, "medium": 68, "large": 92}
 
 
-def _modulate(img: Image.Image, amp: float) -> Image.Image:
-    """Voice reactivity without re-rendering: brighten and grow the frame a little with the level."""
-    from PIL import ImageEnhance
-    s = img.size[0]
-    out = ImageEnhance.Brightness(img).enhance(1 + 0.35 * amp)
-    grow = int(s * (1 + 0.06 * amp))
-    if grow > s:
-        big = out.resize((grow, grow), Image.BILINEAR)
-        o = (grow - s) // 2
-        out = big.crop((o, o, o + s, o + s))
-    return out
-
-
-def snap(rect: tuple[int, int, int, int], work: tuple[int, int, int, int], threshold: int = SNAP_PX,
-         margin: int = MARGIN_PX) -> tuple[int, int]:
-    """Top-left after a drop: pulled to an edge within `threshold`, and always kept fully on the work area."""
-    l, t, r, b = rect
-    wl, wt, wr, wb = work
-    w, h = r - l, b - t
-    x, y = l, t
-    if l - wl < threshold:
-        x = wl + margin
-    elif wr - r < threshold:
-        x = wr - w - margin
-    if t - wt < threshold:
-        y = wt + margin
-    elif wb - b < threshold:
-        y = wb - h - margin
-    return max(wl, min(x, wr - w)), max(wt, min(y, wb - h))
-
-
-def motion_allowed() -> bool:
-    """False on battery saver or when Windows animations are turned off (reduce motion)."""
-    anim = wintypes.BOOL(1)
-    user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(anim), 0)    # SPI_GETCLIENTAREAANIMATION
-    p = _POWER()
-    saver = bool(kernel32.GetSystemPowerStatus(ctypes.byref(p)) and p.SystemStatusFlag & 1)
-    return bool(anim.value) and not saver
-
-
-class Orb(threading.Thread):
+class Orb(OrbBehaviour, threading.Thread):
     def __init__(self, on_click: Callable[[], None], logical_size: int = 64, position: tuple[int, int] | None = None,
                  on_double_click: Callable[[], None] | None = None, on_drop: Callable[[list[str]], None] | None = None,
                  on_moved: Callable[[int, int], None] | None = None,
@@ -156,6 +58,7 @@ class Orb(threading.Thread):
         self._morph_t0 = 0.0
         self._last_img: Image.Image | None = None
         self._ready = threading.Event()
+        self.look = Look()
         self._proc = WNDPROC(self._wndproc)
 
     # ---- window thread -----------------------------------------------------------------------------
@@ -184,7 +87,9 @@ class Orb(threading.Thread):
         shell32.DragAcceptFiles(self.hwnd, True)
         self._apply()
         user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
+        self.start_check_timer()
         self._ready.set()
+        self.play_once("boot")
         msg = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             user32.TranslateMessage(ctypes.byref(msg))
@@ -213,7 +118,8 @@ class Orb(threading.Thread):
             self.size = int(self.logical_size * scale)
             r = self.rect()
             user32.SetWindowPos(self.hwnd, 0, r[0], r[1], self.size, self.size, 0x0004 | 0x0010)
-        fps = orb_art.FPS.get(st, 0) if (self._motion and not self.hidden) else 0
+        self.apply_window_flags()
+        fps = self.effective_fps(st) if (self._motion and not self.hidden and not self._fs_hidden) else 0
         if self._morph_from is not None and not fps and self._motion and not self.hidden:
             fps = 30                                                  # keep ticking until the morph ends
         if fps != self._fps:
@@ -227,6 +133,10 @@ class Orb(threading.Thread):
         """The cached loop frame for the state, with only cheap live changes (brightness/scale for the voice) and a
         short crossfade from the previous state so changes morph instead of snapping."""
         st = self._state_now()
+        one = self.oneshot_frame()
+        if one is not None:                                           # boot / wake / shutdown
+            self._last_img = one
+            return one
         frames = orb_art.loop(st, self.size, self.badge, self.pending)
         img = frames[self._frame % len(frames)] if self._fps else frames[len(frames) // 3 % len(frames)]
         amp = self.level if st == "listening" else self._kick if st == "speaking" else 0.0
@@ -247,15 +157,25 @@ class Orb(threading.Thread):
         if self._last_img is not None:
             self._morph_from, self._morph_t0 = self._last_img, time.time()
 
-    def set_look(self, theme: str, accent: str, logical_size: int) -> None:
-        """Theme or size changed (Settings): new frames come from the cache or are rendered once."""
-        orb_art.set_theme(theme, accent)
+    def set_look(self, theme: str, accent: str, logical_size: int, look: Look | None = None, accent2: str = "",
+                 accent3: str = "") -> None:
+        """Theme, size or orb-editor settings changed (Settings): new frames come from the cache or are rendered once."""
+        orb_art.set_theme(theme, accent, accent2, accent3)
+        if look is not None:
+            self.look = look
+            orb_art.set_look(look)
         self.logical_size = logical_size
         self._post()
 
     def _wndproc(self, hwnd, msg, wparam, lparam):
+        if msg == WM_TIMER and wparam == CHECK_TIMER:
+            self.check_fullscreen()
+            return 0
         if msg == WM_TIMER and wparam == ANIM_TIMER:
             self._frame += 1
+            if self.advance_oneshot():
+                self._apply()
+                return 0
             if self._error_until and time.time() >= self._error_until:
                 self._error_until = 0.0
                 self._apply()
@@ -298,6 +218,7 @@ class Orb(threading.Thread):
             return 0
         if msg == WM_DESTROY:
             user32.KillTimer(hwnd, ANIM_TIMER)
+            user32.KillTimer(hwnd, CHECK_TIMER)
             user32.PostQuitMessage(0)
             return 0
         return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
@@ -341,27 +262,7 @@ class Orb(threading.Thread):
             threading.Thread(target=self.on_menu, args=(actions[cmd],), daemon=True).start()
 
     def _render(self) -> None:
-        img = self._image()
-        r, g, b, a = img.split()
-        img = Image.merge("RGBA", (ImageChops.multiply(r, a), ImageChops.multiply(g, a), ImageChops.multiply(b, a), a))
-        data = img.tobytes("raw", "BGRA")
-        screen = user32.GetDC(None)
-        mem = gdi32.CreateCompatibleDC(screen)
-        bmi = _BMIH(biSize=ctypes.sizeof(_BMIH), biWidth=self.size, biHeight=-self.size, biPlanes=1, biBitCount=32)
-        bits = ctypes.c_void_p()
-        hbmp = gdi32.CreateDIBSection(mem, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
-        ctypes.memmove(bits, data, len(data))
-        old = gdi32.SelectObject(mem, hbmp)
-        rect = wintypes.RECT()
-        user32.GetWindowRect(self.hwnd, ctypes.byref(rect))
-        pos, size, src = wintypes.POINT(rect.left, rect.top), wintypes.SIZE(self.size, self.size), wintypes.POINT(0, 0)
-        blend = _BLEND(0, 0, 255, 1)
-        user32.UpdateLayeredWindow(self.hwnd, screen, ctypes.byref(pos), ctypes.byref(size), mem,
-                                   ctypes.byref(src), 0, ctypes.byref(blend), 2)
-        gdi32.SelectObject(mem, old)
-        gdi32.DeleteObject(hbmp)
-        gdi32.DeleteDC(mem)
-        user32.ReleaseDC(None, screen)
+        blit(self.hwnd, self._image(), self.size, int(255 * self.opacity))
 
     # ---- called from any thread -------------------------------------------------------------------
     def set_state(self, state: str, pending: int = 0, badge: str = "") -> None:
@@ -369,6 +270,8 @@ class Orb(threading.Thread):
             return
         if state != self.state:
             self._begin_morph()
+            if state == "listening" and self.state in ("idle", "paused"):
+                self.play_once("wake")                                # burst + rings assembling
         self.state, self.pending, self.badge = state, pending, badge
         self._post()
 
@@ -401,7 +304,9 @@ class Orb(threading.Thread):
     def wait_ready(self, timeout: float = 3.0) -> bool:
         return self._ready.wait(timeout)
 
-    def close(self) -> None:
+    def close(self, animate: bool = True) -> None:
+        if animate:
+            self.close_animated()
         if self.hwnd:
             user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
 

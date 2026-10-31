@@ -184,7 +184,8 @@ def api_state(core: "Friday") -> dict:
         "files": list(core.pending_files),
         "prefs": dict(core.state.get("prefs") or {}),
         "theme": themes.palette(
-            str(core.settings.get("ui.theme", "arc")), str(core.settings.get("ui.accent", "") or "")),
+            str(core.settings.get("ui.theme", themes.DEFAULT)), str(core.settings.get("ui.accent", "") or ""),
+            str(core.settings.get("ui.accent2", "") or ""), str(core.settings.get("ui.accent3", "") or "")),
         "task": core.current.text[:120] if core.current else "",
         "pending": core.broker.list(),
         "handoff": core.handoff_info,

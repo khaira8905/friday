@@ -1,8 +1,9 @@
 """Themes shared by the orb and the panel (Phase 23). One accent drives both; contrast is checked (WCAG AA).
 
-Built-in: arc (cyan on near-black), crimson (red + gold), emerald, amber, violet, ice (white + pale blue),
-mono (greyscale). "custom" derives a full palette from one accent colour and nudges it until text and accent
-meet AA contrast on the background.
+Built-in: solar (default, gold + white), magma, toxic, nebula, arctic, bloodmoon, holo (rainbow shimmer),
+monochrome (Phase 28) and the older arc, crimson, emerald, amber, violet, ice, mono. Each Phase 28 theme also sets the
+orb's particle style, glow strength and tendril colours. "custom" takes up to three colours and nudges them until text
+and accent meet AA contrast on the background.
 """
 from __future__ import annotations
 
@@ -18,7 +19,30 @@ THEMES = {
     "violet":  {"accent": "#b98cff", "accent2": "#ff8cf0", "core": ("#f1e6ff", "#b98cff", "#2a124d")},
     "ice":     {"accent": "#bfe6ff", "accent2": "#ffffff", "core": ("#ffffff", "#bfe6ff", "#23405a")},
     "mono":    {"accent": "#d6d6d6", "accent2": "#ffffff", "core": ("#ffffff", "#bdbdbd", "#2a2a2a")},
+    # Phase 28: each theme also sets its particles, glow, tendril colours and (holo) a rainbow shimmer.
+    "solar":      {"accent": "#ffc23d", "accent2": "#fff4c2", "core": ("#fffbea", "#ffc23d", "#4a2c00"),
+                   "style": {"particles": "sparks", "glow": 1.25, "tendril": "#fff7d6", "extra": ["#ffffff"]}},
+    "magma":      {"accent": "#ff6a1a", "accent2": "#ff3b2d", "core": ("#ffe0b0", "#ff5a1a", "#3a0600"),
+                   "style": {"particles": "embers", "glow": 1.35, "tendril": "#ffd27a", "extra": ["#ff2d2d"]}},
+    "toxic":      {"accent": "#9dff2e", "accent2": "#e8ff7a", "core": ("#f2ffd0", "#8cff1a", "#0b2a00"),
+                   "style": {"particles": "bubbles", "glow": 1.0, "tendril": "#e4ff9e", "extra": ["#32ff7a"]}},
+    "nebula":     {"accent": "#ff6fd8", "accent2": "#3ee8d8", "core": ("#ffe3fa", "#c86bff", "#1a0b3a"),
+                   "style": {"particles": "dust", "glow": 1.15, "tendril": "#7ff6ff", "extra": ["#9a5bff", "#3ee8d8"]}},
+    "arctic":     {"accent": "#a6ecff", "accent2": "#ffffff", "core": ("#ffffff", "#9fe8ff", "#0f2f45"),
+                   "style": {"particles": "snow", "glow": 0.9, "tendril": "#ffffff", "extra": ["#d8f6ff"]}},
+    "bloodmoon":  {"accent": "#ff4050", "accent2": "#ff9a6b", "core": ("#ffd0c4", "#d0142a", "#1e0004"),
+                   "style": {"particles": "embers", "glow": 1.05, "tendril": "#ffb39a", "extra": ["#7a0010"]}},
+    "holo":       {"accent": "#c9a8ff", "accent2": "#7ff6ff", "core": ("#ffffff", "#c9a8ff", "#1c1630"),
+                   "style": {"particles": "shards", "glow": 1.1, "tendril": "#ffffff", "holo": True,
+                             "extra": ["#ff8ad8", "#7ff6ff", "#ffe27a"]}},
+    "monochrome": {"accent": "#e0e0e0", "accent2": "#ffffff", "core": ("#ffffff", "#c8c8c8", "#1e1e1e"),
+                   "style": {"particles": "dust", "glow": 0.8, "tendril": "#ffffff", "extra": []}},
 }
+DEFAULT = "solar"
+DEFAULT_STYLE = {"particles": "dust", "glow": 1.0, "tendril": "#ffffff", "extra": [], "holo": False}
+LABELS = {"solar": "Solar", "magma": "Magma", "toxic": "Toxic", "nebula": "Nebula", "arctic": "Arctic",
+          "bloodmoon": "Blood Moon", "holo": "Holo", "monochrome": "Monochrome", "arc": "Arc Blue", "crimson": "Crimson",
+          "emerald": "Emerald", "amber": "Amber", "violet": "Violet", "ice": "Ice", "mono": "Mono", "custom": "Custom"}
 BASE = {"bg": "#07090c", "panel": "#0c1015", "line": "#1d2630", "text": "#e6edf3", "muted": "#8b98a5",
         "ok": "#3fd68a", "warn": "#ffb02e", "bad": "#ff5c5c"}
 
@@ -66,11 +90,20 @@ def derive(accent: str) -> dict:
             "core": (_shift(a, light=0.35, sat=0.6), a, _shift(a, light=-0.38))}
 
 
-def palette(name: str, custom_accent: str = "") -> dict:
-    """Everything the panel and orb need for a theme."""
-    t = derive(custom_accent) if name == "custom" else THEMES.get(name, THEMES["arc"])
+def palette(name: str, custom_accent: str = "", accent2: str = "", accent3: str = "") -> dict:
+    """Everything the panel and orb need for a theme. Custom takes up to three colours."""
+    if name == "custom":
+        t = derive(custom_accent)
+        extra = [derive(c)["accent"] for c in (accent2, accent3) if HEX.match(c or "")]
+        if extra:
+            t["accent2"] = extra[0]
+        t["style"] = {"particles": "sparks", "glow": 1.1, "tendril": t["core"][0], "extra": extra}
+    else:
+        t = THEMES.get(name, THEMES[DEFAULT])
     p = dict(BASE)
-    p.update({"name": name if (name in THEMES or name == "custom") else "arc", "accent": t["accent"],
+    style = {**DEFAULT_STYLE, **(t.get("style") or {})}
+    p.update({"name": name if (name in THEMES or name == "custom") else DEFAULT, "accent": t["accent"],
+              "style": style,
               "accent2": t["accent2"], "core": list(t["core"]),
               "accent_dim": _shift(t["accent"], light=-0.25, sat=0.7),
               "on_accent": max(("#06080b", "#ffffff"), key=lambda c: contrast(c, t["accent"]))})

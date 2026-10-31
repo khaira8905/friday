@@ -115,13 +115,15 @@ def main() -> int:
     pos = core.settings.get("orb.position")
     from friday import orb_art
     orb_art.set_cache_dir(core.paths.runtime / "orb-cache")
-    theme, accent, osize = orb_control.look(core)
-    orb_art.set_theme(theme, accent)
+    theme, accent, osize, olook, acc2, acc3 = orb_control.look(core)
+    orb_art.set_theme(theme, accent, acc2, acc3)
+    orb_art.set_look(olook)
     orb = Orb(on_click=lambda: panel and panel.open(), position=tuple(pos) if pos else None, logical_size=osize,
               on_double_click=lambda: core.services.get("voice") and core.services["voice"].toggle(),
               on_drop=on_drop, on_moved=on_moved, menu=lambda: orb_control.menu(core),
               on_menu=lambda action: orb_control.run_menu(core, action, open_panel=panel.open,
                                                           hide_orb=lambda: orb.set_hidden(True), quit_all=quit_all))
+    orb.look = olook
     panel = PanelLauncher(core, orb)
     core.services["panel"] = panel
     try:

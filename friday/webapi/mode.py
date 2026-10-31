@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import psutil
 
-from friday import modes, prefs
+from friday import modes, prefs, themes
 from friday.webapi import get, post
 
 if TYPE_CHECKING:
@@ -73,5 +73,35 @@ def theme_preview(core: "Friday", q: dict) -> dict:
     """A theme's palette for live preview in Settings (nothing is saved until the user picks it)."""
     from friday import themes
     accent = q.get("accent", "")
-    palette = themes.palette(q.get("name", "arc"), accent if themes.HEX.match(accent or "") else "")
+    palette = themes.palette(q.get("name", themes.DEFAULT), accent if themes.HEX.match(accent or "") else "")
     return {"theme": palette, "contrast": {k: round(v, 2) for k, v in themes.checks(palette).items()}}
+
+
+@get("/api/themes")
+def theme_list(core: "Friday", q: dict) -> dict:
+    """Every theme for the swatches (Phase 28), with its accent and particle style."""
+    out = []
+    for name, label in themes.LABELS.items():
+        if name == "custom":
+            continue
+        pal = themes.palette(name)
+        out.append({"name": name, "label": label, "accent": pal["accent"], "particles": pal["style"]["particles"]})
+    return {"themes": out, "default": themes.DEFAULT}
+
+
+@post("/api/orb/preset")
+def orb_preset(core: "Friday", body: dict) -> dict:
+    from friday import orb_look
+    try:
+        if body.get("save"):
+            orb_look.save_preset(core, str(body["save"]))
+        elif body.get("load"):
+            orb_look.load_preset(core, str(body["load"]))
+        elif body.get("delete"):
+            from friday import prefs
+            presets = dict(core.settings.get("orb.presets", {}) or {})
+            presets.pop(str(body["delete"]), None)
+            prefs.set_pref(core, "orb.presets", presets)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "presets": sorted((core.settings.get("orb.presets", {}) or {}).keys())}

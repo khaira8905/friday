@@ -20,7 +20,7 @@ ALLOWED: dict[str, Any] = {
     "local.ram_budget_gb": lambda v: _num(v, 1.0, 8.0),
     "local.model": lambda v: _match(v, re.compile(r"^[a-z0-9][a-z0-9._\-]*(:[a-z0-9._\-]+)?$")),
     "browser.default": lambda v: _choice(v, ("chrome", "brave")),
-    "ui.theme": lambda v: _choice(v, ("arc", "crimson", "emerald", "amber", "violet", "ice", "mono", "custom")),
+    "ui.theme": lambda v: _choice(v, THEME_CHOICES),
     "orb.size": lambda v: _choice(v, ("small", "medium", "large")),
     "focus.enabled": lambda v: bool(v),
     "focus.hours": lambda v: _match(v, re.compile(r"^\d{1,2}:\d{2}-\d{1,2}:\d{2}$")),
@@ -33,7 +33,45 @@ ALLOWED: dict[str, Any] = {
     "hotkeys.push_to_talk": lambda v: _match(str(v).lower(), HOTKEY),
     "hotkeys.screen_question": lambda v: _match(str(v).lower(), HOTKEY),
     "orb.position": lambda v: [int(v[0]), int(v[1])],
+    # Phase 28: up to three custom colours and the orb editor
+    "ui.accent2": lambda v: _match(v, HEX),
+    "ui.accent3": lambda v: _match(v, HEX),
+    "orb.opacity": lambda v: _num(v, 0.3, 1.0),
+    "orb.speed": lambda v: _num(v, 0.2, 2.0),
+    "orb.density": lambda v: _num(v, 0.0, 2.0),
+    "orb.spike": lambda v: _num(v, 0.3, 2.0),
+    "orb.glow": lambda v: _num(v, 0.0, 2.0),
+    "orb.intensity": lambda v: _num(v, 0.0, 2.0),
+    "orb.rings": lambda v: int(_num(v, 0, 3)),
+    "orb.fps": lambda v: int(_num(v, 5, 30)),
+    "orb.on_top": lambda v: bool(v),
+    "orb.click_through": lambda v: bool(v),
+    "orb.hide_fullscreen": lambda v: bool(v),
+    "orb.state_colors": lambda v: _state_colors(v),
+    "orb.presets": lambda v: _presets(v),
 }
+THEME_CHOICES = ("solar", "magma", "toxic", "nebula", "arctic", "bloodmoon", "holo", "monochrome", "arc", "crimson",
+                 "emerald", "amber", "violet", "ice", "mono", "custom")
+
+
+def _state_colors(v) -> dict:
+    from friday.orb_look import STATES
+    if not isinstance(v, dict):
+        raise ValueError("state colours must be a mapping")
+    return {s: c for s, c in v.items() if s in STATES and isinstance(c, str) and HEX.match(c)}
+
+
+def _presets(v) -> dict:
+    """name -> {pref key: value}; only orb/theme keys, and each value is validated again when a preset is loaded."""
+    from friday.orb_look import PRESET_KEYS
+    if not isinstance(v, dict) or len(v) > 20:
+        raise ValueError("presets must be a mapping of at most 20 names")
+    out = {}
+    for name, p in v.items():
+        if isinstance(p, dict):
+            out[str(name)[:40]] = {k: x for k, x in p.items() if k in PRESET_KEYS and k != "orb.presets"
+                                   and isinstance(x, (str, int, float, bool, dict))}
+    return out
 
 
 def _num(v, lo, hi):

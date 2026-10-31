@@ -114,7 +114,8 @@ def main(argv: list[str]) -> int:
     vault = Vault(state)
     print(__doc__)
     if "--imap" in argv:
-        return imap_setup(label, state, vault)
+        email = argv[argv.index("--email") + 1].strip().lower() if "--email" in argv else ""
+        return imap_setup(label, state, vault, email)
     raw = vault.get(CLIENT_SECRET)
     if not raw:
         print(STEPS)
@@ -156,7 +157,7 @@ class _Core:   # enough of Friday for the registry helpers
         self.state, self.services = state, {"vault": vault}
 
 
-def imap_setup(label: str, state, vault) -> int:
+def imap_setup(label: str, state, vault, email: str = "") -> int:
     """Switch an account to IMAP/SMTP with a Google app password (entered hidden; stored only in the vault)."""
     import getpass
 
@@ -164,7 +165,10 @@ def imap_setup(label: str, state, vault) -> int:
     from friday.gmail.api import GmailError
     from friday.gmail.imap import ImapGmail
     known = {a["label"]: a.get("email", "") for a in state.get("gmail_accounts") or []}
-    address = known.get(label) or input(f"Gmail address for '{label}': ").strip().lower()
+    address = email or known.get(label) or input(f"Gmail ADDRESS (not the password) for '{label}': ").strip().lower()
+    if "@" not in address:
+        print("That isn't an email address. Nothing was saved. (Run again with --email you@example.com)")
+        return 1
     print(f"IMAP/SMTP for '{label}' ({address}). Create an app password at https://myaccount.google.com/apppasswords "
           "(2-Step Verification must be on). Type it below; nothing will show while you type.")
     pw = getpass.getpass("App password (hidden): ").replace(" ", "").strip()

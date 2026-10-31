@@ -9,7 +9,8 @@ from pathlib import Path
 
 import yaml
 
-KNOWN_SECTIONS = {"brain", "browser", "voice", "hotkeys", "screens", "apps", "local", "orb", "ui", "weather",
+KNOWN_SECTIONS = {"messages", "amizone", "focus_modes", "notifications", "brain", "browser", "voice", "hotkeys",
+                  "screens", "apps", "local", "orb", "ui", "weather",
                   "focus", "briefing", "tools", "whatsapp"}
 
 

@@ -125,6 +125,37 @@ class CoreOps:
                 self._queue.put(_task()(text=smart_instructions(r, r.values({})[0]), channel="schedule", model=r.model,
                                      flags={"no_submit": r.stop_before_submit, "complex": True, "routine": r.name}))
 
+    # ---- Phase 26: the 5-second "Sending... Undo" window for messages sent automatically ----------------------
+    def undo_window(self, title: str, payload: dict) -> bool:
+        """Shows a Sending... Undo toast (panel, and the phone for phone tasks); True if the user let it go."""
+        import secrets
+        import threading
+        seconds = float(self.settings.get("messages.undo_seconds", 5) or 0)
+        sid = secrets.token_hex(4)
+        info = {"id": sid, "title": title, "to": str(payload.get("To", "")), "until": time.time() + seconds,
+                "text": str(payload.get("Message") or payload.get("Body") or "")[:240], "undone": False,
+                "channel": self.current.channel if self.current else "desktop"}
+        event = threading.Event()
+        self.sending[sid] = (info, event)
+        self.emit("sending", **info)
+        try:
+            while not event.wait(0.1) and time.time() < info["until"]:
+                if self.cancel_event.is_set():
+                    return False
+        finally:
+            self.sending.pop(sid, None)
+            self.emit("state")
+        return not info["undone"] and not self.cancel_event.is_set()
+
+    def undo_send(self, sid: str) -> bool:
+        item = self.sending.get(sid)
+        if not item:
+            return False
+        item[0]["undone"] = True
+        item[1].set()
+        self.audit.log("undo_send", {"id": sid}, "-", "user", f"stopped: {item[0]['title']}", origin="user")
+        return True
+
     def status_text(self) -> str:
         import psutil
         vm = psutil.virtual_memory()

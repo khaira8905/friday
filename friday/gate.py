@@ -7,12 +7,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from friday import permissions
 from friday.policy import PolicyDenied, tier_max
 from friday.tools.base import (REGISTRY, Assessment, HandoffNeeded, ToolError, call_origin, needs_network,
                                to_content)
 
 if TYPE_CHECKING:
     from friday.core import Friday
+
+
+def action_label(action: str) -> str:
+    return permissions.ACTIONS.get(action, (action,))[0]
 
 
 class Gate:
@@ -35,6 +40,8 @@ class Gate:
 
         def finish(decision: str, tier: str, result: Any, ok: bool) -> dict:
             content = to_content(result)
+            if any("<untrusted_data" in str(c.get("text", "")) for c in content):
+                permissions.mark_tainted(core, f"{name} returned read content")   # later actions in this task ask
             core.audit.log(name, args, tier, decision, content, origin=origin, channel=channel)
             core.add_step(name, decision, " ".join(c.get("text", "") for c in content if c.get("type") == "text"))
             if decision == "denied":
@@ -91,7 +98,22 @@ class Gate:
             return finish("stopped", tier, "Stopped before submitting: this routine leaves the final submit "
                                            "to the user. Report what is filled in and finish.", True)
 
-        decision = "auto"
+        # Phase 26: the user's own Auto / Ask / Off settings. Off denies, Ask raises, and Auto may skip the approval
+        # only for a direct, untainted request from the user (never for Gemini's privacy confirmations).
+        setting, action = permissions.resolve(core, name, args, a)
+        if setting == "off":
+            return finish("denied", tier, f"Denied: '{action_label(action)}' is set to Off in your Permissions.", False)
+        auto_setting = False
+        if setting == "ask":
+            tier = tier_max(tier, "confirm")
+        elif setting == "auto" and tier == "confirm" and not (gemini and name in (gem.get("confirm_tools") or ())):
+            auto_setting, why = permissions.may_auto(core, origin, action)
+            if auto_setting:
+                tier = "auto"
+            elif why:
+                a.payload = {**(a.payload or args), "Why Friday is asking": f"normally Auto, but {why}"}
+
+        decision = "auto-setting" if auto_setting else "auto"
         if tier == "confirm" and not self._trusted(name, a):
             decision, new_args = core.broker.request(name, a.title or name, a.payload or args, args,
                                                      origin=origin, channel=channel)
@@ -111,6 +133,11 @@ class Gate:
                 return finish("rejected", tier, "The user rejected this action. Do not retry it; "
                                                 "ask the user what they want instead.", False)
 
+        if auto_setting and action.startswith("message"):
+            permissions.count_auto_message(core)
+            if not core.undo_window(a.title or name, a.payload or args):
+                return finish("cancelled", tier, "The user pressed Undo, so the message was not sent. Don't retry.",
+                              False)
         if core.cancel_event.is_set():
             return finish("cancelled", tier, "Stopped: the user pressed the kill switch.", False)
         try:

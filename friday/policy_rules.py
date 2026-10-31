@@ -29,6 +29,10 @@ def validate(text: str, folders: dict) -> str:
     deny = set(raw["zones"].get("deny") or [])
     if not MUST_DENY <= deny:
         return "Friday's own folders must stay in zones.deny: " + ", ".join(sorted(MUST_DENY - deny))
+    from friday.permissions import validate as permissions_problem
+    why = permissions_problem(raw)
+    if why:
+        return why
     for tier in ("auto", "confirm"):
         overlap = MUST_NEVER & set(raw["tiers"].get(tier) or [])
         if overlap:

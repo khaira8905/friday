@@ -72,6 +72,7 @@ class Friday(CoreOps):
         self.partial: dict | None = None          # streaming reply text of the current task (panel)
         self.on("partial", lambda task, text: setattr(self, "partial", {"task": task, "text": text}))
         self._handoff_done = threading.Event()
+        self.sending: dict[str, tuple] = {}     # Phase 26: auto messages waiting out their Undo window
         self.services: dict[str, Any] = {"memory": Memory(self.paths.data / "memory.db"),
                                          "vault": Vault(self.state)}
         self.brains = make_brains(self)
@@ -141,9 +142,14 @@ class Friday(CoreOps):
             self.notify("Friday usage", msg)
         self.emit("state")
 
-    def recall_for(self, text: str) -> list[str]:
+    def recall_for(self, text: str, task: Task | None = None) -> list[str]:
         mem = self.services.get("memory")
-        return mem.relevant(text) if mem else []
+        if not mem:
+            return []
+        rows = mem.search(text, 5)
+        if task is not None and any(str(r.get("source", "")).startswith("untrusted") for r in rows):
+            task.flags.setdefault("tainted", "a memory saved while reading outside content")   # Phase 26
+        return [f"{r['text']} ({r['created'][:10]})" for r in rows]
 
     # ---- tasks ------------------------------------------------------------------------------
     def submit(self, text: str, channel: str = "desktop", voice: bool = False,
@@ -162,6 +168,8 @@ class Friday(CoreOps):
         if channel in ("desktop", "terminal") and self.pending_files:   # files dropped on the orb
             flags.setdefault("files", list(self.pending_files))
             self.pending_files = []
+        if "<untrusted_data" in text:          # e.g. a forwarded message: not the user's own words (Phase 26)
+            flags.setdefault("tainted", "a forwarded message")
         task = Task(text=text, channel=channel, voice=voice, attachments=attachments, flags=flags)
         self.say(text, channel, role="user")
         c = fastpath.control(text)

@@ -72,6 +72,17 @@ class _JsApi:
     def policy_write(self, pin: str, text: str) -> dict:
         return write_policy(pin, text)
 
+    def permissions_write(self, pin: str, perms: dict) -> dict:
+        """Phase 26: the Permissions tab's Auto/Ask/Off choices become the managed block of policy.yaml, written by
+        the same one-shot PIN-checked helper (which validates it and refuses fixed rules)."""
+        from friday import permissions
+        try:
+            text = (ROOT / "config" / "policy.yaml").read_text(encoding="utf-8")
+            new = permissions.replace_block(text, permissions.to_block(dict(perms or {})))
+        except (OSError, ValueError, TypeError) as e:
+            return {"ok": False, "error": f"couldn't prepare the change: {e}"}
+        return write_policy(pin, new)
+
     def ask_guardian(self, request: str) -> dict:
         if not str(request or "").strip():
             return {"ok": False, "error": "type what you want changed first"}

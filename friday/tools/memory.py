@@ -18,6 +18,8 @@ def _fmt(rows: list[dict]) -> str:
       "(only the panel shows it).", {"text": S, "tags": S, "private": {"type": "boolean"}}, ["text"])
 def remember(args: dict, core: "Friday"):
     channel = core.current.channel if core.current else ""
+    if core.current is not None and core.current.flags.get("tainted"):
+        channel = "untrusted:" + channel        # saved while reading outside content: recalling it later taints (Phase 26)
     mem = core.services["memory"]
     try:
         add = mem.add_private if args.get("private") else mem.add

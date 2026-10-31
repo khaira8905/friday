@@ -95,7 +95,7 @@ class Memory:
             return []
         with self._lock:
             rows = self._db.execute(
-                "SELECT m.id, m.text, m.tags, m.created FROM memories_fts f JOIN memories m ON m.id = f.rowid "
+                "SELECT m.id, m.text, m.tags, m.created, m.source FROM memories_fts f JOIN memories m ON m.id = f.rowid "
                 "WHERE memories_fts MATCH ? AND m.private = 0 ORDER BY bm25(memories_fts) LIMIT ?", (q, limit)).fetchall()
         return [dict(r) for r in rows]
 

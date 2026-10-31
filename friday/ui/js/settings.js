@@ -95,6 +95,7 @@ addTab("settings", "Settings", "⚙️", loadSettings);
 
 /* ---- Permissions ----------------------------------------------------------------------------------- */
 async function loadPolicy() {
+  loadPerms();
   const p = await api("/api/policy");
   const box = clear($("policy-summary"));
   const tiers = el("div", "card");

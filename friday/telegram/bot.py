@@ -51,6 +51,7 @@ class PhoneRemote:
         self._lock = threading.Lock()
         core.on("message", self._on_message)
         core.broker.listeners.append(self._on_pending)
+        core.on("sending", self._on_sending)
         self.commands: dict[str, Callable[[str, dict], str | None]] = {
             "start": lambda a, m: HELP, "help": lambda a, m: HELP,
             "status": lambda a, m: core.status_text(), "usage": lambda a, m: core.control("usage"),
@@ -210,12 +211,23 @@ class PhoneRemote:
                 done = {"approve": "Approved.", "reject": "Rejected.", "edit": "Approved with edits."}
                 self.api.edit(self.allowed_id, mid, done.get(data.get("decision"), f"Closed ({data.get('decision')})."))
 
+    def _on_sending(self, **info) -> None:
+        """Phase 26: a phone task's automatic message gets an Undo button for its 5-second window."""
+        if info.get("channel") == "phone":
+            self.reply(f"Sending to {info.get('to')} in a few seconds:\n{info.get('text', '')}"[:3900],
+                       [[{"text": "↩ Undo", "callback_data": f"u:{info.get('id')}"}]])
+
     def _callback(self, cq: dict) -> None:
         if not self._is_owner(cq.get("from"), None):
             self.core.audit.log("telegram_ignored", {"from_id": (cq.get("from") or {}).get("id"), "kind": "button"},
                                 "-", "denied", "not the allowlisted user", origin="phone", channel="phone")
             return
         data = cq.get("data") or ""
+        u = re.fullmatch(r"u:([0-9a-f]{8})", data)
+        if u:
+            ok = self.core.undo_send(u.group(1))
+            self.api.answer_callback(cq.get("id", ""), "Not sent." if ok else "Too late: it was already sent.")
+            return
         m = re.fullmatch(r"([ar]):(c\d+)", data)
         if not m or self.pin.locked:
             self.api.answer_callback(cq.get("id", ""), "Not available.")

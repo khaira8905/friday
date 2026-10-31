@@ -144,3 +144,4 @@ body.mini #messages .msg:not(:last-child) { display: none; }
 @media (max-width: 560px) { #app { grid-template: "top" auto "tabs" auto "views" 1fr / 1fr; }
   #tabs { flex-direction: row; overflow-x: auto; } #tabs button span.lbl { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.toast.sending { display: flex; gap: 10px; align-items: center; border-left-color: var(--warn); }

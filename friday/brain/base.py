@@ -67,7 +67,7 @@ def build_prompt(core: "Friday", task: "Task", brain: str) -> str:
              f"Downloads={core.paths.downloads}, Desktop={core.paths.desktop}. "
              f"You may only write in {core.paths.friday_downloads} and {core.paths.friday_documents}."]
     if brain in ("claude", "local"):   # Gemini never gets memories (privacy rule)
-        notes = core.recall_for(task.text)
+        notes = core.recall_for(task.text, task)
         if notes:
             from friday.tools.base import untrusted
             lines.append("Relevant notes from Friday's memory:")

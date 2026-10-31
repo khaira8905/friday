@@ -241,3 +241,37 @@ desktop:
     - "friday[ -]"
     - "password|credential|keychain|vault"
   confirm_button_pattern: "send|submit|delete|remove|apply|save|ok|yes|install|uninstall|buy|pay|confirm|post|share|upload"
+
+# --- permissions (managed by the panel's Permissions tab; PIN required) ---
+# Auto only ever applies to your own direct requests; anything triggered by content Friday read
+# always asks. Fixed rules (payments, passwords, OTPs, permanent delete, self-edit) are not listed here.
+permissions:
+  hourly_auto_cap: 30
+  actions:
+    message_contact: "auto"
+    message_new: "ask"
+    form_submit: "ask"
+    type_personal: "ask"
+    file_write: "auto"
+    file_move: "ask"
+    recycle: "ask"
+    undo: "ask"
+    download: "auto"
+    new_site: "ask"
+    close_app: "ask"
+    desktop_type: "ask"
+    desktop_risky_click: "ask"
+    run_routine: "ask"
+    schedules: "ask"
+    email_trash: "ask"
+    email_bulk: "ask"
+    contact_add: "ask"
+    memory_forget: "ask"
+    file_to_brain: "ask"
+    file_to_phone: "ask"
+    vault_save: "ask"
+    backup_restore: "ask"
+  contacts: {}
+  accounts: {}
+  sites: {}
+# --- end permissions ---

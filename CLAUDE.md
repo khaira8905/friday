@@ -19,7 +19,12 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
    resolved with `realpath` (junctions/symlinks can't bypass it), UNC/device/stream paths are refused.
    Logs are written only by `friday/audit.py` (append-only).
 2. Every tool call goes through `friday/gate.py` → policy tier → confirmation broker → audit log.
-   Code may raise a tool's tier for a given call, never lower it. Unknown tools are denied.
+   Code may raise a tool's tier for a given call, never lower it. Unknown tools are denied. The one exception is the
+   user's own `permissions:` block in policy.yaml (Phase 26, user-approved 2026-10-31, `friday/permissions.py`): an
+   action set to Auto skips the approval only for a direct, untainted request from the user (their own words in the
+   orb/panel/terminal or their own Telegram). Anything that read content (pages, email, files, OCR, forwarded
+   messages, memories saved while reading) always asks; never-tier, Gemini privacy confirmations and the fixed list
+   are not settings. At most 30 auto messages per hour; auto messages get a 5 s Undo window.
 3. The brain is `claude -p` (Pro login), Gemini (free tier, key in the vault) or a local Ollama model
    (`friday/brain/ollama.py`, host must be 127.0.0.1). Friday never reads the Claude OAuth token, strips
    `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` from the child env, and allows only `mcp__friday` + `WebSearch` +
@@ -50,6 +55,8 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
 - Deny always: `C:\Windows`, Program Files, ProgramData, AppData (all browser profiles), `.ssh`, `.gnupg`,
   `.claude`, names like passwords/keys/secrets/tokens, Friday's folder and runtime folder.
 - auto: read/list/search in read zones, web search, open apps/urls, memory recall, browsing.
+- Phase 26 defaults (Permissions tab, PIN): messages to saved contacts = Auto, to new numbers/addresses = Ask, file
+  writes in write zones = Auto; everything else as below.
 - confirm: sending messages, submitting forms, write/move/rename/recycle, typing personal data,
   uploads/attachments, sending file contents to the brain from outside `zones.prompt_ok`, routines, schedules.
 - never: permanent delete, payments/checkout, typing passwords or OTPs, Windows settings beyond volume/brightness, editing policy.

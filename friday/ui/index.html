@@ -125,9 +125,10 @@
 
     <section id="v-permissions" class="view" role="tabpanel" hidden>
       <h2>Permissions</h2>
-      <p class="muted">Read-only here. Saving needs your 4-digit PIN and is written by a separate helper that
-        Friday's tools and the brain can't reach.</p>
-      <div id="policy-summary"></div>
+      <p class="muted">Saving needs your 4-digit PIN and is written by a separate helper that Friday's tools and the
+        brain can't reach.</p>
+      <div id="perm-table"></div>
+      <details><summary>Full policy (tiers and zones)</summary><div id="policy-summary"></div></details>
       <details><summary>Edit policy.yaml</summary>
         <textarea id="policy-text" rows="16" spellcheck="false"></textarea>
         <div class="row"><input id="policy-pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN">
@@ -154,6 +155,7 @@
 <script src="/ui/js/panes.js"></script>
 <script src="/ui/js/panes2.js"></script>
 <script src="/ui/js/home.js"></script>
+<script src="/ui/js/perms.js"></script>
 <script src="/ui/js/settings.js"></script>
 </body>
 </html>

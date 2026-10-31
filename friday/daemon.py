@@ -164,6 +164,7 @@ def main() -> int:
     core.services["orb"] = orb
     core.on("pending", lambda kind, data: (refresh_orb(), panel.open() if kind == "new" else None))
     core.on("handoff", lambda **_: panel.open())
+    core.on("sending", lambda **info: panel.open() if info.get("channel") != "phone" else None)   # Undo toast
 
     def quit_all() -> None:
         core.state.set("clean_exit", True)        # the watchdog stops instead of restarting

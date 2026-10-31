@@ -1,6 +1,8 @@
-"""Friday's browser: installed Chrome driven by Playwright, with its own profile.
+"""Friday's browser: installed Chrome or Brave driven by Playwright, each with its own profile.
 
-- Profile: %LOCALAPPDATA%\\Friday\\chrome-profile (never the user's main Chrome profile).
+- Profiles: %LOCALAPPDATA%\\Friday\\chrome-profile and ...\\brave-profile (never the user's main profiles).
+- Which one: the task's "in Brave"/"in Chrome" words, else the `browser.default` setting (chrome). Only one runs
+  at a time; switching closes the other. Every rule (trusted domains, handoff, kill switch, idle close) is the same.
 - Playwright's sync API is single-threaded, so one worker thread owns it; callers use .run(fn).
 - Chrome starts on first use and closes after `browser.idle_close_minutes` (default 5) of no use.
 - File-chooser dialogs are swallowed (no uploads); page dialogs are dismissed.
@@ -23,11 +25,42 @@ if TYPE_CHECKING:
     from friday.core import Friday
 
 PAGE_JS = (Path(__file__).parent / "browser_page.js").read_text(encoding="utf-8")
+BRAVE_REL = r"BraveSoftware\Brave-Browser\Application\brave.exe"
+
+
+class BrowserMissing(Exception):
+    pass
+
+
+def find_brave(core: "Friday | None" = None) -> str:
+    """Brave's brave.exe: the browser.brave_path setting, the usual install folders, then App Paths (read-only)."""
+    override = core.settings.get("browser.brave_path") if core else None
+    candidates = [override] if override else []
+    for var in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        base = os.environ.get(var)
+        if base:
+            candidates.append(os.path.join(base, BRAVE_REL))
+    try:
+        import winreg
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(hive, r"Software\Microsoft\Windows\CurrentVersion\App Paths\brave.exe") as k:
+                    candidates.append(winreg.QueryValue(k, None))
+            except OSError:
+                continue
+    except ImportError:
+        pass
+    for c in candidates:
+        if c and os.path.isfile(c) and os.path.basename(c).lower() == "brave.exe":
+            return c
+    raise BrowserMissing("Brave isn't installed on this laptop (or not where I can find it). Say \"in Chrome\", "
+                         "or set browser.brave_path in friday.yaml.")
 
 
 class Browser:
-    def __init__(self, core: "Friday"):
+    def __init__(self, core: "Friday", kind: str = "chrome"):
         self.core = core
+        self.kind = kind if kind in ("chrome", "brave") else "chrome"
         self._q: queue.Queue[tuple[Callable[[], Any], Future]] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._pw = None
@@ -61,15 +94,27 @@ class Browser:
     def active(self) -> bool:
         return self.ctx is not None
 
+    @property
+    def profile(self) -> Path:
+        return self.core.paths.brave_profile if self.kind == "brave" else self.core.paths.chrome_profile
+
+    def launch_options(self) -> dict:
+        """Playwright options for the current kind. Raises BrowserMissing if Brave isn't installed."""
+        opts = {"headless": os.environ.get("FRIDAY_HEADLESS") == "1", "no_viewport": True,  # headless only in tests
+                "accept_downloads": True,
+                "args": ["--no-first-run", "--no-default-browser-check", "--disable-features=Translate"]}
+        if self.kind == "brave":
+            opts["executable_path"] = find_brave(self.core)
+        else:
+            opts["channel"] = "chrome"
+        return opts
+
     def _launch(self) -> None:
         from playwright.sync_api import sync_playwright
-        self.core.paths.chrome_profile.mkdir(parents=True, exist_ok=True)
+        opts = self.launch_options()
+        self.profile.mkdir(parents=True, exist_ok=True)
         self._pw = sync_playwright().start()
-        self.ctx = self._pw.chromium.launch_persistent_context(
-            str(self.core.paths.chrome_profile), channel="chrome",
-            headless=os.environ.get("FRIDAY_HEADLESS") == "1", no_viewport=True,  # headless only in tests
-            accept_downloads=True,
-            args=["--no-first-run", "--no-default-browser-check", "--disable-features=Translate"])
+        self.ctx = self._pw.chromium.launch_persistent_context(str(self.profile), **opts)
         self.ctx.on("page", self._wire)
         for p in self.ctx.pages:
             self._wire(p)
@@ -124,7 +169,7 @@ class Browser:
             if re.search(p, text, re.I):
                 return "sensitive page", f"this page on {host} asks for payment or verification details; handle it yourself"
         if sig.get("password") and not self.vault_site(host):
-            return "login", f"log in to {host} in the Friday Chrome window"
+            return "login", f"log in to {host} in Friday's {self.kind.title()} window"
         return None
 
     def vault_site(self, host: str) -> dict | None:
@@ -167,10 +212,12 @@ class Browser:
             self.ctx, self._pw, self._page = None, None, None
 
     def _kill_chrome(self) -> None:
-        profile = str(self.core.paths.chrome_profile).lower()
+        """Kill only the browser processes using Friday's own profile (never the user's browsers)."""
+        profile = str(self.profile).lower()
+        exe = "brave.exe" if self.kind == "brave" else "chrome.exe"
         for p in psutil.process_iter(["name", "cmdline"]):
             try:
-                if (p.info["name"] or "").lower() == "chrome.exe" and profile in " ".join(p.info["cmdline"] or []).lower():
+                if (p.info["name"] or "").lower() == exe and profile in " ".join(p.info["cmdline"] or []).lower():
                     p.kill()
             except psutil.Error:
                 continue

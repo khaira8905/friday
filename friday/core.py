@@ -142,7 +142,12 @@ class Friday:
             self.pending_screens = []
         from friday.screen import valid_name
         attachments = [a for a in dict.fromkeys(attachments) if valid_name(a)]
-        task = Task(text=text, channel=channel, voice=voice, attachments=attachments, flags=flags or {})
+        flags = dict(flags or {})
+        m = re.search(r"\b(?:in|on|using|with|use)\s+(brave|chrome)\b|\b(brave|chrome)\s+(?:mein|me|pe|par)\b",
+                      text, re.I)
+        if m and "browser" not in flags:   # "do this in Brave" picks the browser for this task only
+            flags["browser"] = (m.group(1) or m.group(2)).lower()
+        task = Task(text=text, channel=channel, voice=voice, attachments=attachments, flags=flags)
         self.say(text, channel, role="user")
         c = fastpath.control(text)
         # Control commands act immediately, even while another task is running.

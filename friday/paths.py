@@ -56,6 +56,7 @@ class Paths:
         self.folders["FridayRoot"] = self.root
         self.runtime = Path(runtime or self.folders["LocalAppData"] / "Friday")
         self.chrome_profile = self.runtime / "chrome-profile"
+        self.brave_profile = self.runtime / "brave-profile"
         self.brain_cwd = self.runtime / "brain"
         self.run_dir = self.runtime / "run"
 

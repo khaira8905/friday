@@ -26,10 +26,28 @@ SUBMIT_WORDS = re.compile(r"\b(submit|send|post|save|confirm|register|sign ?up|a
 PAY_WORDS = re.compile(r"\b(pay|buy now|place order|checkout|proceed to pay|make payment|add card)\b", re.I)
 
 
+def wanted_kind(core: "Friday") -> str:
+    """'brave' or 'chrome': the current task's "in Brave"/"in Chrome", else the browser.default setting."""
+    flag = core.current.flags.get("browser") if core.current else None
+    kind = str(flag or core.settings.get("browser.default", "chrome")).lower()
+    return kind if kind in ("chrome", "brave") else "chrome"
+
+
 def browser(core: "Friday") -> Browser:
+    """The one browser service. If the task wants the other browser, the open one is closed first."""
+    from friday.browser import BrowserMissing, find_brave
+    kind = wanted_kind(core)
+    if kind == "brave":
+        try:
+            find_brave(core)
+        except BrowserMissing as e:
+            raise ToolError(str(e)) from None
     b = core.services.get("browser")
     if b is None:
-        b = core.services["browser"] = Browser(core)
+        b = core.services["browser"] = Browser(core, kind)
+    elif b.kind != kind:
+        b.close()
+        b.kind = kind
     return b
 
 

@@ -66,3 +66,12 @@ def set_pref(core: "Friday", body: dict) -> dict:
 @get("/api/prefs")
 def get_prefs(core: "Friday", q: dict) -> dict:
     return {"prefs": prefs.get_all(core), "allowed": sorted(prefs.ALLOWED)}
+
+
+@get("/api/theme")
+def theme_preview(core: "Friday", q: dict) -> dict:
+    """A theme's palette for live preview in Settings (nothing is saved until the user picks it)."""
+    from friday import themes
+    accent = q.get("accent", "")
+    palette = themes.palette(q.get("name", "arc"), accent if themes.HEX.match(accent or "") else "")
+    return {"theme": palette, "contrast": {k: round(v, 2) for k, v in themes.checks(palette).items()}}

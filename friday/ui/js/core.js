@@ -26,15 +26,48 @@ function toast(text, bad) {
 }
 const pyapi = () => (window.pywebview && window.pywebview.api) || null;
 
+/* ---- line icons (inline SVG, 16 px, 1.5 stroke; drawn for Friday) ------------------------------------ */
+const ICONS = {
+  home: "M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6", chat: "M4 5h16v11H9l-5 4z", approvals: "M5 12l4 4 10-10M4 4h16v16H4z",
+  mode: "M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z", mail: "M3 6h18v12H3zM3 7l9 7 9-7",
+  messages: "M4 4h12v9H8l-4 3zM10 16v2h7l3 3V9h-2", files: "M3 6h7l2 2h9v11H3z", memory: "M7 4h10v16H7zM10 8h4M10 12h4M10 16h4",
+  routines: "M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a5 5 0 1 0 1 6", logs: "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
+  settings: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1",
+  permissions: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", guardian: "M14 6l4 4-8 8H6v-4zM12 8l4 4",
+  palette: "M4 6h16M4 12h16M4 18h10", mini: "M4 8h16v8H4z", kill: "M6 6h12v12H6z", close: "M6 12h12",
+  mic: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3", send: "M4 12l16-8-6 16-2-7z",
+};
+function icon(name, size = 16) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", size); svg.setAttribute("height", size);
+  svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.5");
+  svg.setAttribute("stroke-linejoin", "round"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS(ns, "path"); p.setAttribute("d", ICONS[name] || ICONS.chat); svg.append(p);
+  return svg;
+}
+for (const [id, name] of [["palette-btn", "palette"], ["mini-btn", "mini"], ["kill", "kill"], ["collapse", "close"], ["mic", "mic"], ["send", "send"]]) {
+  const b = $(id); if (b) { clear(b); b.append(icon(name)); }
+}
+/* numbers tick to their new value instead of jumping */
+function tick(node, value, suffix = "") {
+  const to = Number(value), from = Number(node.dataset.v || to);
+  node.dataset.v = to;
+  if (!isFinite(to) || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) { node.textContent = value + suffix; return; }
+  const t0 = performance.now(), dec = String(value).includes(".") ? 1 : 0;
+  const step = (t) => { const k = Math.min(1, (t - t0) / 220); node.textContent = (from + (to - from) * k).toFixed(dec) + suffix; if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
 /* ---- tabs ------------------------------------------------------------------------------------- */
-function addTab(id, label, icon, onShow) { F.tabs.push({ id, label, icon, onShow }); }
+function addTab(id, label, _legacyIcon, onShow) { F.tabs.push({ id, label, onShow }); }
 function renderTabs() {
   const nav = clear($("tabs"));
   F.tabs.forEach((t, i) => {
     const b = el("button");
     b.setAttribute("role", "tab"); b.id = "tab-" + t.id; b.title = `${t.label} (Alt+${i + 1})`;
     b.setAttribute("aria-selected", String(t.id === F.current));
-    b.append(el("span", "ico", t.icon), el("span", "lbl", t.label));
+    b.append(icon(t.id), el("span", "lbl", t.label));
     if (t.id === "approvals") { const c = el("span", "count"); c.id = "approvals-count"; c.hidden = true; b.append(c); }
     b.onclick = () => show(t.id);
     nav.append(b);
@@ -70,6 +103,7 @@ onState((s) => {
   const c = $("approvals-count");
   if (c) { c.hidden = !s.pending.length; c.textContent = s.pending.length; }
   applyPrefs(s.prefs || {});
+  if (s.theme) applyTheme(s.theme);
 });
 
 /* ---- theme & mini mode ---------------------------------------------------------------------------- */
@@ -78,9 +112,15 @@ function applyPrefs(p) {
   const key = JSON.stringify(p);
   if (key === lastPrefs) return;
   lastPrefs = key;
-  document.documentElement.dataset.theme = p["ui.theme"] || "dark";
-  if (p["ui.accent"]) document.documentElement.style.setProperty("--accent", p["ui.accent"]);
+  document.documentElement.dataset.theme = p["ui.theme"] || "arc";
   setMini(!!p["ui.mini"], false);
+}
+let lastTheme = "";
+function applyTheme(t) {   /* the same palette recolours the orb (server side) and the panel */
+  const key = JSON.stringify(t); if (key === lastTheme) return; lastTheme = key;
+  const r = document.documentElement.style;
+  for (const [k, v] of Object.entries({ bg: t.bg, panel: t.panel, line: t.line, text: t.text, muted: t.muted, accent: t.accent,
+    accent2: t.accent2, "accent-dim": t.accent_dim, "on-accent": t.on_accent, ok: t.ok, warn: t.warn, bad: t.bad })) r.setProperty("--" + k, v);
 }
 function setMini(on, save = true) {
   document.body.classList.toggle("mini", on);
@@ -143,7 +183,6 @@ $("mode-pill").onclick = () => show("mode");
 addCommand("Pause / resume", () => control(F.state.paused ? "resume" : "pause"));
 addCommand("Kill switch: stop everything", () => control("kill"), "Ctrl+Shift+F12");
 addCommand("Mini mode on/off", () => setMini(!document.body.classList.contains("mini")));
-addCommand("Theme: dark", () => setPref("ui.theme", "dark"));
-addCommand("Theme: light", () => setPref("ui.theme", "light"));
+for (const t of ["arc", "crimson", "emerald", "amber", "violet", "ice", "mono"]) addCommand("Theme: " + t, () => setPref("ui.theme", t));
 for (const [m, l] of [["claude", "Online: Claude"], ["gemini", "Online: Gemini"], ["local", "Local"], ["offline", "Offline"]])
   addCommand("Mode: " + l, () => setMode(m));

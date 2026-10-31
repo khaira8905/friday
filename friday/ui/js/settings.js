@@ -16,10 +16,27 @@ async function loadSettings() {
   const box = clear($("settings"));
 
   const look = el("div", "card"); look.append(el("h3", "", "Look"));
-  look.append(field("Theme", select([["dark", "Dark"], ["light", "Light"]], p["ui.theme"] || "dark", (v) => setPref("ui.theme", v))));
-  const accent = el("input"); accent.type = "color"; accent.value = p["ui.accent"] || "#6c8cff"; accent.style.width = "60px";
-  accent.onchange = () => setPref("ui.accent", accent.value);
-  look.append(field("Accent colour", accent));
+  const THEMES = [["arc", "Arc Blue", "#38d6ff"], ["crimson", "Crimson", "#ff4a5a"], ["emerald", "Emerald", "#2ee59d"],
+    ["amber", "Amber", "#ffb02e"], ["violet", "Violet", "#b98cff"], ["ice", "Ice", "#bfe6ff"], ["mono", "Mono", "#d6d6d6"]];
+  const sw = el("div", "swatches"), current = p["ui.theme"] || "arc";
+  const pick = async (name, accent) => {   // live preview first, then remember the choice (orb follows)
+    const prev = await api("/api/theme?name=" + name + (accent ? "&accent=" + encodeURIComponent(accent) : ""));
+    applyTheme(prev.theme);
+    if (accent) await setPref("ui.accent", accent);
+    await setPref("ui.theme", name);
+    loadSettings();
+  };
+  for (const [name, label, color] of THEMES) {
+    const b = btn("", () => pick(name), "swatch"); const i = el("i"); i.style.background = color;
+    b.append(i, el("span", "", label)); b.setAttribute("aria-pressed", String(current === name)); sw.append(b);
+  }
+  const accent = el("input"); accent.type = "color"; accent.value = p["ui.accent"] || "#38d6ff";
+  const custom = btn("", () => pick("custom", accent.value), "swatch"); custom.append(accent, el("span", "", "Custom"));
+  custom.setAttribute("aria-pressed", String(current === "custom")); accent.onchange = () => pick("custom", accent.value);
+  sw.append(custom);
+  look.append(sw);
+  look.append(field("Orb size", select([["small", "Small"], ["medium", "Medium"], ["large", "Large"]], p["orb.size"] || "medium",
+    (v) => setPref("orb.size", v))));
 
   const voice = el("div", "card"); voice.append(el("h3", "", "Voice"));
   voice.append(field("Speech model", select([["base", "Whisper base (better)"], ["tiny", "Whisper tiny (lighter)"]],

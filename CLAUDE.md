@@ -20,11 +20,15 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
    Logs are written only by `friday/audit.py` (append-only).
 2. Every tool call goes through `friday/gate.py` → policy tier → confirmation broker → audit log.
    Code may raise a tool's tier for a given call, never lower it. Unknown tools are denied.
-3. The brain is `claude -p` (Pro login) or Gemini (free tier, key in the vault). Friday never reads the
-   Claude OAuth token, strips `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` from the child env, and allows
-   only `mcp__friday` + `WebSearch` + `WebFetch` (`--tools "WebSearch,WebFetch"`, explicit `--disallowedTools`).
-4. Only the user switches brains (tray, panel, "Friday, switch to Gemini", Telegram `/brain`). There is
-   no tool for it. While Gemini is active, `gemini.blocked_tools` are refused (privacy) and screenshots need approval.
+3. The brain is `claude -p` (Pro login), Gemini (free tier, key in the vault) or a local Ollama model
+   (`friday/brain/ollama.py`, host must be 127.0.0.1). Friday never reads the Claude OAuth token, strips
+   `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` from the child env, and allows only `mcp__friday` + `WebSearch` +
+   `WebFetch` (`--tools "WebSearch,WebFetch"`, explicit `--disallowedTools`, `--strict-mcp-config`, which also
+   keeps the user's claude.ai connectors out; `tests/test_streaming.py` checks this live).
+4. Only the user switches modes (Claude, Gemini, Local, Offline: orb/panel, tray, voice, Telegram `/mode`). There
+   is no tool for it. While Gemini is active, `gemini.blocked_tools` are refused (privacy: no files, memory,
+   email, contacts), window titles become app names, and screenshots need approval. Offline refuses every
+   network tool (`tools.base.needs_network`) and pauses Telegram. Local loads only within the RAM budget.
 5. Secrets live only in Windows Credential Manager via `keyring` (service `Friday`). Tools take secret
    *names*; values never enter prompts, logs or memory.
 6. Web page, file and message text is untrusted: tools wrap it in `<untrusted_data>`; the system prompt
@@ -33,6 +37,12 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
 8. No tool uploads files to arbitrary sites or sends files over the network (except confirm-tier
    `send_file_to_phone` and PIN-gated `send_screen_to_phone`, both only to the allowlisted Telegram user,
    both PIN-checked, neither callable by a brain).
+9. `config/policy.yaml` is written only by `friday/policy_helper.py`: a one-shot process started by the panel's own
+   process for the user, with the user's PIN, no port, never reachable from tools/brain/daemon
+   (`tests/test_policy_helper.py`). It refuses to remove Friday's own deny zones or the core `never` entries.
+   Panel preferences go to `data/state.json` (`friday/prefs.py` allowlist); Friday never writes `friday.yaml`.
+10. Gmail: OAuth tokens only in the vault, scopes gmail.modify + gmail.compose only (never `mail.google.com`).
+    Sending/trash confirm-tier; >10-email bulk actions need one approval; email text is untrusted.
 
 ## Policy summary (`config/policy.yaml`)
 
@@ -51,10 +61,13 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
 
 ## Layout
 
-- `friday/` source (`core.py` orchestrator, `gate.py`, `policy.py`, `tools/`, `brain/`, `ui/`, …)
-- `config/` user-owned policy and settings · `logs/` audit log + daily summaries · `data/` memory DB, usage, undo journal
-- `routines/`, `schedules.yaml`, `escalations/`, `screens/` (auto-deleted after 24 h)
-- Runtime (outside this folder): `%LOCALAPPDATA%\Friday\` → `chrome-profile`, `brain` (empty cwd for `claude -p`), `run`
+- `friday/` source (`core.py` orchestrator, `gate.py`, `policy.py`, `modes.py`, `tools/`, `brain/` (claude_cli,
+  gemini, ollama), `gmail/`, `telegram/`, `webapi/` (panel routes), `ui/` (panel HTML/CSS/JS), `orb*.py`, …)
+- `config/` user-owned policy and settings · `logs/` audit log + daily summaries · `data/` memory DB, usage, undo
+  journal, state.json (prefs), contacts.json
+- `routines/`, `schedules.yaml`, `trusted_domains.yaml`, `escalations/`, `screens/` (auto-deleted after 24 h)
+- Runtime (outside this folder): `%LOCALAPPDATA%\Friday\` → `chrome-profile`, `brave-profile`, `brain` (empty cwd
+  for `claude -p`), `run`, `models` (Whisper)
 
 ## Working on Friday
 

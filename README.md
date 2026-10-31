@@ -22,9 +22,25 @@ cd C:\Users\GURJASHAN\Friday
 
 Friday runs once per login; starting it again does nothing if it is already running.
 
-**Talking to Friday:** click the orb (bottom right) to open the chat panel, press **Ctrl+Alt+F** to talk,
-press **Ctrl+Alt+S** and drag a box to ask about part of the screen, or text it from Telegram (see below).
-English, Hindi and Hinglish all work.
+**Talking to Friday:** click the orb (bottom right) to open the panel, double-click it (or **Ctrl+Alt+F**) to
+talk, press **Ctrl+Alt+S** and drag a box to ask about part of the screen, drop a file on the orb to ask about
+it, or text it from Telegram (see below). English, Hindi and Hinglish all work.
+
+## The orb and the panel
+
+- **Orb:** its look shows what Friday is doing (breathing = idle, waveform = listening, swirl = thinking, pulses =
+  speaking, amber with a number = waiting for your approval, orbiting dot = working in the browser, red flash =
+  error, grey = paused). The small letter is the mode (G Gemini, L Local, O Offline). Drag it anywhere; it snaps
+  to the screen edge and remembers where you left it. Right-click for quick actions. It stops animating when
+  hidden, on battery saver, or when Windows animations are off. Tray → Hide/Show orb.
+- **Panel:** tabs for Chat, Approvals, Mode, Mail, Messages, Files, Memory, Routines, Logs, Settings,
+  Permissions and Ask guardian. **Ctrl+K** opens the command palette, **Alt+1…0** jumps to a tab, **Esc** closes.
+  The ▭ button switches to a compact mini mode.
+- **Permissions tab:** shows policy.yaml in plain words. To change it, edit the text and enter your 4-digit PIN; a
+  separate helper writes the file (Friday itself can't), keeps `policy.yaml.bak`, and refuses changes that would
+  let Friday touch its own folder. Set or change the PIN with `.venv\Scripts\python -m friday.telegram.pin set`.
+- **Ask guardian:** type what you want changed in Friday's code; it opens Windows Terminal with Claude Code in
+  this folder and your request filled in.
 
 ## Pause, stop, quit
 
@@ -45,15 +61,22 @@ powershell -ExecutionPolicy Bypass -File scripts\uninstall_startup.ps1   # turn 
 It registers a normal-rights Task Scheduler task that starts Friday 30 s after you log on. It never wakes the
 laptop or changes sleep settings.
 
-## Brains
+## Modes (only you switch: panel Mode tab, orb right-click, tray → Mode, "switch to local", Telegram `/mode`)
 
-- **Claude** (default) uses your Claude Pro login through the official `claude` CLI. Friday never reads your
-  login token. Usage per day is in the panel.
-- **Gemini** (free tier). Put a key in the vault once:
+- **Online: Claude** (default) uses your Claude Pro login through the official `claude` CLI. Friday never reads
+  your login token. Usage per day is in the panel.
+- **Online: Gemini** (free tier). Put a key in the vault once:
   `.venv\Scripts\python -m friday.vault set gemini_key` (key from https://aistudio.google.com/apikey).
-  Then say "switch to Gemini" (or tray → Brain). While Gemini is active, Friday sends it no files, memories
-  or personal folders, asks before sending any screenshot, and shows it app names ("Chrome") instead of
-  window titles. "switch to Claude" switches back. Only you can switch; Friday may suggest it, never do it.
+  While Gemini is active, Friday sends it no files, memories, email or contacts, asks before sending any
+  screenshot, and shows it app names ("Chrome") instead of window titles.
+- **Local** runs a model on this laptop with Ollama (already installed here). Default model `lfm3:1.7b`
+  (download it once: `ollama pull lfm3:1.7b`). Nothing leaves the laptop through the brain; web tools still work.
+  RAM budget (default 4 GB) is a slider in the Mode tab: Friday refuses to load the model unless free RAM is at
+  least budget + 1.5 GB, caps the context to fit, and the model unloads after 3 idle minutes. Another model:
+  set `local.model` in `config/friday.yaml` (e.g. `qwen3.5:2b` with a 6 GB budget).
+- **Offline** uses the local model and blocks everything that needs the internet (browser, research, Gmail,
+  WhatsApp, Telegram). Quick commands always work.
+- Friday may suggest switching (e.g. to Claude when the local model fails twice), never does it on its own.
 
 ## New websites
 
@@ -99,6 +122,31 @@ Friday's remote is for quick tasks. For seeing and driving the whole desktop fro
    "Chrome Remote Desktop Host" from Windows Settings → Apps.
 
 The laptop must be awake. Windows sleep settings stay as you set them; Friday never changes them.
+
+## Gmail
+
+1. Run the wizard: `.venv\Scripts\python -m friday.gmail.setup`. It shows the Google Cloud steps (your own free
+   project + "Desktop app" OAuth client), stores the client and, after you sign in, the refresh token in Windows
+   Credential Manager. Tip from the wizard: set the consent screen to "In production" so sign-in doesn't expire
+   every 7 days.
+2. Restart Friday and ask "summarise my inbox", "find mail from my professor this week", "draft a reply…".
+
+Friday asks only for read/label/archive/Trash and compose/send access, never the permission that could delete mail
+permanently. Sending and Trash always ask you (showing To, Cc, subject and the whole text); actions on more than
+10 emails ask once with the count and a sample. Email never goes to Gemini. Remove access any time at
+https://myaccount.google.com/permissions.
+
+## Messages and contacts
+
+"Tell Ansh I'm late on WhatsApp", "email my professor that I'll submit tomorrow", "message Riya on Telegram".
+Friday uses the channel you name (or asks), finds the person in your contacts (panel → Messages; Friday asks
+before adding anyone) and shows the exact text for approval. Telegram only lets the bot write to people who have
+sent it a message once.
+
+## Brave
+
+Friday can use Brave as well as Chrome, each with its own separate profile (never your normal browser profiles).
+Say "…in Brave" for one task, or set the default browser in Settings. If Brave isn't installed Friday says so.
 
 ## WhatsApp, routines, schedules, research
 

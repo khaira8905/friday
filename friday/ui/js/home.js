@@ -86,3 +86,22 @@ $("palette-input").addEventListener("input", () => {
     renderPalette();
   }, 150);
 });
+
+/* ---- Phase 31: service health (circuit breakers) and the offline queue, on the Home tab ---- */
+async function loadServices() {
+  const d = await api("/api/services");
+  let box = $("home-services");
+  if (!box) { box = el("div", "card"); box.id = "home-services"; $("v-home").append(box); }
+  clear(box).append(el("h3", "", "Services"));
+  const row = el("div", "tiles");
+  for (const s of d.services) {
+    const t = el("div", "tile");
+    t.append(el("span", "muted", s.service), el("b", s.state === "closed" ? "" : "warn",
+      s.state === "closed" ? "ok" : s.state === "open" ? `paused ${Math.ceil(s.retry_in / 60)} min` : "trying again"));
+    if (s.last_error) t.title = s.last_error;
+    row.append(t);
+  }
+  box.append(row);
+  if (d.queue.length) box.append(el("p", "warn", `${d.queue.length} message(s)/alert(s) waiting to be sent when Friday is back online.`));
+}
+onState(() => { if (F.current === "home" && !loadServices._t) { loadServices._t = setTimeout(() => { loadServices._t = 0; loadServices(); }, 5000); } });

@@ -38,7 +38,6 @@ def ticker(core: Friday, stop: threading.Event) -> None:
         core.policy.maybe_reload()
         if date.today() != last_day:
             core.audit.write_daily_summary(last_day, core.usage.day(last_day))
-            core.audit.rotate(30)                    # keep 30 days of action and latency logs
             last_day = date.today()
         core.emit("tick")
 
@@ -62,7 +61,8 @@ class PanelLauncher:
                     ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
                     ctypes.windll.user32.SetForegroundWindow(hwnd)
                 return
-            self.proc = subprocess.Popen([pythonw(), "-m", "friday.panel"], stdin=subprocess.PIPE,
+            env = dict(os.environ, FRIDAY_PANEL="1")    # Phase 31: no HTTPS trust store needed (localhost only)
+            self.proc = subprocess.Popen([pythonw(), "-m", "friday.panel"], stdin=subprocess.PIPE, env=env,
                                          cwd=str(self.core.paths.root), creationflags=CREATE_NO_WINDOW)
             cfg = {"port": self.core.port, "token": self.core.ui_token, "orb": list(self.orb.rect())}
             self.proc.stdin.write((json.dumps(cfg) + "\n").encode())
@@ -97,6 +97,7 @@ def main() -> int:
     subprocess.Popen([pythonw(), "-m", "friday.watchdog"], cwd=str(core.paths.root),
                      creationflags=CREATE_NO_WINDOW)   # restarts the daemon if it ever dies (one per session)
     core.recover_tasks()                              # unfinished tasks: resume queued, mark running as failed
+    core.jobs.run_due()                               # Phase 31: jobs missed while off run once, now
     quit_event = threading.Event()
 
     from friday import orb_control, prefs

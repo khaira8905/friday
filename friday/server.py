@@ -95,7 +95,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/ui":
             if not hmac.compare_digest(q.get("t", ""), core.ui_token):
                 return self._json({"error": "forbidden"}, 403)
-            return self._static("index.html")
+            from friday import ui_assets
+            return self._send(200, ui_assets.index_html(), "text/html; charset=utf-8")   # one script bundle
         if url.path.startswith("/ui/"):
             return self._static(url.path[4:])
         if not url.path.startswith("/api/"):
@@ -160,13 +161,14 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"error": "not found"}, 404)
 
     def _static(self, name: str) -> None:
-        p = (UI_DIR / name).resolve()
-        if UI_DIR.resolve() not in p.parents or not p.is_file():
+        from friday import ui_assets
+        data = ui_assets.asset(name)                 # served from memory; bundle.js = every page script in order
+        if data is None:
             return self._json({"error": "not found"}, 404)
-        ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype == "application/javascript":
             ctype += "; charset=utf-8"
-        self._send(200, p.read_bytes(), ctype)
+        self._send(200, data, ctype)
 
 
 def api_state(core: "Friday") -> dict:

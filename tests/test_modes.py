@@ -143,11 +143,14 @@ def test_failing_twice_offers_claude_but_never_switches(core, ollama, plenty_of_
 def test_offline_blocks_every_network_tool_without_escalation(core, sandbox):
     core.state.set("mode", "offline")
     for tool, args in [("browser_open", {"url": "https://example.org"}), ("research_search", {"query": "x"}),
-                       ("open_url", {"url": "https://example.org"}), ("send_whatsapp", {"contact": "A", "text": "hi"}),
+                       ("open_url", {"url": "https://example.org"}),
                        ("research_download", {"ref": "1706.03762"}), ("browser_read", {})]:
         for origin in ("brain:local", "user", "phone"):
             r = call(core, tool, origin=origin, **args)
             assert not r["ok"] and "Offline mode" in text(r), (tool, origin)
+    # Phase 31: a message isn't sent while offline either; it waits in the offline queue for the usual checks later
+    r = call(core, "send_whatsapp", origin="user", contact="A", text="hi")
+    assert "queued" in text(r) and [i["payload"]["name"] for i in core.state.get("offline_queue")] == ["send_whatsapp"]
     assert call(core, "time_now", origin="brain:local")["ok"]
     assert call(core, "list_folder", origin="brain:local", path=str(sandbox.folders["Downloads"]))["ok"]
     assert not list(core.paths.escalations.glob("*.md"))

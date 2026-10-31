@@ -74,8 +74,9 @@ class CoreOps:
             self.say(text, voice=True)
             self.notify("Friday briefing", text[:240])
         desk.system_warnings(self, self.services.setdefault("monitor_state", {}))
-        from friday import quiet
-        quiet.tick(self)                                         # Phase 29: session end, Pomodoro, app block list
+        from friday import offline_queue, quiet
+        quiet.tick(self)
+        offline_queue.tick(self)                                 # Phase 31: send what waited while offline                                         # Phase 29: session end, Pomodoro, app block list
         if self.services["vault"].has("amizone_username"):     # Phase 27: due reminders + sync every few hours
             from friday.amizone.sync import get
             get(self).tick()

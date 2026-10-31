@@ -94,10 +94,9 @@ class Sync:
             self._lock.release()
 
     def tick(self) -> None:
-        """Called on the core's 30-second tick: due reminders and a background sync when it's time."""
-        if self.due():
-            threading.Thread(target=self.run, daemon=True, name="friday-amizone").start()
-        elif self.store.meta("last_sync"):
+        """Called on the core's 30-second tick: deadline and attendance reminders from the local copy. The sync
+        itself is a persistent job (friday/jobs.py "amizone_sync"), so a sync missed while off runs once."""
+        if self.store.meta("last_sync") and not self.running:
             alerts.send(self.core, alerts.build(self.store, [], warn=float(self.core.settings.get(
                 "amizone.warn_percent", 80)), danger=float(self.core.settings.get("amizone.danger_percent", 75))))
 

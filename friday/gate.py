@@ -65,6 +65,11 @@ class Gate:
         # Offline mode: nothing in Friday reaches the internet, whoever asks.
         from friday.modes import offline
         if offline(core) and needs_network(name):
+            if name in permissions.MESSAGE_TOOLS and origin != "queue":     # Phase 31: send it when back online
+                from friday import offline_queue
+                offline_queue.add(core, "tool", {"name": name, "args": args, "origin": origin}, task=core.current)
+                return finish("queued", "-", "Offline: the message is queued. When you're back online it goes "
+                                             "through the usual checks (and asks you if it would normally ask).", True)
             return finish("denied", "-", f"Offline mode: '{name}' needs the internet. Switch to Local or an "
                                          "online mode if you want this.", False)
 
@@ -140,13 +145,21 @@ class Gate:
                               False)
         if core.cancel_event.is_set():
             return finish("cancelled", tier, "Stopped: the user pressed the kill switch.", False)
+        from friday import breaker
+        svc = breaker.service_for(name)                       # Phase 31: a failing service is paused, not retried
+        if svc and not breaker.get(core, svc).allow():
+            return finish("error", tier, f"Error: {breaker.get(core, svc).message()}", False)
         try:
             result = run_tool(core, tool, name, args)
+            if svc:
+                breaker.get(core, svc).record(True)
         except PolicyDenied as e:
             return finish("denied", tier, f"Denied: {e}", False)
         except HandoffNeeded as h:
             return finish("handoff", tier, core.handoff(h.reason, h.instruction), True)
         except ToolError as e:
+            if svc and any(k in str(e).lower() for k in NETWORK_ERRORS):
+                breaker.get(core, svc).record(False, str(e))
             return finish("error", tier, f"Error: {e}", False)
         except Exception as e:  # noqa: BLE001 — report any tool crash back to the brain
             return finish("error", tier, f"Error: {type(e).__name__}: {e}", False)

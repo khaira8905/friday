@@ -78,3 +78,11 @@ def _apps(query: str) -> list[str]:
 @post("/api/clipboard/clear")
 def clipboard_clear(core: "Friday", body: dict) -> dict:
     return {"ok": core.gate.call("clipboard_clear", {}, origin="user")["ok"]}
+
+
+@get("/api/services")
+def services(core: "Friday", q: dict) -> dict:
+    """Phase 31: circuit-breaker status per external service, the offline queue and recent bus errors."""
+    from friday import breaker, offline_queue
+    return {"services": breaker.statuses(core), "queue": offline_queue.items(core),
+            "bus_errors": [{"t": t, "topic": tp, "error": e} for t, tp, e, _ in list(core.bus.errors)[-10:]]}

@@ -40,8 +40,10 @@ def test_panel_needs_token(live):
     with pytest.raises(urllib.error.HTTPError):
         _get(live, "/ui?t=wrong")
     status, body = _get(live, f"/ui?t={live.ui_token}")
-    assert status == 200 and b"/ui/js/core.js" in body
+    assert status == 200 and b"/ui/js/bundle.js" in body            # Phase 31: one bundle for every script
     assert _get(live, "/ui/js/core.js")[0] == 200
+    bundle = _get(live, "/ui/js/bundle.js")[1]
+    assert b"---- core.js ----" in bundle and bundle.index(b"core.js") < bundle.index(b"settings.js")
     with pytest.raises(urllib.error.HTTPError):
         _get(live, "/ui/../config/policy.yaml")
     with pytest.raises(urllib.error.HTTPError):

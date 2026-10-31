@@ -82,15 +82,7 @@ def build(store: "Store", changes: list[dict], now: float | None = None, offsets
 
 
 def send(core: "Friday", alerts: list[Alert]) -> None:
-    from friday import quiet
-    phone = core.services.get("phone")
-    for a in alerts:
+    for a in alerts:                     # Phase 31: publish only; friday/notifier.py delivers (quiet rules apply)
         kind = "amizone_danger" if a.level == "danger" else "amizone"
-        core.notify(a.title, a.text, urgent=a.level == "danger", kind=kind)
-        if phone is not None and quiet.allows(core, kind):
-            try:
-                phone.reply(f"{a.title}\n{a.text}")
-            except Exception:  # noqa: BLE001 — Telegram down: the Windows notification still went out
-                pass
         core.audit.log("amizone_alert", {"key": a.key, "level": a.level}, "-", "auto", a.title, origin="system")
-        core.emit("alert", kind=a.kind, level=a.level, title=a.title, text=a.text)
+        core.emit("alert", kind=kind, level=a.level, title=a.title, text=a.text)

@@ -9,7 +9,8 @@
 The user may edit the file by hand; Friday changes it only through the confirm-tier schedule_add /
 schedule_remove tools. A scheduled task runs like any other request (channel "schedule"): confirm-tier
 actions inside it wait for the user, they never run unattended. A run missed by more than an hour
-(laptop asleep or off) is skipped and reported, not caught up.
+(laptop asleep or off) runs ONCE when Friday next checks, at startup or after sleep (Phase 31), never once per
+missed period, and the user is told it was late.
 """
 from __future__ import annotations
 
@@ -147,10 +148,10 @@ class Schedules:
     def tick(self) -> None:
         from friday.core import Task
         due, missed = self.due()
-        for s in missed:
-            self.core.say(f"Skipped the scheduled task '{s['name']}': its time passed while I was off or asleep.",
+        for s in missed:                                  # Phase 31: catch up once, never repeatedly
+            self.core.say(f"Running the scheduled task '{s['name']}' late: its time passed while I was off or asleep.",
                           "schedule")
-        for s in due:
+        for s in due + missed:
             self.core.say(f"Starting the scheduled task '{s['name']}'.", "schedule")
             self.core.audit.log("schedule_run", {"name": s["name"]}, "-", "auto", s["task"][:200],
                                 origin="schedule", channel="schedule")

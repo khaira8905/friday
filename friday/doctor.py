@@ -91,9 +91,34 @@ def run(core) -> list[tuple[str, str, str]]:
         problems = check_settings(core.paths.settings_file)
         return ("WARN", "; ".join(problems)) if problems else ("PASS", "friday.yaml OK")
 
+    def amizone():
+        import time as _t
+        from friday.amizone.sync import get
+        v = core.services["vault"]
+        if not (v.has("amizone_username") and v.has("amizone_password")):
+            return "WARN", "not set up (python -m friday.amizone.setup)"
+        st = get(core).status()
+        if st["needs_user"]:
+            return "WARN", f"needs you to log in once ({st['last_error']})"
+        if not st["last_sync"]:
+            return "WARN", "login saved; no successful sync yet" + (f" ({st['last_error']})" if st["last_error"] else "")
+        age = (_t.time() - st["last_sync"]) / 3600
+        hours = float(core.settings.get("amizone.sync_hours", 3) or 3)
+        if st["last_error"] or age > hours * 3:
+            return "WARN", f"last good sync {age:.0f} h ago" + (f"; last error: {st['last_error']}" if st["last_error"] else "")
+        return "PASS", f"synced {age:.1f} h ago"
+
+    def services():
+        from friday import breaker, offline_queue
+        bad = [f"{s['service']} {s['state']} ({s['last_error'] or 'failures'})" for s in breaker.statuses(core)
+               if s["state"] != "closed"]
+        q = len(offline_queue.items(core))
+        detail = ("; ".join(bad) if bad else "all circuits closed") + (f"; {q} item(s) waiting in the offline queue" if q else "")
+        return ("WARN" if bad or q else "PASS"), detail
+
     for name, fn in (("brain", brain), ("vault", vault), ("browsers", browsers), ("gmail", gmail),
-                     ("telegram", telegram), ("ollama", ollama), ("disk space", disk), ("policy integrity", policy),
-                     ("settings", settings)):
+                     ("telegram", telegram), ("ollama", ollama), ("amizone", amizone), ("services", services),
+                     ("disk space", disk), ("policy integrity", policy), ("settings", settings)):
         check(name, fn)
     return list(RESULTS)
 

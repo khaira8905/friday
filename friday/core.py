@@ -64,7 +64,10 @@ class Friday(CoreOps):
         self.messages: list[dict] = []
         self._msg_id = 0
         self._lock = threading.RLock()
-        self._listeners: dict[str, list[Callable[..., Any]]] = {}
+        from friday.bus import Bus
+        self.bus = Bus()                       # Phase 31: one event bus behind core.on / core.emit
+        from friday import notifier
+        notifier.install(self)                 # "alert" events -> Windows notification + Telegram copy
         self.handoff_info: dict | None = None
         self.pending_screens: list[str] = []      # Ctrl+Alt+S captures waiting for the next message
         self.pending_files: list[str] = []        # files dropped on the orb, for the next message
@@ -82,21 +85,19 @@ class Friday(CoreOps):
         self.broker.listeners.append(lambda kind, data: self.emit("pending", kind=kind, data=data))
         self.on("tick", lambda **_: self._daily_routines())
         self.on("tick", lambda **_: self.schedules.tick())
-        self.on("tick", lambda **_: self._gmail_reminders())
+        from friday import jobs
+        self.jobs = jobs.install(self)          # Phase 31: persistent jobs (Amizone sync, log rotation, Gmail)
+        self.on("tick", lambda **_: self.jobs.run_due())
         self.on("tick", lambda **_: self._phase24_tick())
         if start_worker:
             threading.Thread(target=self._worker, daemon=True, name="friday-worker").start()
 
     # ---- events ----------------------------------------------------------------------------
     def on(self, event: str, fn: Callable[..., Any]) -> None:
-        self._listeners.setdefault(event, []).append(fn)
+        self.bus.subscribe(event, fn)
 
     def emit(self, event: str, **data: Any) -> None:
-        for fn in list(self._listeners.get(event, [])):
-            try:
-                fn(**data)
-            except Exception:  # noqa: BLE001 — a broken listener must not break Friday
-                pass
+        self.bus.publish(event, **data)
 
     def say(self, text: str, channel: str = "desktop", role: str = "friday", voice: bool = False) -> dict:
         if voice:
@@ -275,10 +276,16 @@ class Friday(CoreOps):
         other = {"claude": "gemini" if "gemini" in self.brains else "", "gemini": "claude", "local": "claude",
                  "offline": ""}.get(mode, "")
         res = None
+        from friday import breaker
+        circuit = breaker.get(self, "ollama" if brain.name == "local" else brain.name)   # Phase 31
+        if not circuit.allow():
+            return circuit.message() + (f" Say 'switch to {other.title()}' to carry on now." if other else "")
         for _ in range(2):
             res = brain.run(task)
             if self.cancel_event.is_set():
                 return "Stopped."
+            if not res.limit_hit:
+                circuit.record(res.ok or bool(res.refused), res.error or "")
             if res.ok:
                 text = res.text or "Done."
                 if res.refused and other:

@@ -152,6 +152,31 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+_WINDOW = "--window" in sys.argv
+
+
+def _ask_masked(title: str) -> str:
+    """A small window with one masked box: Ctrl+V paste works there (a console password prompt can't paste)."""
+    import tkinter as tk
+    out = {"v": ""}
+    root = tk.Tk()
+    root.title("Friday: Gmail app password")
+    root.attributes("-topmost", True)
+    root.resizable(False, False)
+    tk.Label(root, text=title + "\n(16 letters; paste with Ctrl+V. It shows as dots.)").pack(padx=12, pady=(10, 4))
+    e = tk.Entry(root, show="•", width=28)
+    e.pack(padx=12)
+
+    def save(_e=None):
+        out["v"] = e.get()
+        root.destroy()
+    tk.Button(root, text="Save", width=12, command=save).pack(pady=10)
+    root.bind("<Return>", save)
+    root.after(100, lambda: (root.focus_force(), e.focus_set()))
+    root.mainloop()
+    return out["v"]
+
+
 class _Core:   # enough of Friday for the registry helpers
     def __init__(self, state, vault):
         self.state, self.services = state, {"vault": vault}
@@ -171,19 +196,27 @@ def imap_setup(label: str, state, vault, email: str = "") -> int:
         return 1
     print(f"IMAP/SMTP for '{label}' ({address}). Create an app password at https://myaccount.google.com/apppasswords "
           "(2-Step Verification must be on). Type it below; nothing will show while you type.")
-    pw = getpass.getpass("App password (hidden): ").replace(" ", "").strip()
+    from friday.audit import Audit
+    from friday.paths import Paths
+    audit = Audit(Paths().logs)
+
+    def outcome(ok: bool, why: str) -> int:   # the reason only, never the password
+        audit.log("gmail_imap_setup", {"account": label, "address": address}, "-", "user" if ok else "error", why,
+                  origin="user")
+        print(why)
+        return 0 if ok else 1
+    pw = "".join((_ask_masked(f"Google app password for {address}") if _WINDOW
+                  else getpass.getpass("App password (hidden): ")).split())
     if len(pw) != 16 or not pw.isalpha():
-        print("Google app passwords are 16 letters. Nothing was saved.")
-        return 1
+        return outcome(False, f"Google app passwords are 16 letters (got {len(pw)} characters"
+                              f"{'' if pw.isalpha() or not pw else ', not all letters'}). Nothing was saved.")
     try:
         ImapGmail(address, lambda: pw).label_info("INBOX")
     except GmailError as e:
-        print(f"Couldn't sign in to Gmail IMAP: {e}. Nothing was saved.")
-        return 1
+        return outcome(False, f"Couldn't sign in to Gmail IMAP: {e}. Nothing was saved.")
     vault.set(accounts.app_password_name(label), pw)
     accounts.add(_Core(state, vault), label, address, backend="imap")
-    print(f"Done: '{label}' now uses IMAP/SMTP (no weekly re-sign-in). Restart Friday.")
-    return 0
+    return outcome(True, f"Done: '{label}' now uses IMAP/SMTP (no weekly re-sign-in). Restart Friday.")
 
 
 if __name__ == "__main__":

@@ -96,7 +96,11 @@ def main() -> int:
             panel.open()
 
     pos = core.settings.get("orb.position")
-    orb = Orb(on_click=lambda: panel and panel.open(), position=tuple(pos) if pos else None,
+    from friday import orb_art
+    orb_art.set_cache_dir(core.paths.runtime / "orb-cache")
+    theme, accent, osize = orb_control.look(core)
+    orb_art.set_theme(theme, accent)
+    orb = Orb(on_click=lambda: panel and panel.open(), position=tuple(pos) if pos else None, logical_size=osize,
               on_double_click=lambda: core.services.get("voice") and core.services["voice"].toggle(),
               on_drop=on_drop, on_moved=on_moved, menu=lambda: orb_control.menu(core),
               on_menu=lambda action: orb_control.run_menu(core, action, open_panel=panel.open,
@@ -120,7 +124,14 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001 — the remote is optional; Friday runs without it
         print(f"phone remote disabled: {e}", file=sys.stderr)
 
+    current_look = {"v": orb_control.look(core)}
+
     def refresh_orb(**_) -> None:
+        new_look = orb_control.look(core)
+        if new_look != current_look["v"]:            # theme or size changed in Settings: live preview
+            current_look["v"] = new_look
+            orb.set_look(*new_look)
+            threading.Thread(target=orb_art.warm, args=(orb.size,), daemon=True).start()
         orb.set_state(*orb_control.orb_state(core))
 
     core.on("state", refresh_orb)
@@ -143,6 +154,8 @@ def main() -> int:
     tray = Tray(core, panel.open, quit_all)
     tray.run_detached()
     orb.start()
+    threading.Thread(target=lambda: (orb.wait_ready(), orb_art.warm(orb.size)), daemon=True,
+                     name="friday-orb-warm").start()   # first run renders and caches every state
     orb.wait_ready()
     refresh_orb()
     bindings = {core.settings.get("hotkeys.kill", "ctrl+shift+f12"): lambda: core.say(core.kill())}

@@ -110,9 +110,9 @@ def test_mini_mode_and_theme(page, core):
     page.wait_for_timeout(300)
     assert "mini" in page.locator("body").get_attribute("class") and page.locator("#tabs").is_hidden()
     from friday import prefs
-    prefs.set_pref(core, "ui.theme", "light")
+    prefs.set_pref(core, "ui.theme", "crimson")
     for _ in range(30):            # (wait_for_function is blocked by the panel's CSP: good)
-        if page.locator("html").get_attribute("data-theme") == "light":
+        if page.locator("html").get_attribute("data-theme") == "crimson":
             break
         page.wait_for_timeout(100)
-    assert page.locator("html").get_attribute("data-theme") == "light"
+    assert page.locator("html").get_attribute("data-theme") == "crimson"

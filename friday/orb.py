@@ -88,6 +88,23 @@ class _POWER(ctypes.Structure):
                 ("BatteryFullLifeTime", wintypes.DWORD)]
 
 
+MORPH_S = 0.25
+SIZES = {"small": 52, "medium": 68, "large": 92}
+
+
+def _modulate(img: Image.Image, amp: float) -> Image.Image:
+    """Voice reactivity without re-rendering: brighten and grow the frame a little with the level."""
+    from PIL import ImageEnhance
+    s = img.size[0]
+    out = ImageEnhance.Brightness(img).enhance(1 + 0.35 * amp)
+    grow = int(s * (1 + 0.06 * amp))
+    if grow > s:
+        big = out.resize((grow, grow), Image.BILINEAR)
+        o = (grow - s) // 2
+        out = big.crop((o, o, o + s, o + s))
+    return out
+
+
 def snap(rect: tuple[int, int, int, int], work: tuple[int, int, int, int], threshold: int = SNAP_PX,
          margin: int = MARGIN_PX) -> tuple[int, int]:
     """Top-left after a drop: pulled to an edge within `threshold`, and always kept fully on the work area."""
@@ -135,6 +152,9 @@ class Orb(threading.Thread):
         self._motion_checked = 0.0
         self._error_until = 0.0
         self._click_timer: threading.Timer | None = None
+        self._morph_from: Image.Image | None = None
+        self._morph_t0 = 0.0
+        self._last_img: Image.Image | None = None
         self._ready = threading.Event()
         self._proc = WNDPROC(self._wndproc)
 
@@ -188,7 +208,14 @@ class Orb(threading.Thread):
         if time.time() - self._motion_checked > 5:
             self._motion, self._motion_checked = motion_allowed(), time.time()
         st = self._state_now()
+        scale = user32.GetDpiForSystem() / 96 or 1.0
+        if int(self.logical_size * scale) != self.size and self.hwnd:   # size changed in Settings
+            self.size = int(self.logical_size * scale)
+            r = self.rect()
+            user32.SetWindowPos(self.hwnd, 0, r[0], r[1], self.size, self.size, 0x0004 | 0x0010)
         fps = orb_art.FPS.get(st, 0) if (self._motion and not self.hidden) else 0
+        if self._morph_from is not None and not fps and self._motion and not self.hidden:
+            fps = 30                                                  # keep ticking until the morph ends
         if fps != self._fps:
             user32.KillTimer(self.hwnd, ANIM_TIMER)
             if fps:
@@ -197,14 +224,34 @@ class Orb(threading.Thread):
         self._render()
 
     def _image(self) -> Image.Image:
+        """The cached loop frame for the state, with only cheap live changes (brightness/scale for the voice) and a
+        short crossfade from the previous state so changes morph instead of snapping."""
         st = self._state_now()
-        if st == "listening":
-            return orb_art.frame(st, self.size, (self._frame % 30) / 30, self.badge, self.pending, self.level)
+        frames = orb_art.loop(st, self.size, self.badge, self.pending)
+        img = frames[self._frame % len(frames)] if self._fps else frames[len(frames) // 3 % len(frames)]
+        amp = self.level if st == "listening" else self._kick if st == "speaking" else 0.0
         if st == "speaking":
             self._kick *= 0.85
-            return orb_art.frame(st, self.size, (self._frame % 20) / 20, self.badge, self.pending, kick=self._kick)
-        frames = orb_art.loop(st, self.size, self.badge, self.pending)
-        return frames[self._frame % len(frames)] if self._fps else frames[len(frames) // 3 % len(frames)]
+        if amp > 0.02:
+            img = _modulate(img, amp)
+        if self._morph_from is not None:
+            k = (time.time() - self._morph_t0) / MORPH_S
+            if k >= 1:
+                self._morph_from = None
+            elif self._morph_from.size == img.size:
+                img = Image.blend(self._morph_from, img, max(0.0, k))
+        self._last_img = img
+        return img
+
+    def _begin_morph(self) -> None:
+        if self._last_img is not None:
+            self._morph_from, self._morph_t0 = self._last_img, time.time()
+
+    def set_look(self, theme: str, accent: str, logical_size: int) -> None:
+        """Theme or size changed (Settings): new frames come from the cache or are rendered once."""
+        orb_art.set_theme(theme, accent)
+        self.logical_size = logical_size
+        self._post()
 
     def _wndproc(self, hwnd, msg, wparam, lparam):
         if msg == WM_TIMER and wparam == ANIM_TIMER:
@@ -214,6 +261,8 @@ class Orb(threading.Thread):
                 self._apply()
             else:
                 self._render()
+                if self._morph_from is None and self._fps and not orb_art.FPS.get(self._state_now(), 0):
+                    self._apply()                                     # morph done in a still state: stop ticking
             return 0
         if msg == WM_LBUTTONDOWN:
             pt = wintypes.POINT(ctypes.c_short(lparam & 0xFFFF).value, ctypes.c_short((lparam >> 16) & 0xFFFF).value)
@@ -318,6 +367,8 @@ class Orb(threading.Thread):
     def set_state(self, state: str, pending: int = 0, badge: str = "") -> None:
         if (state, pending, badge) == (self.state, self.pending, self.badge):
             return
+        if state != self.state:
+            self._begin_morph()
         self.state, self.pending, self.badge = state, pending, badge
         self._post()
 

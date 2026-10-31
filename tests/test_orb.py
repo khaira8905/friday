@@ -112,3 +112,43 @@ def test_motion_rules(monkeypatch):
     o.hidden = True
     o._apply()
     assert o._fps == 0 and ctypes                     # hidden: no timer either
+
+
+# ---- Phase 22: cached loops, themes, sizes, cheap voice modulation ------------------------------------
+def test_loops_cached_to_disk_and_reused(tmp_path, monkeypatch):
+    orb_art.set_cache_dir(tmp_path)
+    orb_art._base_loop.cache_clear()
+    frames = orb_art.loop("error", 40)
+    files = list(tmp_path.glob("*.png"))
+    assert len(files) == 1 and files[0].stat().st_size > 0 and len(frames) == orb_art.LOOP["error"]
+    orb_art._base_loop.cache_clear()
+    monkeypatch.setattr(orb_art, "_render", lambda *a, **k: pytest.fail("should load from the disk cache"))
+    assert len(orb_art.loop("error", 40)) == orb_art.LOOP["error"]
+    orb_art.set_cache_dir(None)
+
+
+def test_themes_recolour_the_core():
+    orb_art.set_theme("arc")
+    a = np.asarray(orb_art.frame("idle", 64, 0.2), np.int16)
+    orb_art.set_theme("crimson")
+    b = np.asarray(orb_art.frame("idle", 64, 0.2), np.int16)
+    orb_art.set_theme("arc")
+    assert np.abs(a - b).mean() > 3
+
+
+def test_orb_size_and_theme_prefs(core):
+    from friday import prefs
+    prefs.set_pref(core, "orb.size", "large")
+    prefs.set_pref(core, "ui.theme", "emerald")
+    assert orb_control.look(core) == ("emerald", "", orb.SIZES["large"])
+    with pytest.raises(ValueError):
+        prefs.set_pref(core, "orb.size", "huge")
+
+
+def test_voice_modulation_is_cheap_and_visible():
+    import time as _t
+    base = orb_art.loop("listening", 80)[0]
+    t0 = _t.perf_counter()
+    out = orb._modulate(base, 0.9)
+    assert (_t.perf_counter() - t0) < 0.05 and out.size == base.size
+    assert np.asarray(out, np.int16).sum() > np.asarray(base, np.int16).sum()

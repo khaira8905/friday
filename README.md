@@ -52,8 +52,14 @@ laptop or changes sleep settings.
 - **Gemini** (free tier). Put a key in the vault once:
   `.venv\Scripts\python -m friday.vault set gemini_key` (key from https://aistudio.google.com/apikey).
   Then say "switch to Gemini" (or tray → Brain). While Gemini is active, Friday sends it no files, memories
-  or personal folders, and asks before sending any screenshot. "switch to Claude" switches back.
-  Only you can switch; Friday may suggest it, never do it.
+  or personal folders, asks before sending any screenshot, and shows it app names ("Chrome") instead of
+  window titles. "switch to Claude" switches back. Only you can switch; Friday may suggest it, never do it.
+
+## New websites
+
+When Friday wants to open a page on a site it hasn't been to before (and the link didn't come from a search
+result), it asks you once. Approved sites go into `trusted_domains.yaml` in this folder; delete a line to make
+Friday ask again. Sites you open yourself ("open example.com") count as approved.
 
 ## Secrets vault
 

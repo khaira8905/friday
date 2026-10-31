@@ -100,12 +100,34 @@ def open_path(args: dict, core: "Friday"):
 def _assess_url(args: dict, core: "Friday") -> Assessment:
     if urlparse(args["url"]).scheme not in ("http", "https"):
         raise PolicyDenied("only http and https links can be opened")
+    return _assess_new_site(args["url"], core)
+
+
+def remember_site(url: str, core: "Friday") -> None:
+    """Called from run(): a new site got here only after the user approved it (or typed it themselves)."""
+    from friday.trust import trust
+    t = trust(core)
+    if t.needs_approval(url):
+        t.approved(url)
+
+
+def _assess_new_site(url: str, core: "Friday") -> Assessment:
+    """Policy web.approve_new_domains: a site never approved and not from a search result asks once."""
+    from friday.tools.base import call_origin
+    from friday.trust import host_of, trust
+    if call_origin.get() == "user":
+        return Assessment()   # the user typed this command themselves; that is the approval
+    if trust(core).needs_approval(url):
+        return Assessment(tier="confirm", title=f"Open a page on a new site: {host_of(url) or url}",
+                          payload={"URL": url, "Site": host_of(url),
+                                   "Note": "Approving adds this site to trusted_domains.yaml (you can edit it)"})
     return Assessment()
 
 
 @tool("open_url", "Open a web link in the user's normal browser (for the user to look at).", {"url": S},
       ["url"], assess=_assess_url)
 def open_url(args: dict, core: "Friday"):
+    remember_site(args["url"], core)
     webbrowser.open(args["url"])
     return f"Opened {args['url']}"
 

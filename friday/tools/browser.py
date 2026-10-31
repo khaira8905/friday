@@ -90,12 +90,15 @@ def _line(e: dict) -> str:
 def _assess_open(args: dict, core: "Friday") -> Assessment:
     if urlparse(args["url"]).scheme not in ("http", "https"):
         raise PolicyDenied("only http and https pages can be opened")
-    return Assessment()
+    from friday.tools.system import _assess_new_site
+    return _assess_new_site(args["url"], core)
 
 
 @tool("browser_open", "Open a web page in Friday's own Chrome window (separate profile). "
       "Then call browser_read to see the page.", {"url": S}, ["url"], assess=_assess_open)
 def browser_open(args: dict, core: "Friday"):
+    from friday.tools.system import remember_site
+    remember_site(args["url"], core)
     b = browser(core)
 
     def go():
@@ -115,6 +118,9 @@ def browser_read(args: dict, core: "Friday"):
         p = b.page()
         return p.title(), p.url, b.js("text") or "", b.js("snapshot") or [], b.vault_site(b.host())
     title, url, text, els, vault = b.run(go)
+    from friday.trust import trust
+    if trust(core).is_search_page(url):   # result links on a search page may be opened without asking
+        trust(core).note_search_links(e.get("href", "") for e in els)
     text = mask(re.sub(r"\n{3,}", "\n\n", text))
     for e in els:   # keys shown in input boxes are hidden too
         for k in ("value", "text", "label"):

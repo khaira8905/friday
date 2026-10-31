@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -49,6 +50,11 @@ class Tool:
 
 
 REGISTRY: dict[str, Tool] = {}
+
+# Who is making the current gate call ("user", "phone", "brain:claude", "brain:gemini", ...). Set only by the
+# gate, so a tool can tailor its output (e.g. hide window titles from Gemini) or skip a question the user
+# already answered by typing the command themselves.
+call_origin: ContextVar[str] = ContextVar("call_origin", default="")
 
 
 def tool(name: str, description: str, params: dict | None = None, required: list[str] | None = None,

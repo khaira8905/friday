@@ -10,3 +10,4 @@ screens/
 escalations/
 _avg_/
 .claude/settings.local.json
+trusted_domains.yaml

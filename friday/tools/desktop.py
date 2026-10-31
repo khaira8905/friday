@@ -25,6 +25,31 @@ SECRET_FIELD = re.compile(r"pass(word|code)?|\bpin\b|otp|one[- ]time|cvv|card nu
                           r"secret|token|api.?key", re.I)
 
 
+FRIENDLY = {"chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firefox", "whatsapp.exe": "WhatsApp",
+            "whatsapp.root.exe": "WhatsApp", "telegram.exe": "Telegram", "code.exe": "VS Code",
+            "explorer.exe": "File Explorer", "notepad.exe": "Notepad", "winword.exe": "Word", "excel.exe": "Excel",
+            "powerpnt.exe": "PowerPoint", "outlook.exe": "Outlook", "olk.exe": "Outlook", "hxoutlook.exe": "Mail",
+            "spotify.exe": "Spotify", "discord.exe": "Discord", "acrobat.exe": "Acrobat", "acrord32.exe": "Acrobat",
+            "applicationframehost.exe": "Windows app", "ms-teams.exe": "Teams", "teams.exe": "Teams",
+            "zoom.exe": "Zoom", "vlc.exe": "VLC", "calculatorapp.exe": "Calculator", "mspaint.exe": "Paint"}
+
+
+def app_label(app: str) -> str:
+    """'chrome.exe' -> 'Chrome'; unknown apps -> the program name without .exe."""
+    return FRIENDLY.get(app.lower()) or (app[:-4] if app.lower().endswith(".exe") else app).capitalize()
+
+
+def hide_titles(core: "Friday") -> bool:
+    """Policy gemini.redact_window_titles (approved by the user 2026-11-01): while the Gemini brain is the caller,
+    window titles (which can name your files, chats and pages) are replaced by the app name."""
+    from friday.tools.base import call_origin
+    return call_origin.get().startswith("brain:gemini") and         bool(core.policy.section("gemini", {}).get("redact_window_titles"))
+
+
+def label(w: desktop.Win, core: "Friday") -> str:
+    return app_label(w.app) if hide_titles(core) else w.title
+
+
 def _own_pids() -> set[int]:
     me = psutil.Process(os.getpid())
     try:
@@ -49,10 +74,12 @@ def _window(args: dict, core: "Friday") -> desktop.Win:
     try:
         w = desktop.find_window(args.get("window") or "")
     except LookupError as e:
+        if hide_titles(core):   # the error lists matching titles; give numbers and app names instead
+            raise ToolError("no single window matches; call desktop_list_windows and use the number") from None
         raise ToolError(str(e)) from None
     reason = protected_reason(w, core)
     if reason:
-        raise PolicyDenied(reason)
+        raise PolicyDenied(f"Friday never acts in that {app_label(w.app)} window" if hide_titles(core) else reason)
     return w
 
 
@@ -69,7 +96,8 @@ def desktop_list_windows(args: dict, core: "Friday"):
     lines = []
     for w in desktop.backend.windows():
         mark = "  (protected: Friday won't act here)" if protected_reason(w, core) else ""
-        lines.append(f"{w.hwnd}: {w.title[:80]} ({w.app}){mark}")
+        lines.append(f"{w.hwnd}: {app_label(w.app)} ({w.app}){mark}" if hide_titles(core)
+                     else f"{w.hwnd}: {w.title[:80]} ({w.app}){mark}")
     return untrusted("\n".join(lines) or "No open windows.", "window titles")
 
 
@@ -104,7 +132,7 @@ def desktop_click(args: dict, core: "Friday"):
     if not el.enabled:
         raise ToolError(f"'{el.name}' is disabled")
     desktop.backend.click(w, el)
-    return f"Clicked '{el.name}' in {w.title}. Read the window again to see what changed."
+    return f"Clicked '{el.name}' in {label(w, core)}. Read the window again to see what changed."
 
 
 def _assess_type(args: dict, core: "Friday") -> Assessment:
@@ -128,7 +156,7 @@ def desktop_type(args: dict, core: "Friday"):
     if el.password or SECRET_FIELD.search(el.name):
         raise PolicyDenied("Friday never types passwords, PINs or OTPs")
     desktop.backend.type(w, el, str(args["text"]), bool(args.get("enter")))
-    return f"Typed into '{el.name or el.kind}' in {w.title}."
+    return f"Typed into '{el.name or el.kind}' in {label(w, core)}."
 
 
 def _app_windows(args: dict, core: "Friday") -> list[desktop.Win]:

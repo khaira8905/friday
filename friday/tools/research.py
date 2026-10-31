@@ -45,6 +45,8 @@ def research_search(args: dict, core: "Friday"):
     if not query:
         raise ToolError("empty query")
     papers, problems = research.search(query, args.get("source") or "both", args.get("limit") or 5)
+    from friday.trust import trust
+    trust(core).note_search_links([p.url for p in papers] + [p.pdf_url for p in papers])
     if not papers:
         msg = "No papers found." + (" Problems: " + "; ".join(problems) if problems else "")
         return msg

@@ -43,6 +43,11 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
 - confirm: sending messages, submitting forms, write/move/rename/recycle, typing personal data,
   uploads/attachments, sending file contents to the brain from outside `zones.prompt_ok`, routines, schedules.
 - never: permanent delete, payments/checkout, typing passwords or OTPs, Windows settings beyond volume/brightness, editing policy.
+- New sites (`web.approve_new_domains`, user-approved 2026-11-01): opening a page on a domain not in
+  `trusted_domains.yaml` and not from a search result is confirm-tier once; approved domains are added to that
+  file (user-editable, gitignored). Commands the user types count as approval. Logic in `friday/trust.py`.
+- Gemini (`gemini.redact_window_titles`, user-approved 2026-11-01): window titles are replaced by app names in
+  anything Gemini receives. The gate exposes the caller via `tools.base.call_origin`.
 
 ## Layout
 

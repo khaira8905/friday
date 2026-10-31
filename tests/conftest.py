@@ -62,6 +62,9 @@ def sandbox(tmp_path_factory) -> Paths:
     (root / "friday" / "gate.py").write_text("# source stand-in\n", encoding="utf-8")
     for name in ("policy.yaml", "friday.yaml"):
         shutil.copy(ROOT / "config" / name, root / "config" / name)
+    # The browser tests serve local pages from 127.0.0.1; trust it so they don't stop for a new-site approval.
+    # (tests/test_trust.py checks the approval itself with other domains.)
+    (root / "trusted_domains.yaml").write_text("domains:\n  127.0.0.1: tests\n  localhost: tests\n", encoding="utf-8")
     paths = Paths(root=root, folders=folders)
     paths.ensure()
     return paths

@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from friday.policy import PolicyDenied, tier_max
-from friday.tools.base import REGISTRY, Assessment, HandoffNeeded, ToolError, to_content
+from friday.tools.base import REGISTRY, Assessment, HandoffNeeded, ToolError, call_origin, to_content
 
 if TYPE_CHECKING:
     from friday.core import Friday
@@ -19,6 +19,13 @@ class Gate:
         self.core = core
 
     def call(self, name: str, args: dict | None, origin: str = "user", channel: str = "") -> dict:
+        token = call_origin.set(origin)
+        try:
+            return self._call(name, args, origin, channel)
+        finally:
+            call_origin.reset(token)
+
+    def _call(self, name: str, args: dict | None, origin: str, channel: str) -> dict:
         core = self.core
         args = dict(args or {})
         channel = channel or (core.current.channel if core.current else "")

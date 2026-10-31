@@ -153,6 +153,20 @@ gemini:
     - send_file_to_phone
   confirm_tools:
     - get_screenshot
+  # Added 2026-11-01, approved by the user: window titles (which can name files, chats and pages)
+  # are replaced by the app name ("Chrome", "WhatsApp") in what Gemini sees.
+  redact_window_titles: true
+
+# Added 2026-11-01, approved by the user. Opening a page (browser_open, open_url) on a domain that is not in
+# trusted_domains.yaml (Friday's folder, editable) and did not come from a search result needs approval once;
+# the approved domain is then added to trusted_domains.yaml. Commands you type yourself count as approval.
+web:
+  approve_new_domains: true
+  # Pages whose result links count as search results.
+  search_hosts:
+    - google.com
+    - bing.com
+    - duckduckgo.com
 
 desktop:
   # Apps Friday may never type into or click in (process names, lower case).

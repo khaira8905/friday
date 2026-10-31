@@ -114,8 +114,9 @@ _NOT_APP = re.compile(r"\b(and|then|aur|phir|website|site|page|file|tab|link|ema
 
 _AMZ_CHECK = re.compile(r"(?:check|sync|refresh|update)(?: my)? amizone(?: now)?|amizone (?:check|sync)(?: karo| kar do)?")
 _AMZ_ASK = re.compile(r".*\b(attendance|bunk|(?:skip|miss) (?:class(?:es)? )?(?:tomorrow|today|kal|aaj)|can i skip\b.*|"
-                      r"what'?s due|due this week|deadlines?|did my marks|marks (?:aaye|came|come)|my marks|"
-                      r"amizone)\b.*")
+                      r"what'?s due|due this week|deadlines?|did my marks|marks (?:aaye|came|come)|my marks)\b.*")
+# Requests to *do* something on Amizone (feedback, quizzes, opening pages) go to the brain and the routines.
+_AMZ_ACTION = re.compile(r"\b(open|fill|submit|start|run|do|attempt|give|kholo|bhar)\b")
 
 
 def _amizone_text(res: dict, hinglish: bool) -> str:
@@ -127,7 +128,7 @@ def match(text: str, core: "Friday | None" = None) -> Intent | None:
     t = clean(text)
     if _AMZ_CHECK.fullmatch(t):
         return Intent("amizone_sync", {}, _echo)
-    if _AMZ_ASK.fullmatch(t):
+    if _AMZ_ASK.fullmatch(t) and not _AMZ_ACTION.search(t):
         return Intent("amizone_info", {"question": t}, _amizone_text)
     if _TIME.fullmatch(t):
         return Intent("time_now", {}, lambda r, h: (f"Abhi {_text(r).split(', ')[-1]} ho rahe hain." if h

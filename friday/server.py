@@ -108,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
             since = int(q.get("since") or 0)
             return self._json({"messages": [m for m in core.messages if m["id"] > since]})
         if url.path == "/api/memories":
-            return self._json({"memories": core.services["memory"].list(q.get("q", ""))})
+            return self._json({"memories": core.services["memory"].list(q.get("q", ""), private=True)})
         fn = self.extra_get.get(url.path)
         if fn:
             return self._json(fn(core, q))

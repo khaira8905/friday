@@ -1,4 +1,5 @@
-"""Append-only audit log: logs/actions.jsonl (one line per tool call) plus daily summaries."""
+"""Audit log: logs/actions.jsonl (one line per tool call, append-only; lines older than 30 days are rotated out)
+plus daily summaries (kept)."""
 from __future__ import annotations
 
 import json
@@ -109,3 +110,38 @@ class Audit:
             if p:
                 out.append(p)
         return out
+
+    def rotate(self, keep_days: int = 30) -> int:
+        """Drops log lines older than keep_days from actions.jsonl and perf.jsonl (daily summaries stay).
+
+        Runs once a day from the daemon, after yesterday's summary is written. Returns lines dropped."""
+        cutoff = (date.today() - timedelta(days=keep_days)).isoformat()
+        dropped = 0
+        for path in (self.file, self.dir / "perf.jsonl"):
+            if not path.exists():
+                continue
+            with self._lock:
+                with open(path, "r", encoding="utf-8") as f:
+                    lines = f.readlines()
+                keep = [ln for ln in lines if _line_day(ln) >= cutoff]
+                if len(keep) == len(lines):
+                    continue
+                tmp = path.with_suffix(".jsonl.tmp")
+                tmp.write_text("".join(keep), encoding="utf-8")
+                tmp.replace(path)
+                dropped += len(lines) - len(keep)
+        if dropped:
+            self.log("log_rotate", {"keep_days": keep_days}, "-", "auto", f"dropped {dropped} old lines",
+                     origin="system")
+        return dropped
+
+
+def _line_day(line: str) -> str:
+    """'YYYY-MM-DD' of a log line (both logs start with {"time": "...") or '9' to keep lines we can't date."""
+    m = re.match(r'\{"time": "(\d{4}-\d{2}-\d{2})', line)
+    if m:
+        return m.group(1)
+    try:
+        return str(json.loads(line).get("time", "9"))[:10]
+    except (json.JSONDecodeError, AttributeError):
+        return "9"

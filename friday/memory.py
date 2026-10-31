@@ -3,6 +3,8 @@
 data/memory.db
   memories(id, text, tags, created 'YYYY-MM-DD HH:MM', source)   + FTS5 index memories_fts(text, tags)
 Secrets are refused: values that look like passwords, OTPs or API keys never go into memory.
+Private memories (Phase 25): the text is DPAPI-encrypted in column `enc`, the plain column holds "(private)", they
+are never searched or recalled into a prompt, and only the panel's Memory tab shows them (decrypted).
 """
 from __future__ import annotations
 
@@ -11,6 +13,8 @@ import sqlite3
 import threading
 from datetime import datetime
 from pathlib import Path
+
+from friday import secure
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS memories(
@@ -48,7 +52,30 @@ class Memory:
         self._db = sqlite3.connect(self.path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.executescript(SCHEMA)
+        cols = {r[1] for r in self._db.execute("PRAGMA table_info(memories)")}
+        if "private" not in cols:
+            self._db.execute("ALTER TABLE memories ADD COLUMN private INTEGER NOT NULL DEFAULT 0")
+            self._db.execute("ALTER TABLE memories ADD COLUMN enc BLOB")
         self._db.commit()
+
+    @staticmethod
+    def _row(r) -> dict:
+        d = {k: r[k] for k in ("id", "text", "tags", "created")}
+        if "private" in r.keys() and r["private"]:
+            d["text"], d["private"] = secure.unprotect(r["enc"]).decode("utf-8"), True
+        return d
+
+    def add_private(self, text: str, tags: str = "", source: str = "") -> int:
+        text = text.strip()
+        if not text or looks_secret(text):
+            raise ValueError("nothing to remember" if not text else "that looks like a password or key")
+        with self._lock:
+            cur = self._db.execute("INSERT INTO memories(text, tags, created, source, private, enc) "
+                                   "VALUES ('(private)', ?, ?, ?, 1, ?)",
+                                   (tags.strip()[:200], datetime.now().strftime("%Y-%m-%d %H:%M"), source,
+                                    secure.protect(text[:2000].encode("utf-8"))))
+            self._db.commit()
+            return int(cur.lastrowid)
 
     def add(self, text: str, tags: str = "", source: str = "") -> int:
         text = text.strip()
@@ -69,24 +96,28 @@ class Memory:
         with self._lock:
             rows = self._db.execute(
                 "SELECT m.id, m.text, m.tags, m.created FROM memories_fts f JOIN memories m ON m.id = f.rowid "
-                "WHERE memories_fts MATCH ? ORDER BY bm25(memories_fts) LIMIT ?", (q, limit)).fetchall()
+                "WHERE memories_fts MATCH ? AND m.private = 0 ORDER BY bm25(memories_fts) LIMIT ?", (q, limit)).fetchall()
         return [dict(r) for r in rows]
 
     def relevant(self, text: str, limit: int = 5) -> list[str]:
         return [f"{r['text']} ({r['created'][:10]})" for r in self.search(text, limit)]
 
-    def list(self, query: str = "", limit: int = 200) -> list[dict]:
+    def list(self, query: str = "", limit: int = 200, private: bool = False) -> list[dict]:
+        """private=True (the panel only) includes private memories, decrypted."""
         if query.strip():
             return self.search(query, limit)
+        where = "" if private else "WHERE private = 0 "
         with self._lock:
-            rows = self._db.execute("SELECT id, text, tags, created FROM memories ORDER BY id DESC LIMIT ?",
-                                    (limit,)).fetchall()
-        return [dict(r) for r in rows]
+            rows = self._db.execute(f"SELECT * FROM memories {where}ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [self._row(r) for r in rows]
 
-    def get(self, mid: int) -> dict | None:
+    def get(self, mid: int, private: bool = False) -> dict | None:
         with self._lock:
-            r = self._db.execute("SELECT id, text, tags, created FROM memories WHERE id = ?", (mid,)).fetchone()
-        return dict(r) if r else None
+            r = self._db.execute("SELECT * FROM memories WHERE id = ?", (mid,)).fetchone()
+        if not r or (r["private"] and not private):
+            return {"id": r["id"], "text": "(private memory)", "tags": r["tags"], "created": r["created"],
+                    "private": True} if r else None
+        return self._row(r)
 
     def update(self, mid: int, text: str, tags: str | None = None) -> bool:
         """The user editing a memory in the panel. Secrets are refused here too."""
@@ -99,11 +130,18 @@ class Memory:
         if not old:
             return False
         tags = old["tags"] if tags is None else tags.strip()[:200]
+        private = bool(old.get("private"))
+        indexed = "(private)" if private else old["text"]     # what the FTS index holds for this row
         with self._lock:
             self._db.execute("INSERT INTO memories_fts(memories_fts, rowid, text, tags) VALUES ('delete', ?, ?, ?)",
-                             (mid, old["text"], old["tags"]))
-            self._db.execute("UPDATE memories SET text = ?, tags = ? WHERE id = ?", (text[:2000], tags, mid))
-            self._db.execute("INSERT INTO memories_fts(rowid, text, tags) VALUES (?, ?, ?)", (mid, text[:2000], tags))
+                             (mid, indexed, old["tags"]))
+            if private:
+                self._db.execute("UPDATE memories SET enc = ?, tags = ? WHERE id = ?",
+                                 (secure.protect(text[:2000].encode("utf-8")), tags, mid))
+            else:
+                self._db.execute("UPDATE memories SET text = ?, tags = ? WHERE id = ?", (text[:2000], tags, mid))
+            self._db.execute("INSERT INTO memories_fts(rowid, text, tags) VALUES (?, ?, ?)",
+                             (mid, "(private)" if private else text[:2000], tags))
             self._db.commit()
         return True
 

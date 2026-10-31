@@ -38,6 +38,7 @@ class Task:
     attachments: list[str] = field(default_factory=list)
     flags: dict = field(default_factory=dict)
     model: str | None = None
+    priority: int | None = None      # lower runs first (engine.PRIORITY gives the channel default)
     id: str = field(default_factory=lambda: secrets.token_hex(4))
     tried: list[str] = field(default_factory=list)
 
@@ -75,7 +76,9 @@ class Friday:
         self.services: dict[str, Any] = {"memory": Memory(self.paths.data / "memory.db"),
                                          "vault": Vault(self.state)}
         self.brains = make_brains(self)
-        self._queue: queue.Queue[Task] = queue.Queue()
+        from friday.engine import Journal, TaskQueue
+        self._queue = TaskQueue()
+        self.journal = Journal(self.paths.data / "tasks.json")
         self.broker.listeners.append(lambda kind, data: self.emit("pending", kind=kind, data=data))
         self.on("tick", lambda **_: self._daily_routines())
         self.on("tick", lambda **_: self.schedules.tick())
@@ -167,12 +170,14 @@ class Friday:
         if c and c[0] in ("kill", "pause", "resume", "continue") and (c[0] != "continue" or self.handoff_info):
             self.say(self.control(c[0], c[1]), channel)
             return task
+        self.journal.mark(task, "queued")
         self._queue.put(task)
         return task
 
     def _worker(self) -> None:
         while True:
             task = self._queue.get()
+            self.journal.mark(task, "running")
             self.cancel_event.clear()
             self.current = task
             self.steps, self.partial = [], None
@@ -185,10 +190,37 @@ class Friday:
                 self.current = None
                 self.partial = None
                 self.emit("state")
+            self.journal.mark(task, "done")
             if reply and reply.startswith(("I couldn't", "Something went wrong")):
                 self.emit("task_error")   # the orb flashes red
             if reply:
                 self.say(reply, task.channel, voice=task.voice)
+
+    def cancel_task(self, task_id: str) -> str:
+        """Cancel one task: a queued one is dropped; the running one is stopped (like the kill switch, for it only)."""
+        if self.current is not None and self.current.id == task_id:
+            self.cancel_event.set()
+            for b in self.brains.values():
+                b.cancel()
+            return "Stopping the current task."
+        if any(t.id == task_id for t in self._queue.snapshot()):
+            self._queue.cancelled.add(task_id)
+            self.journal.mark(Task(text="", id=task_id), "done")
+            return "Removed it from the queue."
+        return "No such task."
+
+    def recover_tasks(self) -> None:
+        """After a restart: tasks that were running are marked failed (and the user is told), queued ones resume."""
+        failed, resume = self.journal.recover()
+        for f in failed:
+            msg = f"Friday restarted while working on \"{f['text'][:80]}\"; that task was stopped. Ask again if needed."
+            self.audit.log("task_failed_restart", {"id": f["id"]}, "-", "error", "daemon restarted mid-task",
+                           origin="system", channel=f.get("channel", ""))
+            self.say(msg, f.get("channel") or "desktop")
+        for r in resume:
+            t = Task(text=r["text"], channel=r.get("channel") or "desktop", flags=r.get("flags") or {}, id=r["id"])
+            self.journal.mark(t, "queued")
+            self._queue.put(t)
 
     def add_step(self, tool: str, decision: str, result: str) -> None:
         """Live task timeline for the panel: one line per tool call of the current task."""

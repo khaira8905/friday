@@ -1,4 +1,5 @@
 """Local contacts (Phase 18): data/contacts.json, editable in the panel. Friday adds a contact only after asking.
+The file is DPAPI-encrypted at rest (Phase 25); an older plain file is encrypted the first time it is read.
 
     {"name": "Ansh Mehta", "nicknames": ["Ansh"], "whatsapp": "Ansh Mehta", "telegram": "@anshm",
      "email": "ansh@example.com"}
@@ -13,6 +14,8 @@ import json
 import re
 import threading
 from typing import TYPE_CHECKING
+
+from friday import secure
 
 if TYPE_CHECKING:
     from friday.core import Friday
@@ -51,9 +54,12 @@ class Contacts:
     def all(self) -> list[dict]:
         with _lock:
             try:
-                return json.loads(self.path.read_text(encoding="utf-8"))
-            except (FileNotFoundError, json.JSONDecodeError):
+                items = secure.load_json(self.path, [])
+            except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
                 return []
+            if items and not self.path.read_bytes().startswith(secure.MAGIC):
+                secure.save_json(self.path, items)    # an older plain file: encrypt it now (Phase 25, DPAPI)
+            return items
 
     def save_all(self, items: list[dict]) -> list[dict]:
         items = [clean(c) for c in items]
@@ -61,9 +67,7 @@ class Contacts:
         if len(set(names)) != len(names):
             raise ValueError("two contacts have the same name")
         with _lock:
-            tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
-            tmp.replace(self.path)
+            secure.save_json(self.path, items)        # DPAPI-encrypted at rest
         return items
 
     def find(self, who: str) -> tuple[dict | None, list[str]]:

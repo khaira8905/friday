@@ -15,45 +15,13 @@ from __future__ import annotations
 
 import json
 import sys
-import tempfile
 import time
 from pathlib import Path
 
-import yaml
+from friday.policy_rules import MUST_DENY, MUST_NEVER, validate  # noqa: F401  (re-exported)
 
 MAX_FAILURES = 5
 LOCK_SECONDS = 15 * 60
-MUST_NEVER = {"edit_policy", "delete_permanent", "payment", "type_password", "type_otp"}
-MUST_DENY = {"{FridayRoot}", "{LocalAppData}\\Friday"}
-
-
-def validate(text: str, folders: dict) -> str:
-    """'' if the policy text is acceptable, else the reason."""
-    from friday.policy import Policy
-    try:
-        raw = yaml.safe_load(text)
-    except yaml.YAMLError as e:
-        return f"not valid YAML: {e}"
-    if not isinstance(raw, dict) or not isinstance(raw.get("zones"), dict) or not isinstance(raw.get("tiers"), dict):
-        return "the policy needs 'zones' and 'tiers' sections"
-    never = set((raw["tiers"].get("never") or []))
-    if not MUST_NEVER <= never:
-        return "these must stay in tiers.never: " + ", ".join(sorted(MUST_NEVER - never))
-    deny = set(raw["zones"].get("deny") or [])
-    if not MUST_DENY <= deny:
-        return "Friday's own folders must stay in zones.deny: " + ", ".join(sorted(MUST_DENY - deny))
-    for tier in ("auto", "confirm"):
-        overlap = MUST_NEVER & set(raw["tiers"].get(tier) or [])
-        if overlap:
-            return f"{', '.join(sorted(overlap))} can't be moved out of never"
-    with tempfile.TemporaryDirectory() as d:
-        p = Path(d) / "policy.yaml"
-        p.write_text(text, encoding="utf-8")
-        try:
-            Policy(p, folders)
-        except Exception as e:  # noqa: BLE001 — anything that won't load is refused
-            return f"the policy doesn't load: {e}"
-    return ""
 
 
 def apply(request: dict, paths=None) -> dict:

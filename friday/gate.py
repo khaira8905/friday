@@ -114,7 +114,7 @@ class Gate:
         if core.cancel_event.is_set():
             return finish("cancelled", tier, "Stopped: the user pressed the kill switch.", False)
         try:
-            result = tool.run(args, core)
+            result = run_tool(core, tool, name, args)
         except PolicyDenied as e:
             return finish("denied", tier, f"Denied: {e}", False)
         except HandoffNeeded as h:
@@ -134,3 +134,57 @@ class Gate:
         if a.submit and name.startswith("browser_"):
             return a.trust_key.lower() in [s.lower() for s in trust.get("sites") or ()]
         return False
+
+
+# ---- task engine pieces (Phase 25): per-tool timeouts, retries for network tools, latency log --------------
+NETWORK_ERRORS = ("not reachable", "timed out", "timeout", "temporarily", "connection reset", "rate-limiting", "503")
+DEFAULT_TIMEOUT = 120.0
+SLOW_TOOLS = {"browser_open": 90.0, "browser_read": 60.0, "research_download": 150.0, "send_whatsapp": 120.0,
+              "run_routine": 3600.0, "request_handoff": 6 * 3600.0, "screen_ocr": 90.0}
+
+
+def run_tool(core: "Friday", tool, name: str, args: dict):
+    """Runs a tool with a timeout (the approval already happened; only the action itself is timed). Network tools
+    get up to two retries with backoff (1 s, 3 s) when the error looks transient; nothing else is ever retried."""
+    import threading
+    import time as _time
+    timeout = float(core.settings.get(f"tools.timeout.{name}", SLOW_TOOLS.get(name, DEFAULT_TIMEOUT)))
+    attempts = 3 if needs_network(name) else 1
+    for attempt in range(attempts):
+        box: dict = {}
+        t0 = _time.perf_counter()
+
+        def go():
+            try:
+                box["r"] = tool.run(args, core)
+            except BaseException as e:  # noqa: BLE001 — handed back to the caller's thread
+                box["e"] = e
+        import contextvars
+        ctx = contextvars.copy_context()      # keeps call_origin (who is calling) inside the tool's thread
+        th = threading.Thread(target=ctx.run, args=(go,), daemon=True, name=f"tool-{name}")
+        th.start()
+        th.join(timeout)
+        ms = (_time.perf_counter() - t0) * 1000
+        if th.is_alive():
+            _perf(core, name, ms, False)
+            raise ToolError(f"'{name}' took longer than {timeout:.0f} s and was abandoned")
+        err = box.get("e")
+        _perf(core, name, ms, err is None)
+        if err is None:
+            return box.get("r")
+        transient = isinstance(err, ToolError) and any(k in str(err).lower() for k in NETWORK_ERRORS)
+        if attempt + 1 < attempts and transient and not core.cancel_event.is_set():
+            _time.sleep((1, 3)[attempt])
+            continue
+        raise err
+
+
+def _perf(core: "Friday", name: str, ms: float, ok: bool) -> None:
+    import json
+    from datetime import datetime
+    try:
+        with open(core.paths.logs / "perf.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"time": datetime.now().astimezone().isoformat(timespec="seconds"), "tool": name,
+                                "ms": round(ms, 1), "ok": ok}) + "\n")
+    except OSError:
+        pass

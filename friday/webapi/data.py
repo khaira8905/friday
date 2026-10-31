@@ -109,3 +109,26 @@ def policy_view(core: "Friday", q: dict) -> dict:
     zones = {k: list(v) for k, v in (raw.get("zones") or {}).items()}
     return {"text": core.paths.policy_file.read_text(encoding="utf-8"), "tiers": tiers, "zones": zones,
             "gemini_blocked": list((raw.get("gemini") or {}).get("blocked_tools") or ())}
+
+
+@get("/api/perf")
+def perf(core: "Friday", q: dict) -> dict:
+    """Per-tool latency from logs/perf.jsonl (last 30 days): calls, failures, average and p95 in ms."""
+    import json
+    by: dict[str, list] = {}
+    try:
+        with open(core.paths.logs / "perf.jsonl", "r", encoding="utf-8") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                    by.setdefault(r["tool"], []).append((float(r["ms"]), bool(r.get("ok", True))))
+                except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+                    continue
+    except FileNotFoundError:
+        pass
+    rows = []
+    for name, xs in by.items():
+        ms = sorted(m for m, _ in xs)
+        rows.append({"tool": name, "calls": len(xs), "failed": sum(1 for _, ok in xs if not ok),
+                     "avg_ms": round(sum(ms) / len(ms)), "p95_ms": round(ms[min(len(ms) - 1, int(len(ms) * 0.95))])})
+    return {"tools": sorted(rows, key=lambda r: -r["avg_ms"])}

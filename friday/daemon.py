@@ -38,6 +38,7 @@ def ticker(core: Friday, stop: threading.Event) -> None:
         core.policy.maybe_reload()
         if date.today() != last_day:
             core.audit.write_daily_summary(last_day, core.usage.day(last_day))
+            core.audit.rotate(30)                    # keep 30 days of action and latency logs
             last_day = date.today()
         core.emit("tick")
 
@@ -75,11 +76,27 @@ class PanelLauncher:
 def main() -> int:
     if not single_instance():
         return 0
-    core = Friday()
+    from friday.config_check import check_policy, check_settings
+    from friday.paths import Paths
+    paths = Paths()
+    problem = check_policy(paths.policy_file, paths.folders)
+    if problem:   # never run without a valid policy: explain instead of crashing
+        with open(paths.logs / "daemon.log", "a", encoding="utf-8") as log:
+            log.write(f"--- {time.ctime()}: not starting. {problem}\n")
+        ctypes.windll.user32.MessageBoxW(None, problem + "\n\nFix it (or restore config\\policy.yaml.bak) and start "
+                                         "Friday again.", "Friday can't start", 0x10)
+        return 1
+    core = Friday(paths)
+    for warning in check_settings(paths.settings_file):
+        core.notify("Friday settings", warning)
     sys.stderr = open(core.paths.logs / "daemon.log", "a", encoding="utf-8", buffering=1)  # pythonw has no console
     print(f"--- start {time.ctime()}", file=sys.stderr)
     server.start(core)
     (core.paths.run_dir / "friday.pid").write_text(str(os.getpid()), encoding="utf-8")
+    core.state.set("clean_exit", False)
+    subprocess.Popen([pythonw(), "-m", "friday.watchdog"], cwd=str(core.paths.root),
+                     creationflags=CREATE_NO_WINDOW)   # restarts the daemon if it ever dies (one per session)
+    core.recover_tasks()                              # unfinished tasks: resume queued, mark running as failed
     quit_event = threading.Event()
 
     from friday import orb_control, prefs
@@ -149,6 +166,7 @@ def main() -> int:
     core.on("handoff", lambda **_: panel.open())
 
     def quit_all() -> None:
+        core.state.set("clean_exit", True)        # the watchdog stops instead of restarting
         quit_event.set()
         core.kill()
         panel.close()

@@ -14,11 +14,14 @@ def _fmt(rows: list[dict]) -> str:
 
 
 @tool("remember", "Save a short note to Friday's memory (facts about the user, preferences, deadlines...). "
-      "Never store passwords, OTPs or keys.", {"text": S, "tags": S}, ["text"])
+      "Never store passwords, OTPs or keys. private=true encrypts it and keeps it out of future answers "
+      "(only the panel shows it).", {"text": S, "tags": S, "private": {"type": "boolean"}}, ["text"])
 def remember(args: dict, core: "Friday"):
     channel = core.current.channel if core.current else ""
+    mem = core.services["memory"]
     try:
-        mid = core.services["memory"].add(args["text"], args.get("tags") or "", channel)
+        add = mem.add_private if args.get("private") else mem.add
+        mid = add(args["text"], args.get("tags") or "", channel)
     except ValueError as e:
         raise ToolError(str(e)) from e
     return f"Remembered as #{mid}."

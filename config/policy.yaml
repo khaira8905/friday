@@ -102,6 +102,9 @@ tiers:
     - screen_ocr             # raised to confirm while the Gemini brain is active
     - media_control
     - briefing
+    # Phase 25 (added 2026-11-01 at the user's request): backups hold data only, never secrets
+    - backup_create
+    - backup_list
   confirm:
     - telegram_send          # added 2026-11-01
     - add_contact            # added 2026-11-01: Friday asks before adding a contact
@@ -124,6 +127,7 @@ tiers:
     - send_file_to_phone
     - vault_store_from_page
     - run_routine
+    - backup_restore         # added 2026-11-01: overwrites Friday's data (current data is backed up first)
   never:
     - delete_permanent
     - edit_policy
@@ -193,6 +197,9 @@ gemini:
     - note_add               # notes and clipboard history are personal (added 2026-11-01)
     - note_search
     - clipboard_search
+    - backup_create          # backups contain memories and contacts (added 2026-11-01)
+    - backup_list
+    - backup_restore
   confirm_tools:
     - get_screenshot
     - screen_ocr

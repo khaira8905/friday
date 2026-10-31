@@ -18,7 +18,7 @@ class Settings:
         try:
             with open(self.path, "r", encoding="utf-8") as f:
                 self._data = yaml.safe_load(f) or {}
-        except FileNotFoundError:
+        except (FileNotFoundError, yaml.YAMLError):   # broken friday.yaml: defaults (config_check explains)
             self._data = {}
 
     def get(self, dotted: str, default: Any = None) -> Any:

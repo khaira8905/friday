@@ -116,6 +116,15 @@ async function loadLogs() {
     row.title = JSON.stringify(x.args);
     box.append(row);
   }
+  const pf = await api("/api/perf");
+  const perf = clear($("perf"));
+  if (!pf.tools.length) perf.append(el("p", "muted", "No tool timings yet."));
+  for (const t of pf.tools.slice(0, 25)) {
+    const row = el("div", "rec");
+    row.append(el("b", "", t.tool), el("span", "num", `${t.calls} calls`), el("span", "num", `avg ${t.avg_ms} ms`),
+      el("span", "num", `p95 ${t.p95_ms} ms`), el("span", t.failed ? "tag" : "muted", `${t.failed} failed`));
+    perf.append(row);
+  }
   const e = await api("/api/escalations");
   const list = clear($("escalations"));
   if (!e.notes.length) list.append(el("p", "muted", "No escalation notes."));

@@ -1,0 +1,111 @@
+"""Health check (Phase 25):  .venv\\Scripts\\python -m friday.doctor
+
+Prints one PASS / WARN / FAIL line per part: brain, vault, browsers, Gmail per account, Telegram, Ollama, disk space,
+policy integrity, settings. Read-only: it sends nothing, reads no mail bodies and changes nothing (the vault test uses
+a throwaway entry it deletes again).
+"""
+from __future__ import annotations
+
+import shutil
+import sys
+from typing import Callable
+
+RESULTS: list[tuple[str, str, str]] = []
+
+
+def check(name: str, fn: Callable[[], tuple[str, str]]) -> None:
+    try:
+        status, detail = fn()
+    except Exception as e:  # noqa: BLE001 — every check reports, none crashes the doctor
+        status, detail = "FAIL", f"{type(e).__name__}: {e}"
+    RESULTS.append((status, name, detail))
+    print(f"{status:<4}  {name:<22} {detail}")
+
+
+def run(core) -> list[tuple[str, str, str]]:
+    RESULTS.clear()
+    from friday import modes
+
+    def brain():
+        from friday.brain.claude_cli import find_claude
+        exe = find_claude()
+        return "PASS", f"claude CLI at {exe}; mode {modes.mode_label(core)}"
+
+    def vault():
+        v = core.services["vault"]
+        v.set("doctor_check", "ok")
+        ok = v.get("doctor_check") == "ok"
+        v.delete("doctor_check")
+        return ("PASS" if ok else "FAIL"), "Windows Credential Manager read/write"
+
+    def browsers():
+        from friday.browser import BrowserMissing, find_brave
+        chrome = shutil.which("chrome") or any(p.exists() for p in __import__("pathlib").Path(
+            r"C:\Program Files\Google\Chrome\Application").glob("chrome.exe"))
+        try:
+            brave = find_brave(core)
+        except BrowserMissing:
+            brave = ""
+        return ("PASS" if chrome or brave else "WARN"), f"Chrome {'found' if chrome else 'not found'}; " \
+                                                         f"Brave {'found' if brave else 'not found'}"
+
+    def gmail():
+        from friday.gmail import accounts
+        labels = accounts.labels(core)
+        if not labels:
+            return "WARN", "no Gmail account connected (python -m friday.gmail.setup --label personal --imap ...)"
+        out = []
+        for label in labels:
+            try:
+                info = accounts.client(core, label).label_info("INBOX")
+                out.append(f"{label}/{accounts.backend(core, label)} ok ({info.get('messagesUnread', '?')} unread)")
+            except Exception as e:  # noqa: BLE001
+                out.append(f"{label} FAILED ({str(e)[:60]})")
+        return ("PASS" if all("ok" in o for o in out) else "FAIL"), "; ".join(out)
+
+    def telegram():
+        v = core.services["vault"]
+        uid = core.policy.section("telegram", {}).get("allowed_user_id")
+        if not (v.has("telegram_token") and uid):
+            return "WARN", "not set up (python -m friday.telegram.setup)"
+        from friday.telegram.api import TelegramAPI
+        me = TelegramAPI(v.get("telegram_token")).get_me()
+        return "PASS", f"bot @{me.get('username')} for user {uid}"
+
+    def ollama():
+        local = core.brains["local"]
+        ok, why = local.status()
+        return ("PASS" if ok else "WARN"), (f"{local.model} ready" if ok else why)
+
+    def disk():
+        free = shutil.disk_usage(core.paths.root).free / 2 ** 30
+        return ("PASS" if free > 5 else "WARN" if free > 1 else "FAIL"), f"{free:.1f} GB free on Friday's drive"
+
+    def policy():
+        from friday.policy_rules import validate
+        why = validate(core.paths.policy_file.read_text(encoding="utf-8"), core.paths.folders)
+        return ("FAIL", why) if why else ("PASS", "policy.yaml loads; Friday's own folders and core 'never' rules intact")
+
+    def settings():
+        from friday.config_check import check_settings
+        problems = check_settings(core.paths.settings_file)
+        return ("WARN", "; ".join(problems)) if problems else ("PASS", "friday.yaml OK")
+
+    for name, fn in (("brain", brain), ("vault", vault), ("browsers", browsers), ("gmail", gmail),
+                     ("telegram", telegram), ("ollama", ollama), ("disk space", disk), ("policy integrity", policy),
+                     ("settings", settings)):
+        check(name, fn)
+    return list(RESULTS)
+
+
+def main() -> int:
+    from friday.core import Friday
+    print("Friday health check\n")
+    results = run(Friday(start_worker=False))
+    fails = sum(1 for s, _, _ in results if s == "FAIL")
+    print(f"\n{len(results) - fails} of {len(results)} checks passed or warned; {fails} failed.")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

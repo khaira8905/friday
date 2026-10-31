@@ -1,0 +1,189 @@
+"""The core's control commands, routines, status, kill switch and handoff (split out of core.py; same behaviour).
+
+Mixed into friday.core.Friday, so every method here is still core.<name>.
+"""
+from __future__ import annotations
+
+import queue
+import re
+import shlex
+import time
+
+
+def _task():
+    from friday.core import Task
+    return Task
+
+
+class CoreOps:
+    # ---- control ----------------------------------------------------------------------------
+    def control(self, cmd: str, arg: str = "", text: str = "") -> str:
+        if cmd == "record":
+            m = re.search(r"\b(?:at|on|from)\s+(https?://\S+)", text)
+            return self.recorder.start(arg, m.group(1) if m else "")
+        if cmd == "stop_recording":
+            return self.recorder.stop()
+        if cmd == "routine":
+            return self.run_routine_command(arg, text)
+        if cmd in ("brain", "mode"):
+            return self.switch_mode(arg)
+        if cmd == "kill":
+            return self.kill()
+        if cmd == "pause":
+            self.paused = True
+            self.emit("state")
+            return "Paused. I won't act until you say 'resume'."
+        if cmd == "resume":
+            self.paused = False
+            self.emit("state")
+            return "Resumed."
+        if cmd == "continue":
+            self.continue_handoff()
+            return "Continuing."
+        if cmd == "undo":
+            n = int(arg) if arg and arg.isdigit() else 1
+            r = self.gate.call("undo", {"count": n}, origin="user")
+            return " ".join(c.get("text", "") for c in r["content"])
+        if cmd == "usage":
+            return self.usage.summary() + f" Active brain: {self.brain_name}."
+        if cmd == "status":
+            return self.status_text()
+        return ""
+
+    def _phase24_tick(self) -> None:
+        """Due reminders/timers/alarms, the daily briefing at its time, and low RAM / battery warnings."""
+        from datetime import datetime
+
+        from friday.features import desk, store
+        store.announce_due(self)
+        bt = str(self.settings.get("briefing.time", "") or "")
+        today = datetime.now().strftime("%Y-%m-%d")
+        if bt and datetime.now().strftime("%H:%M") >= bt.zfill(5) and self.state.get("briefing_day") != today:
+            self.state.set("briefing_day", today)
+            text = desk.briefing(self)
+            self.state.set("briefing_text", text)
+            self.say(text, voice=True)
+            self.notify("Friday briefing", text[:240])
+        desk.system_warnings(self, self.services.setdefault("monitor_state", {}))
+
+    def _gmail_reminders(self) -> None:
+        from friday.gmail import reminders
+        reminders.check(self)
+
+    def enqueue(self, task: Task) -> None:
+        """Queue a task Friday started itself (schedules, daily routines); no user message echoed."""
+        self._queue.put(task)
+
+    @property
+    def schedules(self):
+        from friday.schedules import _get
+        return _get(self)
+
+    # ---- routines ---------------------------------------------------------------------------
+    @property
+    def recorder(self):
+        if "recorder" not in self.services:
+            from friday.recorder import Recorder
+            self.services["recorder"] = Recorder(self)
+        return self.services["recorder"]
+
+    def run_routine_command(self, name: str, text: str) -> str:
+        """'run routine NAME key=value "key=two words"': starts a routine via the gate (confirm-tier)."""
+        tail = re.split(rf"\b{re.escape(name)}\b", text, maxsplit=1, flags=re.I)[-1] if text else ""
+        try:
+            tokens = shlex.split(tail)
+        except ValueError:
+            tokens = tail.split()
+        params = {k.strip().lower(): v for k, v in (t.split("=", 1) for t in tokens if "=" in t)}
+        res = self.gate.call("run_routine", {"name": name, "params": params}, origin="user")
+        out = " ".join(c.get("text", "") for c in res["content"] if c.get("type") == "text")
+        if not res["ok"] or not out.startswith("[Saved routine"):
+            return out
+        return self._run_smart(name, out)
+
+    def _run_smart(self, name: str, instructions: str) -> str:
+        from friday.routines import get
+        r = get(self, name)
+        channel = self.current.channel if self.current else "desktop"
+        task = _task()(text=instructions, channel=channel, model=r.model,
+                    flags={"no_submit": r.stop_before_submit, "complex": True, "routine": name})
+        previous, self.current = self.current, task
+        try:
+            return self.think(task)
+        finally:
+            self.current = previous
+
+    def _daily_routines(self) -> None:
+        """Routines whose YAML (written by the user) has daily_at start themselves once a day."""
+        from friday.routines import due_daily, mark_ran, smart_instructions
+        for r in due_daily(self):
+            mark_ran(self, r.name)
+            self.say(f"Starting the daily routine '{r.name}'.", "schedule")
+            if r.kind == "recorded":
+                self._queue.put(_task()(text=f"daily routine {r.name}", channel="schedule", flags={"replay": r.name}))
+            else:
+                self._queue.put(_task()(text=smart_instructions(r, r.values({})[0]), channel="schedule", model=r.model,
+                                     flags={"no_submit": r.stop_before_submit, "complex": True, "routine": r.name}))
+
+    def status_text(self) -> str:
+        import psutil
+        vm = psutil.virtual_memory()
+        bat = psutil.sensors_battery()
+        bat_s = f"{bat.percent:.0f}%{' charging' if bat.power_plugged else ''}" if bat else "n/a"
+        task = self.current.text[:60] if self.current else "idle"
+        return (f"Laptop on. Battery {bat_s}. RAM used {vm.percent:.0f}%. Brain: {self.brain_name}. "
+                f"{'Paused. ' if self.paused else ''}Current task: {task}.")
+
+    def kill(self) -> str:
+        self.cancel_event.set()
+        while not self._queue.empty():
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                break
+        self.broker.reject_all()
+        for b in self.brains.values():
+            b.cancel()
+        browser = self.services.get("browser")
+        if browser:
+            browser.close()
+        self._handoff_done.set()
+        self.audit.log("kill_switch", {}, "-", "user", "stopped task, closed Chrome, cancelled brain", origin="user")
+        self.emit("state")
+        return "Stopped. Current task cancelled, pending actions rejected, Chrome closed."
+
+    # ---- policy denials and handoff -----------------------------------------------------------
+    def on_denied(self, tool: str, args: dict, message: str) -> None:
+        task = self.current
+        if "use a full path" in message or "no tool called" in message or message.startswith("Offline mode"):
+            return  # input mistakes the brain can fix itself, not policy questions for the guardian
+        if task:
+            task.tried.append(f"{tool} {args} -> {message[:200]}")
+            self.escalations.write(task.text, f"request fell outside policy ({tool})", task.tried,
+                                   task.channel, key=task.id)
+
+    def handoff(self, reason: str, instruction: str) -> str:
+        self.handoff_info = {"reason": reason, "instruction": instruction, "since": time.time()}
+        self._handoff_done.clear()
+        browser = self.services.get("browser")
+        if browser:
+            browser.bring_to_front()
+        channel = self.current.channel if self.current else "desktop"
+        self.say(f"Your turn: {instruction}, then press Continue.", channel)
+        self.notify("Friday needs you", f"Your turn: {instruction}")
+        self.emit("handoff", **self.handoff_info)
+        self.emit("state")
+        try:
+            while not self._handoff_done.wait(0.5):
+                if self.cancel_event.is_set():
+                    return "Stopped by the kill switch during the handoff."
+        finally:
+            self.handoff_info = None
+            self.emit("state")
+        if self.cancel_event.is_set():
+            return "Stopped by the kill switch during the handoff."
+        return (f"The user finished the step ({reason}) and pressed Continue. "
+                "Re-read the page and carry on from where you stopped.")
+
+    def continue_handoff(self) -> None:
+        self._handoff_done.set()

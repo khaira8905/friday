@@ -11,3 +11,6 @@ escalations/
 _avg_/
 .claude/settings.local.json
 trusted_domains.yaml
+
+# graphify knowledge-graph output (regenerated with /graphify)
+graphify-out/

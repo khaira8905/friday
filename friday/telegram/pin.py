@@ -105,8 +105,14 @@ def main(argv: list[str]) -> int:
     if argv[:1] != ["set"]:
         print(main.__doc__)
         return 2
-    p1 = getpass.getpass("New 4-digit PIN (hidden): ").strip()
-    p2 = getpass.getpass("Same PIN again: ").strip()
+    if "--window" in argv:
+        got = _ask_window()
+        if got is None:
+            return 1
+        p1, p2 = got
+    else:
+        p1 = getpass.getpass("New 4-digit PIN (hidden): ").strip()
+        p2 = getpass.getpass("Same PIN again: ").strip()
     if p1 != p2 or not PIN_RX.match(p1):
         print("They didn't match or weren't 4 digits. Nothing changed.")
         return 1
@@ -116,6 +122,30 @@ def main(argv: list[str]) -> int:
     state.set("telegram_pin_failures", 0)
     print("PIN saved (only a salted hash is stored).")
     return 0
+
+
+def _ask_window() -> tuple[str, str] | None:
+    """A small window with two masked boxes, for when typing into a console prompt doesn't work."""
+    import tkinter as tk
+    result: dict = {}
+    root = tk.Tk()
+    root.title("Friday PIN")
+    root.attributes("-topmost", True)
+    root.resizable(False, False)
+    tk.Label(root, text="New 4-digit PIN").grid(row=0, column=0, padx=10, pady=6, sticky="w")
+    tk.Label(root, text="Same PIN again").grid(row=1, column=0, padx=10, pady=6, sticky="w")
+    e1, e2 = tk.Entry(root, show="•", width=10), tk.Entry(root, show="•", width=10)
+    e1.grid(row=0, column=1, padx=10)
+    e2.grid(row=1, column=1, padx=10)
+
+    def save(_e=None):
+        result["pins"] = (e1.get().strip(), e2.get().strip())
+        root.destroy()
+    tk.Button(root, text="Save", width=10, command=save).grid(row=2, column=0, columnspan=2, pady=10)
+    root.bind("<Return>", save)
+    root.after(100, lambda: (root.focus_force(), e1.focus_set()))
+    root.mainloop()
+    return result.get("pins")
 
 
 if __name__ == "__main__":

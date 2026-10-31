@@ -174,7 +174,7 @@ def api_state(core: "Friday") -> dict:
     return {
         "brain": core.brain_name,
         "mode": core.mode,
-        "mode_label": modes.label(core.mode),
+        "mode_label": modes.mode_label(core),
         "brains": list(core.brains),
         "paused": core.paused,
         "busy": core.current is not None,

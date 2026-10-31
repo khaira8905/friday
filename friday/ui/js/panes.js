@@ -25,6 +25,7 @@ async function refreshResources() {
   set("free", r.free_gb * 1024, total, r.free_gb + " / " + r.total_gb + " GB");
   set("cpu", r.friday.cpu, 100, r.friday.cpu + " %");
   if (document.activeElement !== $("budget")) { $("budget").value = r.budget_gb; $("budget-val").textContent = r.budget_gb; }
+  if (document.activeElement !== $("local-model")) $("local-model").value = r.model === "qwen3:8b" ? "strong" : "light";
   $("model-name").textContent = "Model: " + r.model + ". Friday refuses to load it unless free RAM ≥ budget + 1.5 GB; it unloads after 3 idle minutes.";
   const u = clear($("usage"));
   const entries = Object.entries(r.usage || {});
@@ -32,6 +33,12 @@ async function refreshResources() {
   for (const [model, n] of entries) u.append(el("span", "tag", `${model}: ${n}`));
 }
 $("budget").addEventListener("input", () => { $("budget-val").textContent = $("budget").value; });
+$("local-model").addEventListener("change", async () => {
+  const model = { light: "lfm3:1.7b", strong: "qwen3:8b" }[$("local-model").value];
+  const r = await setPref("local.model", model);
+  if (r.ok) toast("Local model: " + model + (F.state.mode === "local" ? "" : " (used when you pick Local)"));
+  refreshResources();
+});
 $("budget").addEventListener("change", async () => {
   const r = await setPref("local.ram_budget_gb", +$("budget").value);
   if (r.ok) toast("RAM budget set to " + r.value + " GB");

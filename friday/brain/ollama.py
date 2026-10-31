@@ -109,6 +109,22 @@ class OllamaBrain:
             return False
         return self.model in names or self.model + ":latest" in names
 
+    def real_size(self, entry: dict) -> int:
+        """The model's size in RAM: what Ollama reported the last time it was loaded (weights + runtime), if known,
+        else the download size. Recorded after each load in state "local_loaded_sizes"."""
+        seen = (self.core.state.get("local_loaded_sizes") or {}).get(self.model, 0)
+        return max(int(entry.get("size") or 0), int(seen or 0))
+
+    def remember_loaded_size(self) -> None:
+        try:
+            for m in self._get("/api/ps").get("models") or []:
+                if m.get("name") in (self.model, self.model + ":latest") and m.get("size"):
+                    sizes = dict(self.core.state.get("local_loaded_sizes") or {})
+                    sizes[self.model] = int(m["size"])
+                    self.core.state.set("local_loaded_sizes", sizes)
+        except OllamaError:
+            pass
+
     def ram_check(self, size_bytes: int) -> str:
         """'' if the model may load, else the reason to give the user."""
         size_gb = size_bytes / GB
@@ -183,11 +199,12 @@ class OllamaBrain:
             entry = self._model_entry()
             if entry is None:
                 return BrainResult(False, error=f"the local model {self.model} isn't downloaded", model=self.model)
+            size = self.real_size(entry)
             if not self.loaded():
-                why = self.ram_check(int(entry.get("size") or 0))
+                why = self.ram_check(size)
                 if why:
                     return BrainResult(True, text=why, model=self.model)
-            ctx = self.num_ctx(int(entry.get("size") or 0))
+            ctx = self.num_ctx(size)
         except OllamaError as e:
             return BrainResult(False, error=str(e), model=self.model)
         hist, last = self.histories.get(task.channel, ([], 0.0))
@@ -205,6 +222,7 @@ class OllamaBrain:
                 messages.append({"role": "assistant", "content": msg["content"], "tool_calls": msg["tool_calls"]}
                                 if msg["tool_calls"] else {"role": "assistant", "content": msg["content"]})
                 if not msg["tool_calls"]:
+                    self.remember_loaded_size()
                     text = msg["content"].strip()
                     self.histories[task.channel] = ([m for m in messages[1:] if m["role"] != "tool"][-16:],
                                                     time.time())

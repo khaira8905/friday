@@ -152,7 +152,12 @@ def test_live_uia_on_native_window(core):
         box = next(e for e in els if e.name == "Tick me")
         b.type(w, edit, "typed by friday")
         b.click(w, box)
-        assert user32.SendMessageW(hw["btn"], 0x00F0, 0, 0) == 1        # BM_GETCHECK
+        import time
+        for _ in range(20):                    # UIA Toggle on a native checkbox is posted: give it a moment
+            if user32.SendMessageW(hw["btn"], 0x00F0, 0, 0) == 1:  # BM_GETCHECK
+                break
+            time.sleep(0.05)
+        assert user32.SendMessageW(hw["btn"], 0x00F0, 0, 0) == 1
         buf = ctypes.create_unicode_buffer(64)
         user32.GetWindowTextW(hw["edit"], buf, 64)
         assert buf.value == "typed by friday"

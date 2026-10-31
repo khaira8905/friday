@@ -199,3 +199,30 @@ def test_resources_and_mode_api(core, ollama):
     assert {"friday", "local_model_mb", "free_gb", "budget_gb", "model"} <= set(r) and r["friday"]["ram_mb"] > 0
     out = POST["/api/mode"](core, {"mode": "local"})
     assert out["ok"] and out["mode"] == "local"
+
+
+# ---- Local: strong (qwen3:8b) and real loaded sizes --------------------------------------------------
+def test_local_strong_picks_the_bigger_model(core, ollama):
+    ollama.models.append({"name": "qwen3:8b", "model": "qwen3:8b", "size": int(4.9 * GB)})
+    msg = core.switch_mode("local strong")
+    assert msg.startswith("Switched to Local: strong") and core.settings.get("local.model") == "qwen3:8b"
+    from friday.server import api_state
+    assert api_state(core)["mode_label"] == "Local: strong"
+    assert core.switch_mode("local light").startswith("Switched to Local.")
+    assert core.settings.get("local.model") == "lfm3:1.7b"
+
+
+def test_guard_uses_the_real_loaded_size(core, ollama, plenty_of_ram):
+    core.switch_mode("local")
+    core.think(Task(text="hi"))                          # loads; fake /api/ps reports no size -> file size kept
+    core.state.set("local_loaded_sizes", {"lfm3:1.7b": int(4.5 * GB)})   # what Ollama really used last time
+    ollama.loaded = []
+    reply = core.think(Task(text="hi again"))
+    assert "4.5 GB" in reply and "bigger than your RAM budget" in reply
+
+
+def test_budget_slider_tops_out_at_8(core):
+    from friday import prefs
+    assert prefs.set_pref(core, "local.ram_budget_gb", 8) == 8.0
+    with pytest.raises(ValueError):
+        prefs.set_pref(core, "local.ram_budget_gb", 8.5)

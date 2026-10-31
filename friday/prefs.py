@@ -17,7 +17,7 @@ HOTKEY = re.compile(r"^(?:(?:ctrl|alt|shift|win)\+){1,3}(?:[a-z0-9]|f\d{1,2})$")
 
 # key -> validator returning the cleaned value or raising ValueError
 ALLOWED: dict[str, Any] = {
-    "local.ram_budget_gb": lambda v: _num(v, 1.0, 12.0),
+    "local.ram_budget_gb": lambda v: _num(v, 1.0, 8.0),
     "local.model": lambda v: _match(v, re.compile(r"^[a-z0-9][a-z0-9._\-]*(:[a-z0-9._\-]+)?$")),
     "browser.default": lambda v: _choice(v, ("chrome", "brave")),
     "ui.theme": lambda v: _choice(v, ("dark", "light")),

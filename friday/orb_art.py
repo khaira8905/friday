@@ -137,7 +137,7 @@ def frame(state: str, s: int, t: float = 0.0, badge: str = "", pending: int = 0,
         x, y, dr = c + math.cos(a) * r * 1.25, c + math.sin(a) * r * 1.25, s * 0.06
         d.ellipse((x - dr, y - dr, x + dr, y + dr), fill=(255, 255, 255, 240))
     elif state == "paused":
-        img.putalpha(img.getchannel("A").point(lambda v: int(v * 0.6)))
+        img.putalpha(img.getchannel("A").point(lambda v: int(v * 0.8)))
         w, h = s * 0.05, s * 0.16
         for off in (-w * 1.4, w * 1.4):
             d.rounded_rectangle((c + off - w / 2, c - h, c + off + w / 2, c + h), radius=w / 2,

@@ -19,7 +19,26 @@ MODES = {"claude": ("Online: Claude", "claude"), "gemini": ("Online: Gemini", "g
          "local": ("Local", "local"), "offline": ("Offline", "local")}
 BADGE = {"claude": "", "gemini": "G", "local": "L", "offline": "O"}
 ALIASES = {"claude": "claude", "online": "claude", "online claude": "claude", "gemini": "gemini",
-           "online gemini": "gemini", "local": "local", "ollama": "local", "offline": "offline"}
+           "online gemini": "gemini", "local": "local", "ollama": "local", "offline": "offline",
+           "local strong": "local", "local light": "local", "strong": "local"}
+# Local models: light is the default; strong is bigger and smarter but needs a bigger RAM budget.
+LOCAL_MODELS = {"light": "lfm3:1.7b", "strong": "qwen3:8b"}
+
+
+def local_models(core: "Friday") -> dict:
+    return {**LOCAL_MODELS, **(core.settings.get("local.models") or {})}
+
+
+def local_kind(core: "Friday") -> str:
+    model = str(core.settings.get("local.model", LOCAL_MODELS["light"]))
+    return next((k for k, m in local_models(core).items() if m == model), "custom")
+
+
+def mode_label(core: "Friday") -> str:
+    m = current(core)
+    if m == "local" and local_kind(core) == "strong":
+        return "Local: strong"
+    return label(m)
 
 
 def current(core: "Friday") -> str:
@@ -42,10 +61,15 @@ def offline(core: "Friday") -> bool:
 
 def switch(core: "Friday", name: str) -> str:
     """Only ever called from a user command (tray, panel, phone, or the user's own words)."""
-    key = ALIASES.get(" ".join(name.lower().replace(":", " ").split()))
+    words = " ".join(name.lower().replace(":", " ").split())
+    key = ALIASES.get(words)
     if not key:
-        return f"I don't know a mode called '{name}'. Modes: Claude, Gemini, Local, Offline."
+        return f"I don't know a mode called '{name}'. Modes: Claude, Gemini, Local (light or strong), Offline."
     note = ""
+    kind = "strong" if "strong" in words else "light" if "light" in words else ""
+    if kind:   # "local strong" / "local light" also picks the local model
+        from friday import prefs
+        prefs.set_pref(core, "local.model", local_models(core)[kind])
     if key == "gemini" and not core.brains["gemini"].ready():
         return "The Gemini brain needs an API key in the vault first (ask me: 'get me a Gemini API key')."
     if key in ("local", "offline"):
@@ -60,4 +84,4 @@ def switch(core: "Friday", name: str) -> str:
     core.emit("state")
     if key == "offline":
         note = " Nothing in Friday will use the internet until you switch back." + note
-    return f"Switched to {label(key)}.{note}"
+    return f"Switched to {mode_label(core) if key == "local" else label(key)}.{note}"

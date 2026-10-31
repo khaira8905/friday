@@ -39,7 +39,8 @@ _CONTROL = [
     ("routine", re.compile(r"(?:run|start|do)(?: the| my)? routine ([a-z][a-z0-9_]{1,40})(?:\s.*)?|"
                            r"routine ([a-z][a-z0-9_]{1,40}) chalao(?:\s.*)?")),
     ("brain", re.compile(r"(?:/brain\s+|/mode\s+|(?:switch|change)(?: the)?(?: brain| model| mode)?(?: to| over to)?\s+"
-                         r"|use\s+|go\s+)(gemini|claude|local|offline|online)(?: brain| mode| instead| now)?|"
+                         r"|use\s+|go\s+)(gemini|claude|local strong|local light|local|offline|online)"
+                         r"(?: brain| mode| model| instead| now)?|"
                          r"(gemini|claude|local|offline)(?: mode)?(?: pe| par)?(?: switch karo| use karo| chalao| karo)|"
                          r"(local|offline) mode")),
     ("kill", re.compile(r"/stop|stop(?: it| that| now| everything| the task)?|kill(?: it| switch)?|abort|"

@@ -129,17 +129,30 @@ class UIABackend:
         raise LookupError(f"no element [{ref}] in that window; read it again")
 
     def click(self, w: Win, el: El) -> None:
+        """Exactly one action per click, chosen by control type. Never falls back after an action that may
+        already have happened (an Invoke that reports an error can still click, and a Toggle after it would undo it)."""
         c = el.handle
-        try:
-            c.invoke()
-        except Exception:  # noqa: BLE001 — not every control has the Invoke pattern
-            try:
-                c.toggle()
-            except Exception:  # noqa: BLE001
-                self._window(w).set_focus()
-                c.click_input()
+        action = {"CheckBox": "toggle", "RadioButton": "select"}.get(el.kind, "invoke")
+        fn = getattr(c, action, None)
+        if fn is None or not self._supports(c, action):
+            self._window(w).set_focus()
+            c.click_input()
+        else:
+            fn()
         with self._lock:
             self._cache.pop(w.hwnd, None)   # the UI probably changed
+
+    @staticmethod
+    def _supports(c, action: str) -> bool:
+        """Does the control really have the UIA pattern behind this action (checked without performing it)?"""
+        prop = {"toggle": "IsTogglePatternAvailable", "select": "IsSelectionItemPatternAvailable",
+                "invoke": "IsInvokePatternAvailable"}[action]
+        try:
+            return bool(c.element_info.element.GetCurrentPropertyValue(
+                {"IsTogglePatternAvailable": 30041, "IsSelectionItemPatternAvailable": 30036,
+                 "IsInvokePatternAvailable": 30031}[prop]))
+        except Exception:  # noqa: BLE001 — if we can't tell, use the mouse click instead
+            return False
 
     def type(self, w: Win, el: El, text: str, enter: bool = False) -> None:
         c = el.handle

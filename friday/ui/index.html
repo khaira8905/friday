@@ -16,6 +16,9 @@
     <span id="status" class="muted grow"></span>
     <button id="palette-btn" class="icon" title="Command palette (Ctrl+K)">⌘</button>
     <button id="mini-btn" class="icon" title="Mini mode">▭</button>
+    <button id="compact-btn" class="icon" title="Compact mode">≡</button>
+    <button id="max-btn" class="icon" title="Maximise (double-click the title bar, Win+Up)">□</button>
+    <button id="restore-btn" class="icon" title="Restore size (Win+Down)" hidden>❐</button>
     <button id="kill" class="icon danger" title="Kill switch: stop everything (Ctrl+Shift+F12)">■</button>
     <button id="collapse" class="icon" title="Close panel (Esc)">–</button>
   </header>
@@ -167,6 +170,7 @@
       <button id="guardian-go" class="primary">Open Claude Code</button>
     </section>
   </main>
+  <aside id="side" aria-label="Live side panel" hidden></aside>
 </div>
 
 <div id="palette" class="overlay" hidden role="dialog" aria-label="Command palette">
@@ -182,6 +186,7 @@
 <script src="/ui/js/amizone.js"></script>
 <script src="/ui/js/focus.js"></script>
 <script src="/ui/js/history.js"></script>
+<script src="/ui/js/window.js"></script>
 <script src="/ui/js/orbedit.js"></script>
 <script src="/ui/js/perms.js"></script>
 <script src="/ui/js/settings.js"></script>

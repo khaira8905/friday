@@ -69,6 +69,25 @@ class _JsApi:
         except Exception:  # noqa: BLE001
             pass
 
+    # ---- Phase 32: window controls (maximise to the work area, restore, full screen, edge resize) ------------
+    def toggle_max(self) -> dict:
+        return self._panel.ctl.toggle()
+
+    def maximize(self) -> dict:
+        return self._panel.ctl.maximize()
+
+    def restore(self) -> dict:
+        return self._panel.ctl.restore()
+
+    def fullscreen(self, on=None) -> dict:
+        return self._panel.ctl.fullscreen(on)
+
+    def start_resize(self, edge: str) -> None:
+        self._panel.ctl.start_resize(str(edge))
+
+    def window_state(self) -> dict:
+        return self._panel.ctl.state()
+
     def policy_write(self, pin: str, text: str) -> dict:
         return write_policy(pin, text)
 
@@ -113,7 +132,12 @@ class Panel:
             js_api=_JsApi(self))
         self.orb = cfg.get("orb")
         self.area = area
+        from friday.panel_window import WindowCtl
+        self.ctl = WindowCtl(lambda: self.window.native.Handle.ToInt64(), self.port, self.token, cfg.get("geometry"))
         self.window.events.shown += self._place
+        self.window.events.moved += lambda *a: self._remember()
+        self.window.events.resized += lambda *a: self._remember()
+        self.window.events.maximized += lambda *a: self._native_max()
         self.last_active = time.time()
 
     def _place(self) -> None:
@@ -124,12 +148,39 @@ class Panel:
             hwnd = int(self.window.native.Handle.ToInt64())
         except Exception:  # noqa: BLE001
             return
+        try:
+            self.ctl.allow_snap_keys()                       # Phase 32: Win+Up / Win+Down
+            saved = self.ctl.saved_for_current()             # the size and place you left it at on this monitor
+        except Exception:  # noqa: BLE001
+            saved = None
+        if saved:
+            from friday.panel_window import place
+            place(hwnd, saved)
+            return
         r = wintypes.RECT()
         user32.GetWindowRect(hwnd, ctypes.byref(r))
         w, h = r.right - r.left, r.bottom - r.top
         x = max(self.area.left + 8, min(self.orb[0] - 8, self.area.right - 8) - w)
         y = max(self.area.top + 8, min(self.orb[3], self.area.bottom - 8) - h)
         user32.SetWindowPos(hwnd, 0, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)  # NOSIZE | NOZORDER | NOACTIVATE
+
+    def _remember(self) -> None:
+        """Debounced: save the size and position for this monitor a moment after the user stops moving it."""
+        t = getattr(self, "_save_timer", None)
+        if t is not None:
+            t.cancel()
+        self._save_timer = threading.Timer(1.0, self.ctl.remember)
+        self._save_timer.daemon = True
+        self._save_timer.start()
+
+    def _native_max(self) -> None:
+        """Win+Up or a title-bar double-click maximised the frameless form over the taskbar: use the work area."""
+        try:
+            self.window.restore()
+            st = self.ctl.maximize()
+            self.window.evaluate_js(f"window.setWindowState && setWindowState({json.dumps(st)})")
+        except Exception:  # noqa: BLE001
+            pass
 
     def close(self) -> None:
         try:

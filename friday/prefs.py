@@ -55,6 +55,8 @@ ALLOWED: dict[str, Any] = {
     "amizone.danger_percent": lambda v: _num(v, 50, 100),
     "amizone.alert_offsets_h": lambda v: sorted({int(_num(x, 1, 336)) for x in
                                                  (v if isinstance(v, list) else str(v).split(",")) if str(x).strip()})[:5],
+    "panel.geometry": lambda v: _geometry(v),
+    "ui.compact": lambda v: bool(v),
     "ui.tab": lambda v: _match(v, re.compile(r"^[a-z]{0,20}$")),
     "orb.state_colors": lambda v: _state_colors(v),
     "orb.presets": lambda v: _presets(v),
@@ -64,6 +66,17 @@ ALLOWED: dict[str, Any] = {
                                                                   "amizone_danger", "approval", "handoff")],
     "quiet.block_apps": lambda v: [re.sub(r"[^a-z0-9._-]", "", n.lower()) for n in _names(v)][:30],
 }
+
+
+def _geometry(v) -> dict:
+    """monitor id 'l,t,r,b' -> [left, top, right, bottom] of the panel on that monitor (Phase 32)."""
+    if not isinstance(v, dict) or len(v) > 8:
+        raise ValueError("geometry must map at most 8 monitors")
+    out = {}
+    for k, r in v.items():
+        if re.fullmatch(r"-?\d+,-?\d+,-?\d+,-?\d+", str(k)) and isinstance(r, list) and len(r) == 4:
+            out[str(k)] = [int(x) for x in r]
+    return out
 
 
 def _names(v) -> list:

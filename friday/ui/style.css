@@ -157,3 +157,20 @@ body.mini #messages .msg:not(:last-child) { display: none; }
 .whatif .num { grid-column: 1 / -1; }
 .tag.bad { color: var(--bad); border-color: var(--bad); }
 .course input[type="number"] { width: 64px; flex: none; }
+
+/* Phase 32: frameless resize edges, maximised two-column layout, full-screen focus view, compact mode */
+.edge { position: fixed; z-index: 60; }
+.e-l, .e-r { top: 6px; bottom: 6px; width: 5px; cursor: ew-resize; } .e-l { left: 0; } .e-r { right: 0; }
+.e-t, .e-b { left: 6px; right: 6px; height: 5px; cursor: ns-resize; } .e-t { top: 0; } .e-b { bottom: 0; }
+.e-tl, .e-tr, .e-bl, .e-br { width: 9px; height: 9px; }
+.e-tl { left: 0; top: 0; cursor: nwse-resize; } .e-br { right: 0; bottom: 0; cursor: nwse-resize; }
+.e-tr { right: 0; top: 0; cursor: nesw-resize; } .e-bl { left: 0; bottom: 0; cursor: nesw-resize; }
+body.maxed .edge, body.full .edge, body.mini .edge { display: none; }
+#side { grid-area: side; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+body.maxed #app, body.full #app { grid-template: "top top top" auto "tabs views side" 1fr / 190px minmax(0, 1fr) 340px; }
+body.full #app { grid-template: "tabs views side" 1fr / 190px minmax(0, 1fr) 340px; }
+body.full #top { display: none; }
+body.compact { --pad: 6px; font-size: 13px; }
+body.compact .card { padding: 8px 10px; margin-bottom: 6px; }
+body.compact #tabs button { padding: 4px 8px; }
+body.compact #top { padding: 3px 8px; }

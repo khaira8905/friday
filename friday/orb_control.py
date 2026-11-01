@@ -41,8 +41,12 @@ def look(core: "Friday") -> tuple:
     from friday import themes
     from friday.orb import SIZES
     from friday.orb_look import look as editor
-    theme = str(core.settings.get("ui.theme", themes.DEFAULT))
-    theme = theme if theme in themes.LABELS else themes.DEFAULT
+    from friday import design, orb_art
+    custom = core.settings.get("design.themes", {}) or {}
+    orb_art.CUSTOM.clear()
+    orb_art.CUSTOM.update(custom)                          # the user's saved themes (design editor)
+    theme = design.orb_theme_name(core.settings.get)       # follows the panel unless the orb has its own theme
+    theme = theme if (theme in themes.LABELS or theme in design.FULL or theme in custom) else themes.DEFAULT
     size = SIZES.get(str(core.settings.get("orb.size", "medium")), SIZES["medium"])
     acc = [str(core.settings.get(k, "") or "") for k in ("ui.accent", "ui.accent2", "ui.accent3")]
     return theme, acc[0], size, editor(core), acc[1], acc[2]

@@ -20,7 +20,12 @@ ALLOWED: dict[str, Any] = {
     "local.ram_budget_gb": lambda v: _num(v, 1.0, 8.0),
     "local.model": lambda v: _match(v, re.compile(r"^[a-z0-9][a-z0-9._\-]*(:[a-z0-9._\-]+)?$")),
     "browser.default": lambda v: _choice(v, ("chrome", "brave")),
-    "ui.theme": lambda v: _choice(v, THEME_CHOICES),
+    "ui.theme": lambda v: _match(str(v).lower(), re.compile(r"^[a-z0-9_-]{1,30}$")),   # built-in, saved or "auto"
+    "ui.auto_light": lambda v: _match(str(v).lower(), re.compile(r"^[a-z0-9_-]{1,30}$")),
+    "ui.auto_dark": lambda v: _match(str(v).lower(), re.compile(r"^[a-z0-9_-]{1,30}$")),
+    "orb.theme": lambda v: _match(str(v).lower(), re.compile(r"^[a-z0-9_-]{1,30}$")),
+    "design.settings": lambda v: __import__("friday.design", fromlist=["x"]).clean_settings(v),
+    "design.themes": lambda v: __import__("friday.design", fromlist=["x"]).clean_themes(v),
     "orb.size": lambda v: _choice(v, ("small", "medium", "large")),
     "focus.enabled": lambda v: bool(v),
     "focus.hours": lambda v: _match(v, re.compile(r"^\d{1,2}:\d{2}-\d{1,2}:\d{2}$")),

@@ -123,8 +123,10 @@ let lastTheme = "";
 function applyTheme(t) {   /* the same palette recolours the orb (server side) and the panel */
   const key = JSON.stringify(t); if (key === lastTheme) return; lastTheme = key;
   const r = document.documentElement.style;
-  for (const [k, v] of Object.entries({ bg: t.bg, panel: t.panel, line: t.line, text: t.text, muted: t.muted, accent: t.accent,
-    accent2: t.accent2, "accent-dim": t.accent_dim, "on-accent": t.on_accent, ok: t.ok, warn: t.warn, bad: t.bad })) r.setProperty("--" + k, v);
+  for (const [k, v] of Object.entries({ bg: t.bg, panel: t.panel, surface: t.surface || t.panel, line: t.line, text: t.text,
+    muted: t.muted, accent: t.accent, accent2: t.accent2, glow: t.glow || t.accent, "accent-dim": t.accent_dim,
+    "on-accent": t.on_accent, ok: t.ok, warn: t.warn, bad: t.bad })) r.setProperty("--" + k, v);
+  document.documentElement.dataset.mode = t.mode || "dark";      // Phase 33: light themes
 }
 function setMini(on, save = true) {
   document.body.classList.toggle("mini", on);

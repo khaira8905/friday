@@ -88,6 +88,33 @@ class _JsApi:
     def window_state(self) -> dict:
         return self._panel.ctl.state()
 
+    # ---- Phase 33: export / import a design-editor theme as a .json file (the panel's own file dialogs) --------
+    def export_theme(self, text: str) -> dict:
+        try:
+            paths = self._panel.window.create_file_dialog(webview.SAVE_DIALOG, save_filename="friday-theme.json",
+                                                          file_types=("Theme (*.json)",))
+            if not paths:
+                return {"ok": False, "error": "cancelled"}
+            path = paths if isinstance(paths, str) else paths[0]
+            json.loads(text)                                   # only well-formed JSON is written
+            Path(path).write_text(text, encoding="utf-8")
+            return {"ok": True, "path": str(path)}
+        except (OSError, ValueError) as e:
+            return {"ok": False, "error": str(e)}
+
+    def import_theme(self) -> dict:
+        try:
+            paths = self._panel.window.create_file_dialog(webview.OPEN_DIALOG, file_types=("Theme (*.json)",))
+            if not paths:
+                return {"ok": False, "error": "cancelled"}
+            p = Path(paths[0])
+            if p.stat().st_size > 64_000:
+                return {"ok": False, "error": "that file is too big to be a theme"}
+            from friday import design
+            return {"ok": True, "theme": design.clean_theme(json.loads(p.read_text(encoding="utf-8")))}
+        except (OSError, ValueError) as e:
+            return {"ok": False, "error": f"not a Friday theme: {e}"}
+
     def policy_write(self, pin: str, text: str) -> dict:
         return write_policy(pin, text)
 

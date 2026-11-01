@@ -26,5 +26,5 @@ def post(path: str):
 
 
 def load_all() -> None:
-    from friday.webapi import (admin, amizone, data, history, home, mail, messages, mode, perms,  # noqa: F401
-                               quiet)
+    from friday.webapi import (admin, amizone, data, design, history, home, mail, messages, mode,  # noqa: F401
+                               perms, quiet)

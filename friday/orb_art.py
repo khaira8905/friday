@@ -29,6 +29,7 @@ BADGE_COLORS = {"G": (26, 115, 232), "L": (46, 160, 67), "O": (110, 110, 120)}
 STATE_OVERRIDE = {"approval": ("#fff1d6", "#ffb02e", "#4a2a02"), "error": ("#ffd6d6", "#ff4b4b", "#4a0606")}
 _theme = {"name": themes.DEFAULT, "accent": "", "accent2": "", "accent3": ""}
 _look = {"v": Look()}
+CUSTOM: dict = {}             # the user's saved full themes, by key (set by orb_control.look)
 _cache_dir: Path | None = None
 _lock = threading.Lock()
 PALETTE = themes.THEMES      # (kept for older callers)
@@ -48,7 +49,7 @@ def set_cache_dir(path: Path | None) -> None:
 
 
 def _pal() -> dict:
-    return themes.palette(_theme["name"], _theme["accent"], _theme["accent2"], _theme["accent3"])
+    return themes.palette(_theme["name"], _theme["accent"], _theme["accent2"], _theme["accent3"], custom=CUSTOM)
 
 
 def _colors(state: str, p: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, tuple]:
@@ -248,7 +249,8 @@ def frame(state: str, s: int, t: float = 0.0, badge: str = "", pending: int = 0,
 
 
 def _key(state: str, s: int) -> str:
-    acc = "".join(x.lstrip("#") for x in (_theme["accent"], _theme["accent2"], _theme["accent3"])) or "x"
+    p = _pal()                # the colours themselves are in the key, so editing a saved theme re-renders it
+    acc = "".join(x.lstrip("#") for x in [p["accent"]] + list(p["core"]))
     return f"v{VERSION}-{_theme['name']}-{acc}-{_look['v'].render_key()}-{s}-{state}"
 
 

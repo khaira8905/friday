@@ -90,8 +90,26 @@ def derive(accent: str) -> dict:
             "core": (_shift(a, light=0.35, sat=0.6), a, _shift(a, light=-0.38))}
 
 
-def palette(name: str, custom_accent: str = "", accent2: str = "", accent3: str = "") -> dict:
-    """Everything the panel and orb need for a theme. Custom takes up to three colours."""
+def full_palette(t: dict) -> dict:
+    """Palette for a Phase 33 full theme (every token set; light or dark)."""
+    tk = t["tokens"]
+    on = max(("#06080b", "#ffffff"), key=lambda c: contrast(c, tk["accent"]))
+    return {"bg": tk["bg"], "panel": tk["surface"], "surface": tk["surface"], "line": tk["line"], "text": tk["text"],
+            "muted": tk["muted"], "ok": tk["ok"], "warn": tk["warn"], "bad": tk["bad"], "accent": tk["accent"],
+            "accent2": tk["glow"], "glow": tk["glow"], "mode": t.get("mode", "dark"), "core": list(t["orb"]["core"]),
+            "style": {**DEFAULT_STYLE, "particles": t["orb"].get("particles", "dust"), "tendril": t["orb"]["core"][0]},
+            "accent_dim": _shift(tk["accent"], light=-0.2 if t.get("mode") != "light" else 0.25, sat=0.7),
+            "on_accent": on}
+
+
+def palette(name: str, custom_accent: str = "", accent2: str = "", accent3: str = "", custom: dict | None = None) -> dict:
+    """Everything the panel and orb need for a theme. Custom takes up to three colours; `custom` holds the user's
+    saved full themes (design editor); the Phase 33 light/dark themes set every token."""
+    from friday import design
+    if custom and name in custom:
+        return {**full_palette(custom[name]), "name": name}
+    if name in design.FULL:
+        return {**full_palette(design.FULL[name]), "name": name}
     if name == "custom":
         t = derive(custom_accent)
         extra = [derive(c)["accent"] for c in (accent2, accent3) if HEX.match(c or "")]
@@ -107,6 +125,9 @@ def palette(name: str, custom_accent: str = "", accent2: str = "", accent3: str 
               "accent2": t["accent2"], "core": list(t["core"]),
               "accent_dim": _shift(t["accent"], light=-0.25, sat=0.7),
               "on_accent": max(("#06080b", "#ffffff"), key=lambda c: contrast(c, t["accent"]))})
+    p.setdefault("surface", p["panel"])
+    p.setdefault("glow", p["accent"])
+    p.setdefault("mode", "dark")
     return p
 
 

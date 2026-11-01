@@ -172,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def api_state(core: "Friday") -> dict:
-    from friday import themes
+    from friday import design, themes  # noqa: F401
     from friday import modes
     return {
         "brain": core.brain_name,
@@ -185,9 +185,8 @@ def api_state(core: "Friday") -> dict:
         "partial": core.partial["text"] if core.partial else "",
         "files": list(core.pending_files),
         "prefs": dict(core.state.get("prefs") or {}),
-        "theme": themes.palette(
-            str(core.settings.get("ui.theme", themes.DEFAULT)), str(core.settings.get("ui.accent", "") or ""),
-            str(core.settings.get("ui.accent2", "") or ""), str(core.settings.get("ui.accent3", "") or "")),
+        "theme": design.palette_for(core.settings.get),   # Phase 33: light/dark themes, auto, saved themes
+        "design": design.settings(core.settings.get),
         "task": core.current.text[:120] if core.current else "",
         "pending": core.broker.list(),
         "handoff": core.handoff_info,

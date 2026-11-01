@@ -64,7 +64,7 @@ def test_editor_settings_change_the_cache_key_but_window_settings_dont():
 def test_prefs_validate_editor_values(core):
     prefs.set_pref(core, "orb.glow", 1.5)
     prefs.set_pref(core, "ui.theme", "bloodmoon")
-    for key, bad in (("orb.glow", 9), ("orb.fps", 120), ("ui.theme", "neon"), ("ui.accent2", "red")):
+    for key, bad in (("orb.glow", 9), ("orb.fps", 120), ("ui.theme", "not a name!"), ("ui.accent2", "red")):
         with pytest.raises(ValueError):
             prefs.set_pref(core, key, bad)
     prefs.set_pref(core, "orb.state_colors", {"idle": "#123456", "evil": "x"})

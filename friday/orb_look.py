@@ -33,6 +33,7 @@ class Look:
     click_through: bool = False
     hide_fullscreen: bool = True
     ring_menu: bool = True
+    cursor_react: bool = True
     state_colors: dict = field(default_factory=dict)
 
     def render_key(self) -> str:
@@ -60,6 +61,8 @@ def from_prefs(get) -> Look:
         v = get(f"orb.{k}", getattr(look, k))
         if isinstance(v, bool):
             setattr(look, k, v)
+    effects = (get("design.settings", {}) or {}).get("effects", True)     # the design editor's effects switch
+    look.cursor_react = bool(get("orb.cursor_react", True)) and effects is not False
     sc = get("orb.state_colors", {}) or {}
     if isinstance(sc, dict):
         from friday.themes import HEX

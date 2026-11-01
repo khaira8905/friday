@@ -104,6 +104,7 @@ def install(core: "Friday") -> Jobs:
 
     jobs.add(Job("amizone_sync", lambda: float(core.settings.get("amizone.sync_hours", 3) or 3) * 3600, amizone))
     jobs.add(Job("log_rotate", lambda: 86400.0, lambda: core.audit.rotate(30)))
+    jobs.add(Job("memory_budget", lambda: 300.0, lambda: __import__("friday.membudget", fromlist=["check"]).check(core)))
     jobs.add(Job("gmail_reminders", lambda: 3600.0, lambda: __import__("friday.gmail.reminders",
                                                                          fromlist=["check"]).check(core)))
     core.services["jobs"] = jobs

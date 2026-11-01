@@ -76,6 +76,9 @@ class Friday(CoreOps):
         self.on("partial", lambda task, text: setattr(self, "partial", {"task": task, "text": text}))
         self._handoff_done = threading.Event()
         self.sending: dict[str, tuple] = {}     # Phase 26: auto messages waiting out their Undo window
+        from friday import dbcheck, migrate     # Phase 35: check every database, then bring it up to date
+        self._startup_notes = dbcheck.check_all(self.paths.data, self.paths.friday_documents / "backups")
+        migrate.run_all(self.paths.data)
         self.services: dict[str, Any] = {"memory": Memory(self.paths.data / "memory.db"),
                                          "vault": Vault(self.state)}
         self.brains = make_brains(self)
@@ -89,6 +92,8 @@ class Friday(CoreOps):
         self.jobs = jobs.install(self)          # Phase 31: persistent jobs (Amizone sync, log rotation, Gmail)
         self.on("tick", lambda **_: self.jobs.run_due())
         self.on("tick", lambda **_: self._phase24_tick())
+        for note in self._startup_notes:            # a damaged database was repaired or restored: tell the user
+            self.system_note("Friday data check", note, important=True, kind="system")
         if start_worker:
             threading.Thread(target=self._worker, daemon=True, name="friday-worker").start()
 
@@ -144,28 +149,12 @@ class Friday(CoreOps):
 
     switch_brain = switch_mode   # older callers ("switch to Gemini", Telegram /brain)
 
-    def count_usage(self, model: str) -> None:
-        n = self.usage.add(model)
-        warn = self.settings.get(f"brain.usage_warn.{model}")
-        if warn and n == int(warn):
-            msg = f"Heads up: {n} {model} calls today. That's a heavy day for your plan's allowance."
-            if model != "gemini" and "gemini" in self.brains:
-                msg += " If you want, say 'switch to Gemini' to save Claude credit."
-            self.system_note("Friday usage", msg, important=True)
-        self.emit("state")
-
-    def recall_for(self, text: str, task: Task | None = None) -> list[str]:
-        mem = self.services.get("memory")
-        if not mem:
-            return []
-        rows = mem.search(text, 5)
-        if task is not None and any(str(r.get("source", "")).startswith("untrusted") for r in rows):
-            task.flags.setdefault("tainted", "a memory saved while reading outside content")   # Phase 26
-        return [f"{r['text']} ({r['created'][:10]})" for r in rows]
-
     # ---- tasks ------------------------------------------------------------------------------
     def submit(self, text: str, channel: str = "desktop", voice: bool = False,
                attachments: list[str] | None = None, flags: dict | None = None) -> Task:
+        if getattr(self, "shutting_down", False):            # Phase 35: graceful shutdown takes no new work
+            self.say("Friday is shutting down; ask again after it restarts.", channel)
+            return Task(text=text, channel=channel)
         attachments = list(attachments or [])
         if channel in ("desktop", "terminal") and self.pending_screens:
             attachments += self.pending_screens

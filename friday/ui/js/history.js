@@ -102,3 +102,18 @@ onState((s) => {
   if (lastNotice === null) { lastNotice = n.t; return; }          // don't replay old ones when the panel opens
   if (n.t > lastNotice) { lastNotice = n.t; toast(`${n.title}: ${n.text}`.slice(0, 220)); }
 });
+
+/* ---- Phase 35: undo for settings and theme edits ---- */
+async function undoSetting() {
+  const r = await api("/api/prefs/undo", {});
+  toast(r.ok ? `Undid the change to ${r.key} (${r.left} more to undo)` : "Nothing to undo.", !r.ok);
+  if (r.ok && F.current === "design") loadDesign();
+  if (r.ok && F.current === "settings") loadSettings();
+}
+addCommand("Undo last setting / theme change", undoSetting, "Ctrl+Z");
+document.addEventListener("keydown", (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
+  if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "z" && !typing && ["settings", "design"].includes(F.current)) {
+    e.preventDefault(); undoSetting();
+  }
+});

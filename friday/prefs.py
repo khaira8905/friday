@@ -53,6 +53,7 @@ ALLOWED: dict[str, Any] = {
     "orb.click_through": lambda v: bool(v),
     "orb.hide_fullscreen": lambda v: bool(v),
     "orb.ring_menu": lambda v: bool(v),
+    "orb.cursor_react": lambda v: bool(v),
     "voice.rate": lambda v: int(_num(v, 100, 300)),
     "voice.tts_voice": lambda v: str(v).strip()[:80],
     "amizone.sync_hours": lambda v: _num(v, 1, 24),
@@ -61,6 +62,9 @@ ALLOWED: dict[str, Any] = {
     "amizone.alert_offsets_h": lambda v: sorted({int(_num(x, 1, 336)) for x in
                                                  (v if isinstance(v, list) else str(v).split(",")) if str(x).strip()})[:5],
     "panel.geometry": lambda v: _geometry(v),
+    "home.widgets": lambda v: _widgets(v),
+    "home.scratch": lambda v: str(v)[:4000],
+    "memory.budget_mb": lambda v: _num(v, 150, 1000),
     "ui.compact": lambda v: bool(v),
     "ui.tab": lambda v: _match(v, re.compile(r"^[a-z]{0,20}$")),
     "orb.state_colors": lambda v: _state_colors(v),
@@ -71,6 +75,21 @@ ALLOWED: dict[str, Any] = {
                                                                   "amizone_danger", "approval", "handoff")],
     "quiet.block_apps": lambda v: [re.sub(r"[^a-z0-9._-]", "", n.lower()) for n in _names(v)][:30],
 }
+
+
+WIDGET_IDS = ("clock", "weather", "system", "attendance", "deadlines", "mail", "streak", "notes", "today", "actions")
+
+
+def _widgets(v) -> list:
+    """Home widget layout (Phase 35): [{id, w 1-3, h 1-2}], each widget at most once."""
+    if not isinstance(v, list):
+        raise ValueError("the widget layout must be a list")
+    out, seen = [], set()
+    for x in v[:12]:
+        if isinstance(x, dict) and x.get("id") in WIDGET_IDS and x["id"] not in seen:
+            seen.add(x["id"])
+            out.append({"id": x["id"], "w": max(1, min(3, int(x.get("w", 1)))), "h": max(1, min(2, int(x.get("h", 1))))})
+    return out
 
 
 def _geometry(v) -> dict:
@@ -132,6 +151,28 @@ def _match(v, rx):
     return v
 
 
+_MISSING = "__unset__"
+NO_UNDO = {"orb.position", "panel.geometry", "ui.tab", "ui.mini", "home.scratch"}     # moves and navigation aren't "edits"
+
+
+def undo(core: "Friday") -> dict | None:
+    """Puts the last changed setting back (removing it if it had no value before). Returns what was undone."""
+    hist = list(core.state.get("prefs_history") or [])
+    if not hist:
+        return None
+    last = hist.pop()
+    prefs = get_all(core)
+    if last["old"] == _MISSING:
+        prefs.pop(last["key"], None)
+    else:
+        prefs[last["key"]] = last["old"]
+    core.state.set("prefs", prefs)
+    core.state.set("prefs_history", hist)
+    core.audit.log("undo_pref", {"key": last["key"]}, "-", "user", "", origin="user")
+    core.emit("state")
+    return last
+
+
 def get_all(core: "Friday") -> dict:
     return dict(core.state.get("prefs") or {})
 
@@ -141,6 +182,10 @@ def set_pref(core: "Friday", key: str, value: Any) -> Any:
         raise ValueError(f"'{key}' can't be changed from the panel (edit config/friday.yaml yourself)")
     clean = ALLOWED[key](value)
     prefs = get_all(core)
+    if key not in NO_UNDO and prefs.get(key, _MISSING) != clean:   # Phase 35: undo for settings and theme edits
+        hist = list(core.state.get("prefs_history") or [])
+        hist.append({"key": key, "old": prefs.get(key, _MISSING), "new": clean})
+        core.state.set("prefs_history", hist[-50:])
     prefs[key] = clean
     core.state.set("prefs", prefs)
     core.audit.log("set_pref", {"key": key, "value": clean}, "-", "user", "", origin="user")

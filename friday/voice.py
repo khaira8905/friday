@@ -66,6 +66,13 @@ class Voice:
             self.last_used = time.time()
             return self.model
 
+    def unload(self) -> None:
+        """Drop the Whisper model now (memory budget, Phase 35); it reloads on the next push-to-talk."""
+        with self._lock:
+            if self.model is not None and not self.recording:
+                self.model = None
+                gc.collect()
+
     def maybe_unload(self) -> None:
         minutes = float(self.core.settings.get("voice.unload_after_minutes", 2))
         with self._lock:

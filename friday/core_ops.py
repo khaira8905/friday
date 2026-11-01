@@ -142,6 +142,26 @@ class CoreOps:
                 self._queue.put(_task()(text=smart_instructions(r, r.values({})[0]), channel="schedule", model=r.model,
                                      flags={"no_submit": r.stop_before_submit, "complex": True, "routine": r.name}))
 
+    # ---- usage and memory recall (moved from core.py) ----------------------------------------------------
+    def count_usage(self, model: str) -> None:
+        n = self.usage.add(model)
+        warn = self.settings.get(f"brain.usage_warn.{model}")
+        if warn and n == int(warn):
+            msg = f"Heads up: {n} {model} calls today. That's a heavy day for your plan's allowance."
+            if model != "gemini" and "gemini" in self.brains:
+                msg += " If you want, say 'switch to Gemini' to save Claude credit."
+            self.system_note("Friday usage", msg, important=True)
+        self.emit("state")
+
+    def recall_for(self, text: str, task=None) -> list[str]:
+        mem = self.services.get("memory")
+        if not mem:
+            return []
+        rows = mem.search(text, 5)
+        if task is not None and any(str(r.get("source", "")).startswith("untrusted") for r in rows):
+            task.flags.setdefault("tainted", "a memory saved while reading outside content")   # Phase 26
+        return [f"{r['text']} ({r['created'][:10]})" for r in rows]
+
     # ---- Phase 30: command history and the notification centre (data/state.json) ------------------------------
     def remember_command(self, text: str) -> None:
         text = text.strip()[:300]
@@ -194,6 +214,21 @@ class CoreOps:
         item[1].set()
         self.audit.log("undo_send", {"id": sid}, "-", "user", f"stopped: {item[0]['title']}", origin="user")
         return True
+
+    def shutdown(self, timeout: float = 10.0) -> str:
+        """Phase 35 graceful shutdown: take no new tasks, let the running one finish (up to `timeout` s), keep the
+        queued ones in the journal (they resume at the next start), and save state. A task still running at the end
+        stays 'running' in the journal and is reported as stopped after the restart."""
+        self.shutting_down = True
+        end = time.time() + timeout
+        while self.current is not None and time.time() < end:
+            time.sleep(0.1)
+        finished = self.current is None
+        self.state.set("clean_exit", True)
+        self.audit.log("shutdown", {"waited_s": round(timeout - max(0.0, end - time.time()), 1)}, "-", "auto",
+                       "finished the running task" if finished else "a task was still running; it is saved",
+                       origin="system")
+        return "finished" if finished else "saved"
 
     def status_text(self) -> str:
         import psutil

@@ -86,3 +86,10 @@ def services(core: "Friday", q: dict) -> dict:
     from friday import breaker, offline_queue
     return {"services": breaker.statuses(core), "queue": offline_queue.items(core),
             "bus_errors": [{"t": t, "topic": tp, "error": e} for t, tp, e, _ in list(core.bus.errors)[-10:]]}
+
+
+@get("/api/search")
+def global_search(core: "Friday", q: dict) -> dict:
+    """Phase 35: Ctrl+K search across chat, notes, memories, read-zone files, routines and settings."""
+    from friday.search import search
+    return search(core, q.get("q", ""))

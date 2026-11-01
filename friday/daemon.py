@@ -178,6 +178,7 @@ def main() -> int:
 
     def quit_all() -> None:
         core.state.set("clean_exit", True)        # the watchdog stops instead of restarting
+        core.shutdown(10)                         # Phase 35: let the running task finish or save it
         quit_event.set()
         core.kill()
         panel.close()

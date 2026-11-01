@@ -105,3 +105,10 @@ def orb_preset(core: "Friday", body: dict) -> dict:
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True, "presets": sorted((core.settings.get("orb.presets", {}) or {}).keys())}
+
+
+@post("/api/prefs/undo")
+def undo_pref(core: "Friday", body: dict) -> dict:
+    """Phase 35: undo the last settings / theme change."""
+    last = prefs.undo(core)
+    return {"ok": bool(last), "key": last["key"] if last else "", "left": len(core.state.get("prefs_history") or [])}

@@ -98,6 +98,19 @@ class OrbPopups:
         ex = 0x80000 | 0x8 | 0x80 | (0 if activate else 0x8000000 | 0x20)   # layered, topmost, toolwindow
         return user32.CreateWindowExW(ex, cls, "", 0x80000000, 0, 0, 1, 1, None, None, hinst, None)
 
+    # ---- clicks (moved from orb.py) ------------------------------------------------------------------------
+    def _click(self) -> None:
+        """Single click opens the panel; a second click within the double-click time means push-to-talk."""
+        if self._click_timer and self._click_timer.is_alive():
+            self._click_timer.cancel()
+            self._click_timer = None
+            if self.on_double_click:
+                threading.Thread(target=self.on_double_click, daemon=True).start()
+            return
+        self._click_timer = threading.Timer(user32.GetDoubleClickTime() / 1000, self.on_click)
+        self._click_timer.daemon = True
+        self._click_timer.start()
+
     # ---- the classic right-click menu (also reached from the ring's 'Mode and more…') ----------------------
     def _popup(self) -> None:
         if not self.menu:

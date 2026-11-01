@@ -23,11 +23,14 @@ def live(core):
 
 
 def _get(core, path, token=None):
+    """Like the panel (WebView2), asks for gzip: large uncompressed responses stalled on this laptop (round 7)."""
+    import gzip
     headers = {"X-Friday-Token": token} if token else {}
+    headers["Accept-Encoding"] = "gzip"
     req = urllib.request.Request(f"http://127.0.0.1:{core.port}{path}", headers=headers)
-    # 15 s, not 5: on a laptop with ~1.5 GB free RAM a rare stall (swapping) took a request past 5 s (round 7).
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return r.status, r.read()
+    with urllib.request.urlopen(req, timeout=5) as r:
+        body = r.read()
+        return r.status, gzip.decompress(body) if r.headers.get("Content-Encoding") == "gzip" else body
 
 
 def _post(core, path, body):
@@ -44,6 +47,9 @@ def test_panel_needs_token(live):
     assert status == 200 and b"/ui/js/bundle.js" in body            # Phase 31: one bundle for every script
     assert _get(live, "/ui/js/core.js")[0] == 200
     bundle = _get(live, "/ui/js/bundle.js")[1]
+    raw = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{live.port}/ui/js/bundle.js",
+                                                        headers={"Accept-Encoding": "gzip"}), timeout=5)
+    assert raw.headers["Content-Encoding"] == "gzip" and int(raw.headers["Content-Length"]) < len(bundle) / 2
     assert b"---- core.js ----" in bundle and bundle.index(b"core.js") < bundle.index(b"settings.js")
     with pytest.raises(urllib.error.HTTPError):
         _get(live, "/ui/../config/policy.yaml")

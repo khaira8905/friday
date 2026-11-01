@@ -212,7 +212,10 @@ def may_auto(core: "Friday", origin: str, action: str) -> tuple[bool, str]:
 
 # ---- the managed block in policy.yaml ------------------------------------------------------------------------------
 def _q(s: str) -> str:
-    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
+    """A YAML-safe quoted name: control characters dropped (a property test found '\\r' and '\\x1f' broke the
+    block), then a JSON string, which is a valid YAML double-quoted scalar."""
+    import json
+    return json.dumps("".join(ch for ch in str(s) if ch.isprintable()), ensure_ascii=False)
 
 
 def to_block(p: dict) -> str:

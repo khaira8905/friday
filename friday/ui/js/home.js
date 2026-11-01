@@ -83,6 +83,13 @@ $("palette-input").addEventListener("input", () => {
       r.apps.map((a) => ({ label: "Open " + a, hint: "app", run: () => tool("open_app", { name: a }).then((x) => toast(x.text || x.error, !x.ok)) })),
       r.notes.map((n) => ({ label: "Note: " + n.text.slice(0, 60), hint: "note", run: () => navigator.clipboard.writeText(n.text).then(() => toast("Note copied")) })),
       r.clipboard.map((c) => ({ label: "Clip: " + c.text.slice(0, 60), hint: "clipboard", run: () => navigator.clipboard.writeText(c.text).then(() => toast("Copied")) })));
+    const g = await api("/api/search?q=" + encodeURIComponent(q));      /* Phase 35: global search */
+    F.quick = F.quick.concat(
+      g.settings.map((x) => ({ label: x.label, hint: "setting", run: () => show(x.tab) })),
+      g.chat.map((m) => ({ label: (m.role === "user" ? "You: " : "Friday: ") + m.text.slice(0, 70), hint: "chat", run: () => show("chat") })),
+      g.memories.map((m) => ({ label: "Memory: " + m.text.slice(0, 70), hint: "memory", run: () => show("memory") })),
+      g.files.map((f) => ({ label: f.split(/[\\/]/).pop(), hint: "file", run: () => tool("open_path", { path: f }).then((x) => toast(x.text || x.error, !x.ok)) })),
+      g.routines.map((r) => ({ label: "Routine: " + r.name, hint: "routine", run: () => show("routines") })));
     renderPalette();
   }, 150);
 });

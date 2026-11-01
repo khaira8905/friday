@@ -45,3 +45,35 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .preview { padding: 12px; border: var(--bw) solid var(--line); border-radius: var(--radius); }
 .preview .chip { display: inline-block; padding: 2px 8px; margin: 2px; border: 1px solid; border-radius: var(--radius); }
 .chip.ok-c { color: var(--ok); } .chip.warn-c { color: var(--warn); } .chip.bad-c { color: var(--bad); }
+
+/* Phase 34: interaction effects (transforms and opacity only; off with reduce-motion or effects off) */
+.card, .tile { transition: transform calc(220ms / var(--speed)) cubic-bezier(.2, .7, .2, 1); will-change: auto; }
+.card::after, .tile::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--glow) 13%, transparent), transparent 65%);
+  transition: opacity calc(200ms / var(--speed)); }
+.card.lit::after, .tile.lit::after { opacity: 1; }
+.tile { position: relative; }
+button { position: relative; overflow: hidden; transition: transform calc(160ms / var(--speed)) ease-out, border-color var(--t), color var(--t); }
+.ripple { position: absolute; left: var(--rx); top: var(--ry); width: var(--rs); height: var(--rs); border-radius: 50%;
+  background: currentColor; opacity: .18; transform: scale(0); pointer-events: none; animation: ripple calc(550ms / var(--speed)) ease-out forwards; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+#tabs { position: relative; }
+.tab-glider { position: absolute; left: 6px; right: 6px; top: 0; border-left: 2px solid var(--accent); pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 10%, transparent); transition: transform calc(240ms / var(--speed)) cubic-bezier(.2, .8, .2, 1), height calc(240ms / var(--speed)); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; animation: focusring calc(900ms / var(--speed)) ease-in-out infinite alternate; }
+@keyframes focusring { from { outline-offset: 1px; } to { outline-offset: 3px; } }
+.view.enter { animation: viewin calc(220ms / var(--speed)) cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes viewin { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+.view.enter .card, .view.enter .list-item, .view.enter .rec { animation: rise calc(260ms / var(--speed)) cubic-bezier(.2, .7, .2, 1) both;
+  animation-delay: calc(var(--i, 0) * 28ms / var(--speed)); }
+html[data-effects="off"] .card::after, html[data-effects="off"] .ripple, html[data-effects="off"] .tab-glider { display: none; }
+html[data-effects="off"] .view.enter, html[data-effects="off"] .view.enter * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .view.enter, .view.enter *, .ripple, :focus-visible { animation: none !important; } }
+
+/* Phase 35: Home widgets */
+.widget-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
+.widget { margin: 0; min-height: 120px; } .widget.w2 { grid-column: span 2; } .widget.w3 { grid-column: span 3; }
+.widget.h2 { grid-row: span 2; min-height: 248px; } .widget.dragging { opacity: .5; }
+.widget .big { font-size: 2.2em; line-height: 1.1; } .widget p { margin: 3px 0; } .widget .warn { color: var(--warn); }
+.widget-bar { grid-column: 1 / -1; }
+body.maxed .widget-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

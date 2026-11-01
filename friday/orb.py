@@ -19,7 +19,7 @@ from typing import Callable
 from PIL import Image
 
 from friday import orb_art
-from friday.orb_behave import CHECK_TIMER, OrbBehaviour
+from friday.orb_behave import CHECK_TIMER, CURSOR_TIMER, OrbBehaviour
 from friday.orb_look import Look
 from friday.orb_popups import WM_MOUSELEAVE, WM_MOUSEMOVE, OrbPopups
 
@@ -89,6 +89,7 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
         self._apply()
         user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
         self.start_check_timer()
+        user32.SetTimer(self.hwnd, CURSOR_TIMER, 100, None)            # 10 checks a second; GetCursorPos is cheap
         self._ready.set()
         self.play_once("boot")
         msg = wintypes.MSG()
@@ -152,7 +153,7 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
             elif self._morph_from.size == img.size:
                 img = Image.blend(self._morph_from, img, max(0.0, k))
         self._last_img = img
-        return self.countdown_overlay(img)
+        return self.countdown_overlay(self.cursor_overlay(img))
 
     def _begin_morph(self) -> None:
         if self._last_img is not None:
@@ -171,6 +172,14 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
     def _wndproc(self, hwnd, msg, wparam, lparam):
         if msg == WM_TIMER and wparam == CHECK_TIMER:
             self.check_fullscreen()
+            return 0
+        if msg == WM_TIMER and wparam == CURSOR_TIMER:                  # Phase 34: notice the pointer
+            was = self._attn
+            self.cursor_tick()
+            if (was > 0.01) != (self._attn > 0.01):
+                self._apply()                                          # speed the animation up / back down
+            elif self._attn > 0.01 and not self._fps:
+                self._render()
             return 0
         if msg == WM_TIMER and wparam == ANIM_TIMER:
             self._frame += 1
@@ -226,21 +235,10 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
         if msg == WM_DESTROY:
             user32.KillTimer(hwnd, ANIM_TIMER)
             user32.KillTimer(hwnd, CHECK_TIMER)
+            user32.KillTimer(hwnd, CURSOR_TIMER)
             user32.PostQuitMessage(0)
             return 0
         return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
-
-    def _click(self) -> None:
-        """Single click opens the panel; a second click within the double-click time means push-to-talk."""
-        if self._click_timer and self._click_timer.is_alive():
-            self._click_timer.cancel()
-            self._click_timer = None
-            if self.on_double_click:
-                threading.Thread(target=self.on_double_click, daemon=True).start()
-            return
-        self._click_timer = threading.Timer(user32.GetDoubleClickTime() / 1000, self.on_click)
-        self._click_timer.daemon = True
-        self._click_timer.start()
 
     def _render(self) -> None:
         blit(self.hwnd, self._image(), self.size, int(255 * self.opacity))

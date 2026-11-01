@@ -10,7 +10,7 @@ import pytest
 
 from friday import server
 from friday.core import Task
-from tests.conftest import call_async
+from tests.conftest import call_async, open_panel
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def page(core):
     errors: list[str] = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
-    pg.goto(f"http://127.0.0.1:{core.port}/ui?t={core.ui_token}&mode=panel")
+    open_panel(pg, core)
     pg.wait_for_selector("#tabs button")
     pg.errors = errors
     yield pg
@@ -86,7 +86,9 @@ def test_mode_switch_and_budget_slider(page, core):
     page.keyboard.press("Alt+4")
     page.wait_for_selector("#modes button")
     page.locator("#modes button", has_text="Offline").click()
-    page.wait_for_timeout(400)
+    end = time.time() + 5                     # poll: a fixed 400 ms wait failed when the PC was busy
+    while core.mode != "offline" and time.time() < end:
+        page.wait_for_timeout(100)
     assert core.mode == "offline"
     page.locator("#budget").fill("6")
     page.locator("#budget").dispatch_event("change")

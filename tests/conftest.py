@@ -111,3 +111,25 @@ def wait_pending(core, timeout: float = 3.0) -> dict:
             return pending[0]
         time.sleep(0.02)
     raise AssertionError("no confirmation request appeared")
+
+
+def open_panel(pg, core, inject: str = "") -> None:
+    """Open the panel page in a test browser exactly as Friday serves it.
+
+    On 2026-11-01 an ad filter on the dev laptop (AdBlock360) began rewriting Chrome's and Edge's pages on 127.0.0.1:
+    ~200 KB of its own script after <head>, with Friday's CSP header removed. WebView2 (the real panel) isn't touched,
+    and Python's client isn't either, so the page document is fetched with urllib and handed to the browser; its
+    scripts, styles and API calls still go to Friday's server as usual. `inject` adds a script after <head> to
+    simulate such a program (tests/test_tamper.py)."""
+    import urllib.request
+    url = f"http://127.0.0.1:{core.port}/ui?t={core.ui_token}&mode=panel"
+
+    def handle(route):
+        with urllib.request.urlopen(route.request.url, timeout=10) as r:
+            body, headers = r.read(), {k: v for k, v in r.headers.items() if k.lower() != "content-length"}
+        if inject:
+            body = body.replace(b"<head>", b"<head>" + inject.encode(), 1)
+        route.fulfill(status=200, headers=headers, body=body)
+
+    pg.route(lambda u: u.split("?")[0].endswith("/ui"), handle)
+    pg.goto(url)

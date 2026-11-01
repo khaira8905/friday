@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from tests.conftest import open_panel
 from friday import panel_window as pw
 from friday import prefs
 
@@ -80,7 +81,7 @@ def test_maximised_layout_has_the_live_side_panel(core):
             pg = b.new_page(viewport={"width": 1600, "height": 900})
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))
-            pg.goto(f"http://127.0.0.1:{core.port}/ui?t={core.ui_token}&mode=panel")
+            open_panel(pg, core)
             pg.wait_for_selector("#tabs button")
             assert pg.locator("#side").is_hidden() and pg.locator("#max-btn").is_visible()
             pg.evaluate("setWindowState({maxed: true, full: false})")

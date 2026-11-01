@@ -8,6 +8,7 @@ import zipfile
 
 import pytest
 
+from tests.conftest import open_panel
 from friday import dbcheck, membudget, migrate, prefs
 from friday.core import Task
 
@@ -143,7 +144,7 @@ def test_home_widgets_render_edit_and_drag(core):
             pg = b.new_page(viewport={"width": 1100, "height": 900})
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))
-            pg.goto(f"http://127.0.0.1:{core.port}/ui?t={core.ui_token}&mode=panel")
+            open_panel(pg, core)
             pg.wait_for_selector("#tabs button")
             pg.locator("#tabs button", has_text="Home").click()
             pg.wait_for_selector("#widgets .widget")

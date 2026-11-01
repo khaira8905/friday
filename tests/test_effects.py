@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from tests.conftest import open_panel
 from friday import orb_art, orb_behave
 from friday.orb_look import Look, from_prefs
 
@@ -66,7 +67,7 @@ def test_panel_effects_and_reduce_motion(core):
             pg = b.new_page(viewport={"width": 1100, "height": 800})
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))
-            pg.goto(f"http://127.0.0.1:{core.port}/ui?t={core.ui_token}&mode=panel")
+            open_panel(pg, core)
             pg.wait_for_selector("#tabs button")
             pg.locator("#tabs button", has_text="Focus").click()
             pg.wait_for_selector("#focus-body .card")

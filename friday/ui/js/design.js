@@ -32,7 +32,7 @@ function previewTokens(t) {   /* live: recolour the panel with the draft before 
     const r = await api("/api/design/check", { tokens: t });
     const w = clear($("design-warn"));
     for (const p of r.problems) w.append(el("p", "", "⚠ " + p));
-    if (!r.problems.length) w.append(el("p", "muted", "All text passes WCAG AA contrast."));
+    if (!r.problems.length) w.append(el("p", "pass", "✓ All text passes WCAG AA contrast."));
   }, 250);
 }
 
@@ -74,7 +74,7 @@ async function loadDesign() {
     for (const [k, t] of Object.entries(D.custom)) sc.append(swatchBtn(k, t.label, t.tokens.accent, D.current === k)); gal.append(sc);
   }
   const all = [...D.builtin.map((t) => [t.key, t.label]), ...Object.entries(D.custom).map(([k, t]) => [k, t.label])];
-  const auto = el("div", "row");
+  const auto = el("div", "row design-save");
   auto.append(btn(D.current === "auto" ? "Auto: on" : "Auto (follow Windows)", async () => { await setPref("ui.theme", "auto"); loadDesign(); }),
     el("span", "muted", "light:"), select(all, D.auto.light, (v) => setPref("ui.auto_light", v)),
     el("span", "muted", "dark:"), select(all, D.auto.dark, (v) => setPref("ui.auto_dark", v)));
@@ -95,7 +95,7 @@ async function loadDesign() {
     btn("Accent button", () => {}, "primary"), el("span", "chip ok-c", "success"), el("span", "chip warn-c", "warning"), el("span", "chip bad-c", "danger"));
   const name = el("input"); name.placeholder = "theme name"; name.className = "auto-w";
   const mode = select([["dark", "dark"], ["light", "light"]], draft.mode, (v) => { draft.mode = v; previewTokens(draft.tokens); });
-  const saveRow = el("div", "row");
+  const saveRow = el("div", "row design-save");
   saveRow.append(name, mode, btn("Save as theme", async () => {
     const r = await api("/api/design/theme", { key: name.value, theme: { ...draft, label: name.value || "My theme" } });
     toast(r.ok ? "Saved" : r.error, !r.ok); if (r.ok) { await setPref("ui.theme", name.value.toLowerCase().replace(/[^a-z0-9_-]/g, "")); loadDesign(); }

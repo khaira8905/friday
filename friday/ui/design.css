@@ -77,3 +77,7 @@ html[data-effects="off"] .view.enter, html[data-effects="off"] .view.enter * { a
 .widget .big { font-size: 2.2em; line-height: 1.1; } .widget p { margin: 3px 0; } .widget .warn { color: var(--warn); }
 .widget-bar { grid-column: 1 / -1; }
 body.maxed .widget-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Round 7 resume: the save row's buttons kept their full labels ("Expor", "Impor" were clipped); a pass is not a warning */
+.design-save > button { flex: none; white-space: nowrap; }
+.design-save > select { width: auto; flex: 0 1 auto; min-width: 0; }
+#design-warn p.pass { color: var(--ok); }

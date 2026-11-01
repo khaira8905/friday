@@ -197,7 +197,8 @@ def api_state(core: "Friday") -> dict:
         "features": [k for k in core.services if k != "http"],
         "recording": bool(getattr(core.services.get("voice"), "recording", False)),
         "screens": list(core.pending_screens),
-        "sending": [info for info, _ in core.sending.values()],     # Phase 26: auto messages in their Undo window
+        "sending": [info for info, _ in core.sending.values()],
+        "notice": next((n for n in reversed(core.state.get("notifications") or []) if not n.get("held")), None),     # Phase 26: auto messages in their Undo window
     }
 
 

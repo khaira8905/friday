@@ -137,11 +137,11 @@ def test_missed_schedule_runs_once_late(core):
     s = _get(core)
     s.save([{"name": "papers", "when": "every day at 07:00", "task": "find papers"}])
     core.state.set("schedules_last", {"papers": (datetime.now() - timedelta(days=3)).isoformat(timespec="seconds")})
-    said, n = [], core._queue.qsize()
-    core.say = lambda msg, channel="desktop", **k: said.append(msg)
+    n = core._queue.qsize()
     s.tick()
     s.tick()
-    assert core._queue.qsize() == n + 1 and "late" in said[0]
+    notes = [x["text"] for x in core.state.get("notifications") or []]      # round 7: not in the chat
+    assert core._queue.qsize() == n + 1 and any("late" in t for t in notes)
 
 
 def test_doctor_amizone_and_services(core):

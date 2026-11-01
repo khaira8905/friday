@@ -160,7 +160,7 @@ def tick(core: "Friday") -> None:
         return
     now = time.time()
     if now >= q["until"]:
-        core.say(stop(core))
+        core.system_note("Friday", stop(core), kind="quiet")
         return
     pomo = q.get("pomodoro")
     if pomo and now >= pomo["phase_end"]:

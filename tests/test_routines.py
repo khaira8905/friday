@@ -24,9 +24,9 @@ def amizone(core):
 
 def test_amizone_routines_load(amizone):
     rs = load_all(amizone.paths.routines)
-    assert {"amizone_feedback", "amizone_quizzes", "amizone_daily_check"} <= set(rs)
+    assert {"amizone_feedback", "amizone_quizzes"} <= set(rs) and "amizone_daily_check" not in rs   # merged (round 7)
     assert all(r.stop_before_submit for r in rs.values())
-    assert "ungraded" in rs["amizone_quizzes"].prompt and rs["amizone_daily_check"].daily_at == "09:00"
+    assert "ungraded" in rs["amizone_quizzes"].prompt
     assert "amizone_feedback (smart)" in text(call(amizone, "list_routines"))
 
 

@@ -41,8 +41,9 @@ def looks_secret(text: str) -> bool:
 
 
 def fts_query(text: str) -> str:
-    words = [w for w in re.findall(r"\w+", text.lower()) if len(w) >= 3 and w not in STOP]
-    return " OR ".join(f'"{w}"' for w in dict.fromkeys(words))[:500]
+    """Safe MATCH string (friday/fts.py): quoted tokens, operators dropped, capped by count, never cut mid-token."""
+    from friday import fts
+    return fts.match_query(text, STOP, 3)
 
 
 class Memory:
@@ -90,13 +91,24 @@ class Memory:
             return int(cur.lastrowid)
 
     def search(self, query: str, limit: int = 10) -> list[dict]:
+        from friday import fts
         q = fts_query(query)
-        if not q:
-            return []
+        cols = "m.id, m.text, m.tags, m.created, m.source"
         with self._lock:
-            rows = self._db.execute(
-                "SELECT m.id, m.text, m.tags, m.created, m.source FROM memories_fts f JOIN memories m ON m.id = f.rowid "
-                "WHERE memories_fts MATCH ? AND m.private = 0 ORDER BY bm25(memories_fts) LIMIT ?", (q, limit)).fetchall()
+            if q:
+                try:
+                    rows = self._db.execute(
+                        f"SELECT {cols} FROM memories_fts f JOIN memories m ON m.id = f.rowid "
+                        "WHERE memories_fts MATCH ? AND m.private = 0 ORDER BY bm25(memories_fts) LIMIT ?",
+                        (q, limit)).fetchall()
+                    return [dict(r) for r in rows]
+                except sqlite3.OperationalError:
+                    pass                                   # never surface an FTS error: use the plain search below
+            if not (query or "").strip():
+                return []
+            rows = self._db.execute(f"SELECT {cols} FROM memories m WHERE m.private = 0 AND (m.text LIKE ? ESCAPE '\\' "
+                                    "OR m.tags LIKE ? ESCAPE '\\') ORDER BY m.id DESC LIMIT ?",
+                                    (fts.like_pattern(query), fts.like_pattern(query), limit)).fetchall()
         return [dict(r) for r in rows]
 
     def relevant(self, text: str, limit: int = 5) -> list[str]:

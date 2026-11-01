@@ -73,6 +73,8 @@ class Browser:
     def _loop(self) -> None:
         while True:
             fn, fut = self._q.get()
+            if fn is None:                       # shutdown(): the worker thread ends
+                return
             if fut.set_running_or_notify_cancel():
                 try:
                     fut.set_result(fn())
@@ -210,6 +212,13 @@ class Browser:
         except Exception:  # noqa: BLE001 — worker stuck mid-task: kill Chrome directly
             self._kill_chrome()
             self.ctx, self._pw, self._page = None, None, None
+
+    def shutdown(self) -> None:
+        """Close Chrome and Playwright and end the worker thread (quit, and test teardown)."""
+        self.close()
+        if self._thread is not None and self._thread.is_alive():
+            self._q.put((None, None))
+            self._thread.join(5)
 
     def _kill_chrome(self) -> None:
         """Kill only the browser processes using Friday's own profile (never the user's browsers)."""

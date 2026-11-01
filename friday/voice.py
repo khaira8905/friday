@@ -161,6 +161,12 @@ class Voice:
             self.core.submit(text, "desktop", voice=True)
 
     # ---- text to speech ----------------------------------------------------------------------
+    def speak(self, text: str) -> None:
+        """Speak without posting a chat message (used for the daily briefing). Quiet modes stay silent."""
+        from friday import quiet
+        if not quiet.silences_voice(self.core) and self.core.settings.get("voice.speak_replies", True) is not False:
+            self.say(text)
+
     def _on_message(self, msg: dict, voice: bool = False) -> None:
         if voice and msg.get("role") == "friday" and self.core.settings.get("voice.speak_replies", True) is not False:
             self.say(msg["text"])

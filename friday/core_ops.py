@@ -71,8 +71,10 @@ class CoreOps:
             self.state.set("briefing_day", today)
             text = desk.briefing(self)
             self.state.set("briefing_text", text)
-            self.say(text, voice=True)
-            self.notify("Friday briefing", text[:240])
+            self.system_note("Friday briefing", text, important=True, kind="briefing")
+            voice = self.services.get("voice")
+            if voice is not None and hasattr(voice, "speak"):
+                voice.speak(text)                                   # spoken, but not posted into the chat
         desk.system_warnings(self, self.services.setdefault("monitor_state", {}))
         from friday import offline_queue, quiet
         quiet.tick(self)
@@ -133,7 +135,7 @@ class CoreOps:
         from friday.routines import due_daily, mark_ran, smart_instructions
         for r in due_daily(self):
             mark_ran(self, r.name)
-            self.say(f"Starting the daily routine '{r.name}'.", "schedule")
+            self.system_note("Routine", f"Starting the daily routine '{r.name}'.", kind="schedule")
             if r.kind == "recorded":
                 self._queue.put(_task()(text=f"daily routine {r.name}", channel="schedule", flags={"replay": r.name}))
             else:
@@ -147,6 +149,15 @@ class CoreOps:
             return
         hist = [h for h in (self.state.get("cmd_history") or []) if h["text"] != text]
         self.state.set("cmd_history", ([{"text": text, "t": time.time()}] + hist)[:100])
+
+    def system_note(self, title: str, text: str, important: bool = False, kind: str = "system") -> None:
+        """Round 7: scheduled jobs and system alerts go to the Notifications tab, not the chat thread. Important
+        ones also raise a toast (Windows + panel), following the quiet-mode rules."""
+        if important:
+            self.notify(title, text, kind=kind)                      # records it in the notification centre too
+        else:
+            self.remember_notification(title, text, kind)
+        self.emit("state")
 
     def remember_notification(self, title: str, text: str, kind: str = "", held: bool = False) -> None:
         items = self.state.get("notifications") or []

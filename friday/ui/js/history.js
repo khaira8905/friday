@@ -93,3 +93,12 @@ async function moreSettings(p) {
   out.push(voice, amz, tr, ro);
   return out;
 }
+
+/* ---- round 7: system alerts show as a toast (they no longer go into the chat thread) ---- */
+let lastNotice = null;
+onState((s) => {
+  const n = s.notice;
+  if (!n) return;
+  if (lastNotice === null) { lastNotice = n.t; return; }          // don't replay old ones when the panel opens
+  if (n.t > lastNotice) { lastNotice = n.t; toast(`${n.title}: ${n.text}`.slice(0, 220)); }
+});

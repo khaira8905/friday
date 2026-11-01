@@ -151,8 +151,7 @@ class Friday(CoreOps):
             msg = f"Heads up: {n} {model} calls today. That's a heavy day for your plan's allowance."
             if model != "gemini" and "gemini" in self.brains:
                 msg += " If you want, say 'switch to Gemini' to save Claude credit."
-            self.say(msg)
-            self.notify("Friday usage", msg)
+            self.system_note("Friday usage", msg, important=True)
         self.emit("state")
 
     def recall_for(self, text: str, task: Task | None = None) -> list[str]:
@@ -215,7 +214,11 @@ class Friday(CoreOps):
             self.journal.mark(task, "done")
             if reply and reply.startswith(("I couldn't", "Something went wrong")):
                 self.emit("task_error")   # the orb flashes red
-            if reply:
+            if reply and task.channel in ("schedule", "routine"):     # round 7: not in the chat thread
+                self.system_note(f"Scheduled: {task.flags.get('schedule') or task.flags.get('routine') or 'task'}",
+                                 reply, important=reply.startswith(("I couldn't", "Something went wrong")),
+                                 kind="schedule")
+            elif reply:
                 self.say(reply, task.channel, voice=task.voice)
 
     def cancel_task(self, task_id: str) -> str:
@@ -238,7 +241,7 @@ class Friday(CoreOps):
             msg = f"Friday restarted while working on \"{f['text'][:80]}\"; that task was stopped. Ask again if needed."
             self.audit.log("task_failed_restart", {"id": f["id"]}, "-", "error", "daemon restarted mid-task",
                            origin="system", channel=f.get("channel", ""))
-            self.say(msg, f.get("channel") or "desktop")
+            self.system_note("Friday restarted", msg, important=True)
         for r in resume:
             t = Task(text=r["text"], channel=r.get("channel") or "desktop", flags=r.get("flags") or {}, id=r["id"])
             self.journal.mark(t, "queued")

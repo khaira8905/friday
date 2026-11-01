@@ -25,7 +25,8 @@ def live(core):
 def _get(core, path, token=None):
     headers = {"X-Friday-Token": token} if token else {}
     req = urllib.request.Request(f"http://127.0.0.1:{core.port}{path}", headers=headers)
-    with urllib.request.urlopen(req, timeout=5) as r:
+    # 15 s, not 5: on a laptop with ~1.5 GB free RAM a rare stall (swapping) took a request past 5 s (round 7).
+    with urllib.request.urlopen(req, timeout=15) as r:
         return r.status, r.read()
 
 

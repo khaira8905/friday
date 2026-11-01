@@ -82,8 +82,8 @@ class PinGuard:
             self.core.emit("state")
             self.core.audit.log("telegram_locked", {"failures": n}, "-", "denied", "remote locked after wrong PINs",
                                 origin="phone", channel="phone")
-            self.core.notify("Friday", f"Phone remote locked after {n} wrong PINs. Unlock it from the tray menu.")
-            self.core.say(f"Phone remote locked after {n} wrong PINs. Unlock it from the tray menu if it was you.")
+            self.core.system_note("Friday", f"Phone remote locked after {n} wrong PINs. Unlock it from the tray menu "
+                                  "if it was you.", important=True, kind="security")
             return False, "Wrong PIN. The phone remote is now locked; unlock it on the laptop."
         return False, f"Wrong PIN ({MAX_FAILURES - n} tries left before the remote locks)."
 

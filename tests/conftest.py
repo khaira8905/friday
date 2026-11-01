@@ -72,8 +72,20 @@ def sandbox(tmp_path_factory) -> Paths:
 
 @pytest.fixture
 def core(sandbox):
+    """A throwaway Friday. Teardown closes every browser and local server it started: leaving Chrome and the
+    Playwright driver running for the rest of the suite starved RAM on low-memory laptops, and a later test's
+    5-second HTTP request then timed out (the intermittent test_ui failure, round 7)."""
     from friday.core import Friday
-    return Friday(sandbox, start_worker=False)
+    c = Friday(sandbox, start_worker=False)
+    yield c
+    for name, svc in list(c.services.items()):
+        try:
+            if hasattr(svc, "shutdown") and name.startswith(("browser", "http")):
+                svc.shutdown()
+            elif hasattr(svc, "close") and name.startswith(("browser",)):
+                svc.close()
+        except Exception:  # noqa: BLE001 — teardown must not fail a test
+            pass
 
 
 def call(core, tool_name, origin="brain:claude", **args):

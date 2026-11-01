@@ -149,10 +149,10 @@ class Schedules:
         from friday.core import Task
         due, missed = self.due()
         for s in missed:                                  # Phase 31: catch up once, never repeatedly
-            self.core.say(f"Running the scheduled task '{s['name']}' late: its time passed while I was off or asleep.",
-                          "schedule")
+            self.core.system_note("Schedule", f"Running '{s['name']}' late: its time passed while I was off or asleep.",
+                                  kind="schedule")
         for s in due + missed:
-            self.core.say(f"Starting the scheduled task '{s['name']}'.", "schedule")
+            self.core.system_note("Schedule", f"Starting the scheduled task '{s['name']}'.", kind="schedule")
             self.core.audit.log("schedule_run", {"name": s["name"]}, "-", "auto", s["task"][:200],
                                 origin="schedule", channel="schedule")
             self.core.enqueue(Task(text=str(s["task"]), channel="schedule", flags={"schedule": s["name"]}))

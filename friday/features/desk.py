@@ -156,37 +156,75 @@ def weather(core: "Friday") -> dict | None:
     return _weather["data"]
 
 
-def heavy_processes(n: int = 3) -> list[dict]:
-    out = []
-    for p in psutil.process_iter(["name", "memory_info"]):
+SERVICE_HOSTS = {"AppXSvc": "AppXSvc, the Store-app installer service"}
+
+
+def _service_pids() -> dict[int, str]:
+    """svchost.exe pids that host a service worth naming (AppXSvc runs inside svchost.exe)."""
+    out = {}
+    for svc, label in SERVICE_HOSTS.items():
         try:
-            out.append({"name": p.info["name"], "mb": round(p.info["memory_info"].rss / 2 ** 20)})
+            pid = psutil.win_service_get(svc).pid()
+            if pid:
+                out[pid] = label
+        except (psutil.Error, AttributeError, OSError):
+            continue
+    return out
+
+
+def heavy_processes(n: int = 3) -> list[dict]:
+    """Heaviest apps by private memory, one line per app (all Chrome processes together, etc.). A svchost.exe that
+    hosts a named service (AppXSvc) is listed on its own as 'svchost.exe (AppXSvc ...)'."""
+    named = _service_pids()
+    merged: dict[str, int] = {}
+    for p in psutil.process_iter(["name", "memory_info", "pid"]):
+        try:
+            mi = p.info["memory_info"]
+            mb = round(getattr(mi, "private", mi.rss) / 2 ** 20)
+            name = p.info["name"]
+            if p.info["pid"] in named:
+                name = f"{name} ({named[p.info['pid']]})"
         except (psutil.Error, AttributeError, TypeError):
             continue
-    merged: dict[str, int] = {}
-    for o in out:
-        merged[o["name"]] = merged.get(o["name"], 0) + o["mb"]
+        merged[name] = merged.get(name, 0) + mb
     return [{"name": k, "mb": v} for k, v in sorted(merged.items(), key=lambda kv: -kv[1])[:n]]
 
 
-def system_warnings(core: "Friday", state: dict) -> list[str]:
-    """Low RAM (<10 % free) or low battery (<15 %, not charging): warn once per episode, naming heavy apps."""
+RAM_LOW, RAM_RECOVERED, RAM_GAP = 0.10, 0.13, 30 * 60
+
+
+def system_warnings(core: "Friday", state: dict, now: float | None = None) -> list[str]:
+    """Low RAM or low battery (<15 %, not charging), each once per episode.
+
+    RAM (round 7): a warning only when free RAM drops below 10 % *after recovering above 13 %* (so hovering around
+    the line doesn't repeat it), at most once every 30 minutes (remembered across restarts), and as ONE message
+    naming the heaviest apps, including AppXSvc by name when it's the svchost.exe eating the memory."""
+    import time as _time
+    now = now or _time.time()
     msgs = []
     vm = psutil.virtual_memory()
-    low_ram = vm.available / vm.total < 0.10
-    if low_ram and not state.get("ram"):
-        top = ", ".join(f"{p['name']} ({p['mb']} MB)" for p in heavy_processes())
-        msgs.append(f"RAM is low ({vm.available / 2 ** 30:.1f} GB free). Heaviest: {top}. "
-                    "You can close one from the Home tab (Friday asks first).")
-    state["ram"] = low_ram
+    free = vm.available / vm.total
+    if free >= RAM_RECOVERED:
+        state["ram"] = False
+    elif free < RAM_LOW and not state.get("ram"):
+        state["ram"] = True                          # in an episode until it recovers above 13 %
+        if now - float(core.state.get("ram_warned_at") or 0) >= RAM_GAP:
+            core.state.set("ram_warned_at", now)
+            heavy = heavy_processes()
+            top = ", ".join(f"{p['name']} {p['mb'] / 1024:.1f} GB" if p["mb"] >= 1024 else f"{p['name']} {p['mb']} MB"
+                            for p in heavy)
+            cause = next((p["name"] for p in heavy if "AppXSvc" in p["name"]), "")
+            hint = (" AppXSvc runs inside svchost.exe; restarting it (admin: Restart-Service AppXSvc -Force) or a "
+                    "reboot usually frees that memory." if cause else " You can close one from the Home tab "
+                    "(Friday asks first).")
+            msgs.append(f"RAM is low ({vm.available / 2 ** 30:.1f} GB free). Heaviest: {top}.{hint}")
     bat = psutil.sensors_battery()
     low_bat = bool(bat and bat.percent < 15 and not bat.power_plugged)
     if low_bat and not state.get("battery"):
         msgs.append(f"Battery is at {bat.percent:.0f}% and not charging.")
     state["battery"] = low_bat
     for m in msgs:
-        core.notify("Friday", m)
-        core.say(m)
+        core.system_note("Friday", m, important=True, kind="system")
     return msgs
 
 
@@ -210,7 +248,7 @@ def briefing(core: "Friday") -> str:
     pend = len(core.broker.list())
     if pend:
         parts.append(f"{pend} action(s) waiting for your approval.")
-    parts.append("For Amizone items, run the amizone_daily_check routine.")
+    parts.append("For Amizone, say 'check Amizone' (it also syncs by itself every few hours).")
     return " ".join(parts)
 
 

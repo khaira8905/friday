@@ -57,7 +57,7 @@ def _replay_tool(core: "Friday", item: dict) -> bool:
     finally:
         core.current = previous
     text = " ".join(c.get("text", "") for c in r["content"] if c.get("type") == "text")
-    core.say(f"Queued message: {text}", task.channel)
+    core.system_note("Queued message", text, kind="queue")
     return r["ok"] or "rejected" in text
 
 

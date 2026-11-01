@@ -92,8 +92,9 @@ class Store:
     def notes(self, query: str = "", limit: int = 50) -> list[dict]:
         with self._lock:
             if query:
-                rows = self._db.execute("SELECT * FROM notes WHERE text LIKE ? ORDER BY id DESC LIMIT ?",
-                                        (f"%{query}%", limit))
+                from friday.fts import like_pattern      # % and _ in the user's text are literal, not wildcards
+                rows = self._db.execute("SELECT * FROM notes WHERE text LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT ?",
+                                        (like_pattern(query), limit))
             else:
                 rows = self._db.execute("SELECT * FROM notes ORDER BY id DESC LIMIT ?", (limit,))
             return [dict(r) for r in rows]
@@ -112,6 +113,5 @@ def announce_due(core) -> list[dict]:
         label = {"timer": "Timer done", "alarm": "Alarm"}.get(r["kind"], "Reminder")
         msg = f"{label}: {r['text']}"
         core.emit("alert", kind=r["kind"], level="info", title="Friday", text=msg)   # notifier delivers (Phase 31)
-        core.say(msg, "desktop")
         core.audit.log("reminder_due", {"id": r["id"], "kind": r["kind"]}, "-", "auto", msg, origin="system")
     return rows

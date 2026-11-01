@@ -90,13 +90,19 @@ def install(core: "Friday") -> Jobs:
     jobs = Jobs(core)
 
     def amizone():
+        """The one Amizone sync path (the old Phase 8 daily-check routine was merged into it in round 7)."""
+        if not core.services["vault"].has("amizone_username"):
+            if not core.state.get("amizone_setup_noted"):          # one quiet line, never an error in chat
+                core.state.set("amizone_setup_noted", True)
+                core.remember_notification("Amizone", "Amizone not set up yet (run: python -m friday.amizone.setup)",
+                                           "amizone")
+            return
         from friday.amizone.sync import get
         s = get(core)
         if s.due():
             s.run()
 
-    jobs.add(Job("amizone_sync", lambda: float(core.settings.get("amizone.sync_hours", 3) or 3) * 3600, amizone,
-                 enabled=lambda: core.services["vault"].has("amizone_username")))
+    jobs.add(Job("amizone_sync", lambda: float(core.settings.get("amizone.sync_hours", 3) or 3) * 3600, amizone))
     jobs.add(Job("log_rotate", lambda: 86400.0, lambda: core.audit.rotate(30)))
     jobs.add(Job("gmail_reminders", lambda: 3600.0, lambda: __import__("friday.gmail.reminders",
                                                                          fromlist=["check"]).check(core)))

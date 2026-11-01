@@ -49,10 +49,9 @@ def test_journal_marks_running_failed_and_resumes_queued(tmp_path):
 
 def test_core_recover_tasks_tells_the_user(core):
     core.journal.mark(_task("x1", text="download the paper"), "running")
-    said = []
-    core.say = lambda msg, channel="desktop": said.append(msg)
     core.recover_tasks()
-    assert said and "download the paper" in said[0]
+    notes = core.state.get("notifications") or []               # round 7: a system note, not a chat message
+    assert notes and "download the paper" in notes[-1]["text"]
     assert any(r["tool"] == "task_failed_restart" for r in core.audit.records())
 
 

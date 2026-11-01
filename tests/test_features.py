@@ -120,7 +120,7 @@ def test_system_monitor_warns_once_naming_heavy_apps(core, monkeypatch):
     monkeypatch.setattr(desk, "heavy_processes", lambda n=3: [{"name": "chrome.exe", "mb": 3000}])
     state: dict = {}
     first = desk.system_warnings(core, state)
-    assert first and "chrome.exe (3000 MB)" in first[0]
+    assert first and "chrome.exe 2.9 GB" in first[0]                 # round 7 format: GB above 1 GB
     assert desk.system_warnings(core, state) == []                   # once per episode
 
 

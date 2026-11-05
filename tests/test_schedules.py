@@ -99,7 +99,7 @@ def test_confirm_inside_scheduled_task_waits_for_user(core):
     """A write requested by a scheduled task still blocks for approval (never unattended)."""
     from friday.core import Task
     core.current = Task(text="x", channel="schedule")
-    target = core.paths.friday_documents / "note.txt"
+    target = core.paths.fridaydata / "note.txt"
     t, out = call_async(core, "write_file", path=str(target), content="hi")
     p = wait_pending(core)
     assert p["channel"] == "schedule" and not target.exists()

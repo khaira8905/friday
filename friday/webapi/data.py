@@ -52,7 +52,7 @@ def run_tool(core: "Friday", body: dict) -> dict:
 @get("/api/zones")
 def zones(core: "Friday", q: dict) -> dict:
     return {"read": [str(core.paths.folders[k]) for k in ("Documents", "Downloads", "Desktop")],
-            "write": [str(core.paths.friday_downloads), str(core.paths.friday_documents)]}
+            "write": [str(core.paths.friday_downloads), str(core.paths.fridaydata)]}
 
 
 @get("/api/files/recent")

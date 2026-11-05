@@ -1,0 +1,118 @@
+"""Console mode (start.bat): Friday runs in a terminal window and its panel opens in the default browser.
+
+Turned on by the environment variable FRIDAY_CONSOLE=1 (start.bat sets it). Everything else is the normal daemon:
+same orb, tray, hotkeys, gate and policy. Differences:
+- log lines go to the terminal as well as logs/daemon.log;
+- the panel URL (127.0.0.1, random port, a fresh token every run) is printed and opened in the browser;
+- Ctrl+C or closing the terminal window quits Friday cleanly (the watchdog doesn't restart it in the background).
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import sys
+import threading
+import webbrowser
+from typing import Callable, TextIO
+
+CTRL_C, CTRL_BREAK, CTRL_CLOSE = 0, 1, 2
+
+
+def enabled() -> bool:
+    return os.environ.get("FRIDAY_CONSOLE") == "1"
+
+
+class Tee:
+    """Writes to the terminal and to the log file."""
+
+    def __init__(self, *streams: TextIO | None):
+        self.streams = [s for s in streams if s is not None]
+
+    def write(self, text: str) -> int:
+        for s in self.streams:
+            try:
+                s.write(text)
+                s.flush()
+            except (OSError, ValueError):
+                pass
+        return len(text)
+
+    def flush(self) -> None:
+        for s in self.streams:
+            try:
+                s.flush()
+            except (OSError, ValueError):
+                pass
+
+
+def panel_url(port: int, token: str) -> str:
+    return f"http://127.0.0.1:{port}/ui?t={token}"
+
+
+def announce(port: int, token: str, open_browser: bool = True) -> str:
+    url = panel_url(port, token)
+    term = sys.__stderr__ or sys.stderr      # the terminal only: the token never goes into logs/daemon.log
+    print("\n  Friday is running.", file=term)
+    print(f"  Panel: {url}", file=term)
+    print("  The link works only until Friday quits. Press Ctrl+C here (or close this window) to quit.\n",
+          file=term, flush=True)
+    if open_browser:
+        webbrowser.open(url)
+    return url
+
+
+LIVE_S = 10.0   # an open panel tab polls /api/state every 0.9 s (4 s when hidden); quiet this long = no tab open
+
+
+class BrowserPanel:
+    """Stands in for the desktop panel window in console mode: the panel opens as a browser tab.
+
+    A click on the orb (or tray / orb menu / file drop: user=True) always opens a tab. Automatic opens (a new
+    approval, a handoff, an Undo toast) open one only when no panel tab is already polling, so tabs don't pile up.
+    """
+
+    def __init__(self, core, opener: Callable[[str], object] = webbrowser.open, clock=None):
+        import time
+        self.core, self.opener, self.clock = core, opener, clock or time.monotonic
+
+    def tab_open(self) -> bool:
+        seen = getattr(self.core, "ui_seen", None)
+        return seen is not None and self.clock() - seen < LIVE_S
+
+    def open(self, mini: bool = False, user: bool = False) -> bool:
+        if mini:
+            from friday import prefs
+            prefs.set_pref(self.core, "ui.mini", True)   # the page reads it and switches to mini mode
+        if not user and self.tab_open():
+            return False
+        self.core.ui_seen = self.clock()     # counts as live from now: a burst of events opens one tab, not five
+        self.opener(panel_url(self.core.port, self.core.ui_token))
+        return True
+
+    def close(self) -> None:   # browser tabs are the user's; the link stops working once Friday quits
+        pass
+
+
+_handler_ref = None   # keeps the ctypes callback alive
+
+
+def on_close(quit_all: Callable[[], None], mark_clean: Callable[[], None]) -> None:
+    """Ctrl+C / Ctrl+Break / closing the window -> a clean quit, like tray -> Quit."""
+    global _handler_ref
+    started = threading.Event()
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_uint)
+    def handler(kind: int) -> bool:
+        if kind not in (CTRL_C, CTRL_BREAK, CTRL_CLOSE):
+            return False
+        mark_clean()                       # first, so the watchdog never restarts Friday behind the user's back
+        if not started.is_set():
+            started.set()
+            print("\n  Quitting Friday...", file=sys.stderr)
+            threading.Thread(target=quit_all, daemon=True, name="friday-console-quit").start()
+        if kind == CTRL_CLOSE:             # Windows ends the process ~5 s after this; give the quit that time
+            threading.Event().wait(4.5)
+        return True
+
+    _handler_ref = handler
+    ctypes.windll.kernel32.SetConsoleCtrlHandler(handler, True)

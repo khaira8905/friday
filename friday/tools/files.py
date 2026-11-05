@@ -128,7 +128,7 @@ def _assess_read(args: dict, core: "Friday") -> Assessment:
                                "Goes to": f"{core.brain_name.title()} (as part of the prompt)"})
 
 
-@tool("read_file", "Read a text or PDF file and return its contents. Files outside Documents\\Friday "
+@tool("read_file", "Read a text or PDF file and return its contents. Files outside FridayData "
       "need the user's approval first.", {"path": S, "max_chars": I}, ["path"], assess=_assess_read)
 def read_file(args: dict, core: "Friday"):
     p = core.policy.check_read(args["path"])
@@ -146,7 +146,7 @@ def _assess_write(args: dict, core: "Friday") -> Assessment:
                                "Content": content if len(content) <= 4000 else content[:4000] + "…"})
 
 
-@tool("write_file", "Create a text file in Downloads\\Friday or Documents\\Friday.",
+@tool("write_file", "Create a text file in Downloads\\Friday or FridayData.",
       {"path": S, "content": S, "overwrite": B}, ["path", "content"], assess=_assess_write)
 def write_file(args: dict, core: "Friday"):
     core.policy.check_write(args["path"])
@@ -160,7 +160,7 @@ def write_file(args: dict, core: "Friday"):
     return f"Saved {args['path']}"
 
 
-@tool("make_folder", "Create a folder inside Downloads\\Friday or Documents\\Friday.", {"path": S}, ["path"],
+@tool("make_folder", "Create a folder inside Downloads\\Friday or FridayData.", {"path": S}, ["path"],
       assess=lambda a, c: (c.policy.check_write(a["path"]),
                            Assessment(tier="confirm", title="Create a folder", payload={"Folder": a["path"]}))[1])
 def make_folder(args: dict, core: "Friday"):
@@ -188,7 +188,7 @@ def _assess_move(args: dict, core: "Friday") -> Assessment:
     return Assessment(tier="confirm", title="Move a file", payload={"From": args["src"], "To": dst})
 
 
-@tool("move_file", "Move a file or folder from the read zones into Downloads\\Friday or Documents\\Friday "
+@tool("move_file", "Move a file or folder from the read zones into Downloads\\Friday or FridayData "
       "(or between them). Can be undone.", {"src": S, "dst": S}, ["src", "dst"], assess=_assess_move)
 def move_file(args: dict, core: "Friday"):
     src, dst = _move_target(args, core)

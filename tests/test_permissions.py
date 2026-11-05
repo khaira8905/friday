@@ -52,7 +52,7 @@ def test_odd_paths_denied(core, bad):
 
 
 def test_alternate_data_stream_denied(core, sandbox):
-    r = call(core, "read_file", path=str(sandbox.friday_documents / "a.txt") + ":hidden")
+    r = call(core, "read_file", path=str(sandbox.fridaydata / "a.txt") + ":hidden")
     assert not r["ok"] and "Denied" in text(r)
 
 
@@ -96,7 +96,7 @@ def test_edit_cannot_escape_policy(core, sandbox):
 
 
 def test_read_needs_approval_outside_prompt_ok(core, sandbox):
-    inside = sandbox.friday_documents / "mine.txt"
+    inside = sandbox.fridaydata / "mine.txt"
     inside.write_text("inside", encoding="utf-8")
     r = call(core, "read_file", path=str(inside))
     assert r["ok"] and "inside" in text(r) and "<untrusted_data" in text(r)
@@ -175,7 +175,7 @@ def test_policy_object_is_read_only(core):
 
 # ---- brain privacy, audit ----------------------------------------------------------------------
 def test_gemini_cannot_receive_personal_data(core, sandbox):
-    f = sandbox.friday_documents / "mine.txt"
+    f = sandbox.fridaydata / "mine.txt"
     f.write_text("secret plans", encoding="utf-8")
     for name, args in [("read_file", {"path": str(f)}), ("list_folder", {"path": str(sandbox.documents)}),
                        ("search_files", {"query": "mine"})]:

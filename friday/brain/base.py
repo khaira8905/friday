@@ -65,7 +65,7 @@ def build_prompt(core: "Friday", task: "Task", brain: str) -> str:
              f"Channel: {task.channel}{' (voice)' if task.voice else ''}. Brain: {brain}.",
              f"Folders (always use full paths): Documents={core.paths.documents}, "
              f"Downloads={core.paths.downloads}, Desktop={core.paths.desktop}. "
-             f"You may only write in {core.paths.friday_downloads} and {core.paths.friday_documents}."]
+             f"You may only write in {core.paths.friday_downloads} and {core.paths.fridaydata}."]
     if brain in ("claude", "local"):   # Gemini never gets memories (privacy rule)
         notes = core.recall_for(task.text, task)
         if notes:
@@ -77,7 +77,7 @@ def build_prompt(core: "Friday", task: "Task", brain: str) -> str:
                      + ", ".join(task.attachments))
     if task.flags.get("files"):
         lines.append("Files the user dropped on the orb to ask about (read them with read_file; reading files outside "
-                     "Documents\\Friday asks the user first): " + "; ".join(task.flags["files"]))
+                     "FridayData asks the user first): " + "; ".join(task.flags["files"]))
     if task.flags.get("routine_prompt"):
         lines.append(task.flags["routine_prompt"])
     lines.append("")

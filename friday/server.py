@@ -11,6 +11,7 @@ import hmac
 import json
 import mimetypes
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
@@ -130,6 +131,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._auth("X-Friday-Token", core.ui_token):
             return self._json({"error": "forbidden"}, 403)
         if url.path == "/api/state":
+            core.ui_seen = time.monotonic()      # console.BrowserPanel: a panel tab is open and polling
             return self._json(api_state(core))
         if url.path == "/api/messages":
             since = int(q.get("since") or 0)

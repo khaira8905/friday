@@ -50,7 +50,7 @@ class PanelLauncher:
         self.proc: subprocess.Popen | None = None
         self._lock = threading.Lock()
 
-    def open(self, mini: bool = False) -> None:
+    def open(self, mini: bool = False, user: bool = False) -> None:   # user: same behaviour here (see console.py)
         if mini:
             from friday import prefs
             prefs.set_pref(self.core, "ui.mini", True)   # the panel reads it and shrinks to mini mode
@@ -75,7 +75,13 @@ class PanelLauncher:
 
 
 def main() -> int:
+    from friday import console
     if not single_instance():
+        if console.enabled():
+            print("Friday is already running (look for the orb or the tray icon).\n"
+                  "Quit it first (tray -> Quit Friday, or: .venv\\Scripts\\python -m friday.quit), then run start.bat "
+                  "again.", file=sys.stderr)
+            return 2
         return 0
     from friday.config_check import check_policy, check_settings
     from friday.paths import Paths
@@ -90,7 +96,8 @@ def main() -> int:
     core = Friday(paths)
     for warning in check_settings(paths.settings_file):
         core.notify("Friday settings", warning)
-    sys.stderr = open(core.paths.logs / "daemon.log", "a", encoding="utf-8", buffering=1)  # pythonw has no console
+    log_file = open(core.paths.logs / "daemon.log", "a", encoding="utf-8", buffering=1)
+    sys.stderr = console.Tee(sys.__stderr__, log_file) if console.enabled() else log_file  # pythonw has no console
     print(f"--- start {time.ctime()}", file=sys.stderr)
     server.start(core)
     (core.paths.run_dir / "friday.pid").write_text(str(os.getpid()), encoding="utf-8")
@@ -112,7 +119,7 @@ def main() -> int:
 
     def on_drop(paths: list[str]) -> None:
         if orb_control.drop_files(core, paths):
-            panel.open()
+            panel.open(user=True)
 
     pos = core.settings.get("orb.position")
     from friday import orb_art
@@ -120,16 +127,16 @@ def main() -> int:
     theme, accent, osize, olook, acc2, acc3 = orb_control.look(core)
     orb_art.set_theme(theme, accent, acc2, acc3)
     orb_art.set_look(olook)
-    orb = Orb(on_click=lambda: panel and panel.open(), position=tuple(pos) if pos else None, logical_size=osize,
+    orb = Orb(on_click=lambda: panel and panel.open(user=True), position=tuple(pos) if pos else None, logical_size=osize,
               on_double_click=lambda: core.services.get("voice") and core.services["voice"].toggle(),
               on_drop=on_drop, on_moved=on_moved, menu=lambda: orb_control.menu(core),
-              on_menu=lambda action: orb_control.run_menu(core, action, open_panel=panel.open,
+              on_menu=lambda action: orb_control.run_menu(core, action, open_panel=lambda mini=False: panel.open(mini, user=True),
                                                           hide_orb=lambda: orb.set_hidden(True), quit_all=quit_all))
     orb.look = olook
     orb.hover_text = lambda: orb_control.hover_text(core)
-    orb.ring_actions = lambda action: orb_control.run_menu(core, action, open_panel=panel.open,
+    orb.ring_actions = lambda action: orb_control.run_menu(core, action, open_panel=lambda mini=False: panel.open(mini, user=True),
                                                            hide_orb=lambda: orb.set_hidden(True), quit_all=quit_all)
-    panel = PanelLauncher(core, orb)
+    panel = console.BrowserPanel(core) if console.enabled() else PanelLauncher(core, orb)   # start.bat: browser
     core.services["panel"] = panel
     try:
         from friday.voice import Voice
@@ -186,7 +193,10 @@ def main() -> int:
         hotkeys.stop()
         orb.close()
 
-    tray = Tray(core, panel.open, quit_all)
+    if console.enabled():   # start.bat: Ctrl+C / closing the window quits cleanly
+        console.on_close(quit_all, lambda: core.state.set("clean_exit", True))
+
+    tray = Tray(core, lambda *a, **k: panel.open(*a, user=True, **k), quit_all)
     tray.run_detached()
     orb.start()
     threading.Thread(target=lambda: (orb.wait_ready(), orb_art.warm(orb.size)), daemon=True,
@@ -208,6 +218,8 @@ def main() -> int:
         threading.Thread(target=lambda: (quitmod.wait(quit_handle), quit_all()), daemon=True,
                          name="friday-quit").start()
     core.emit("started")
+    if console.enabled():
+        console.announce(core.port, core.ui_token)
     try:
         quit_event.wait()
     except Exception:  # noqa: BLE001

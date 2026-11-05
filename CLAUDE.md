@@ -51,7 +51,10 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
 
 ## Policy summary (`config/policy.yaml`)
 
-- Read zones: Documents, Downloads, Desktop. Write zones: `Downloads\Friday`, `Documents\Friday`.
+- Read zones: Documents, Downloads, Desktop. Write zones: `Downloads\Friday`, `{FridayData}` (`%USERPROFILE%\FridayData`:
+  documents, backups, screenshots). Friday's own files stay out of OneDrive (user request 2026-11-01; Documents is
+  redirected into OneDrive on this PC). `friday/onedrive.py` finds OneDrive with the known-folder API and the doctor
+  warns if any write zone syncs to it.
 - Deny always: `C:\Windows`, Program Files, ProgramData, AppData (all browser profiles), `.ssh`, `.gnupg`,
   `.claude`, names like passwords/keys/secrets/tokens, Friday's folder and runtime folder.
 - auto: read/list/search in read zones, web search, open apps/urls, memory recall, browsing.

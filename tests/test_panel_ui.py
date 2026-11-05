@@ -72,7 +72,7 @@ def test_streaming_text_and_live_timeline(page, core):
 
 
 def test_approval_card_approve_from_panel(page, core):
-    target = core.paths.friday_documents / "from-panel.txt"
+    target = core.paths.fridaydata / "from-panel.txt"
     t, out = call_async(core, "write_file", path=str(target), content="hi")
     page.wait_for_selector(".approval")
     assert page.locator("#v-approvals").is_visible()             # jumps to Approvals when one arrives

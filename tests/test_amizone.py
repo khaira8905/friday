@@ -155,3 +155,17 @@ def test_setup_saves_only_to_the_vault(core, monkeypatch, sandbox, capsys):
     assert v.get("amizone_username") == "A1234567" and v.get("amizone_password") == "s3cret!"
     assert "s3cret" not in capsys.readouterr().out
     assert "s3cret" not in (core.paths.logs / "actions.jsonl").read_text(encoding="utf-8")
+
+
+# ---- the real dashboard rows (mapped 2026-11-01; synthetic course names) --------------------------------------
+def test_parse_attendance_rows_from_the_dashboard():
+    from friday.amizone.client import parse_attendance
+    rows = ["ABC101 Applied Things- III 97.62% 41/42",
+            "XY201\n  Basic Stuff & More: Theory and Practice \n 89.04%\n65/73",
+            "LANG151 Elementary Language - II 100.00% (16/16)",
+            "ABC101 Applied Things- III 97.62% 41/42",          # the hidden modal repeats rows
+            "Total 90%", "BAD1 nothing", "ZZ999 Impossible 120% 9/8"]
+    assert parse_attendance(rows) == [
+        {"code": "ABC101", "name": "Applied Things- III", "attended": 41, "total": 42},
+        {"code": "XY201", "name": "Basic Stuff & More: Theory and Practice", "attended": 65, "total": 73},
+        {"code": "LANG151", "name": "Elementary Language - II", "attended": 16, "total": 16}]

@@ -77,7 +77,7 @@ class Friday(CoreOps):
         self._handoff_done = threading.Event()
         self.sending: dict[str, tuple] = {}     # Phase 26: auto messages waiting out their Undo window
         from friday import dbcheck, migrate     # Phase 35: check every database, then bring it up to date
-        self._startup_notes = dbcheck.check_all(self.paths.data, self.paths.friday_documents / "backups")
+        self._startup_notes = dbcheck.check_all(self.paths.data, self.paths.backups)
         migrate.run_all(self.paths.data)
         self.services: dict[str, Any] = {"memory": Memory(self.paths.data / "memory.db"),
                                          "vault": Vault(self.state)}

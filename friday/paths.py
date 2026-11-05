@@ -27,12 +27,17 @@ class _GUID(ctypes.Structure):
 
 def known_folder(name: str) -> Path:
     """Real location of a Windows known folder (handles OneDrive redirection)."""
-    u = uuid.UUID(_KNOWN_FOLDERS[name])
+    return known_folder_id(_KNOWN_FOLDERS[name], name)
+
+
+def known_folder_id(folder_id: str, name: str = "") -> Path:
+    """SHGetKnownFolderPath for a KNOWNFOLDERID (also used for OneDrive's root, friday/onedrive.py)."""
+    u = uuid.UUID(folder_id)
     guid = _GUID(u.fields[0], u.fields[1], u.fields[2], (ctypes.c_ubyte * 8)(*u.bytes[8:]))
     out = ctypes.c_wchar_p()
     hr = ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(out))
     if hr != 0:
-        raise OSError(f"SHGetKnownFolderPath({name}) failed: {hr & 0xFFFFFFFF:#x}")
+        raise OSError(f"SHGetKnownFolderPath({name or folder_id}) failed: {hr & 0xFFFFFFFF:#x}")
     try:
         return Path(out.value)
     finally:
@@ -54,6 +59,9 @@ class Paths:
         self.schedules_file = self.root / "schedules.yaml"
         self.folders = {k: Path(v) for k, v in (folders or {n: known_folder(n) for n in _KNOWN_FOLDERS}).items()}
         self.folders["FridayRoot"] = self.root
+        # Friday's own files (backups, screenshots, its write zone) live outside OneDrive (2026-11-01, user request):
+        # Documents is often redirected into OneDrive, which would sync them to the cloud.
+        self.folders.setdefault("FridayData", self.folders["Home"] / "FridayData")
         self.runtime = Path(runtime or self.folders["LocalAppData"] / "Friday")
         self.chrome_profile = self.runtime / "chrome-profile"
         self.brave_profile = self.runtime / "brave-profile"
@@ -77,8 +85,17 @@ class Paths:
         return self.downloads / "Friday"
 
     @property
-    def friday_documents(self) -> Path:
-        return self.documents / "Friday"
+    def fridaydata(self) -> Path:
+        """Friday's write zone for documents, backups and screenshots ({FridayData} in policy.yaml)."""
+        return self.folders["FridayData"]
+
+    @property
+    def backups(self) -> Path:
+        return self.fridaydata / "backups"
+
+    @property
+    def screenshots(self) -> Path:
+        return self.fridaydata / "screenshots"
 
     @property
     def papers(self) -> Path:
@@ -87,5 +104,5 @@ class Paths:
     def ensure(self) -> None:
         for d in (self.data, self.logs, self.logs / "daily", self.escalations, self.screens,
                   self.routines, self.runtime, self.chrome_profile, self.brain_cwd, self.run_dir,
-                  self.friday_downloads, self.friday_documents, self.papers):
+                  self.friday_downloads, self.fridaydata, self.papers):
             d.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,6 @@
 """Backup and restore of Friday's data (Phase 25) — never secrets (those stay in Windows Credential Manager).
 
-backup_create (auto) writes Documents\\Friday\\backups\\friday-YYYYMMDD-HHMMSS.zip with data/ (memory, contacts,
+backup_create (auto) writes FridayData\\backups\\friday-YYYYMMDD-HHMMSS.zip with data/ (memory, contacts,
 reminders, state, usage, undo journal; DPAPI files stay encrypted), routines/, schedules.yaml, trusted_domains.yaml
 and a read-only copy of config/. backup_restore (confirm) puts data/, routines/, schedules and trusted domains back;
 config/ is never restored automatically (the user owns it). The current data is backed up first.
@@ -23,7 +23,7 @@ SKIP = {"memory.db-wal", "memory.db-shm", "state.tmp"}
 
 
 def backups_dir(core: "Friday") -> Path:
-    d = core.paths.friday_documents / "backups"
+    d = core.paths.backups
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -78,7 +78,7 @@ def _assess_restore(args: dict, core: "Friday") -> Assessment:
                                "Not restored": "settings and permissions (config/), secrets"})
 
 
-@tool("backup_create", "Back up Friday's data (not secrets) to Documents\\Friday\\backups.")
+@tool("backup_create", "Back up Friday's data (not secrets) to FridayData\\backups (outside OneDrive).")
 def backup_create(args: dict, core: "Friday"):
     return f"Backup saved: {create(core)}"
 

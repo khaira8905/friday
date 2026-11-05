@@ -137,7 +137,7 @@ class Policy:
         if reason:
             raise PolicyDenied(reason)
         if not self.in_zones(p, self.write_zones):
-            raise PolicyDenied(f"{path} is outside Friday's write zones (Downloads\\Friday, Documents\\Friday)")
+            raise PolicyDenied(f"{path} is outside Friday's write zones ({', '.join(self.write_zones)})")
         return p
 
     def prompt_ok(self, path: str | os.PathLike) -> bool:

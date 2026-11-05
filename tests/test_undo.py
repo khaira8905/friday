@@ -18,10 +18,10 @@ def approve(core, tool, **args):
 def test_move_keeps_case_and_undo_restores(core, sandbox):
     src = sandbox.folders["Downloads"] / "Report Q3.PDF"
     src.write_text("x", encoding="utf-8")
-    r = approve(core, "move_file", src=str(src), dst=str(sandbox.friday_documents))
+    r = approve(core, "move_file", src=str(src), dst=str(sandbox.fridaydata))
     assert r["ok"], text(r)
-    moved = sandbox.friday_documents / "Report Q3.PDF"
-    assert [p.name for p in sandbox.friday_documents.iterdir()] == ["Report Q3.PDF"] and not src.exists()
+    moved = sandbox.fridaydata / "Report Q3.PDF"
+    assert [p.name for p in sandbox.fridaydata.iterdir()] == ["Report Q3.PDF"] and not src.exists()
     r = approve(core, "undo", count=1)
     assert r["ok"] and "Undid" in text(r)
     assert [p.name for p in sandbox.folders["Downloads"].iterdir() if p.is_file()] == ["Report Q3.PDF"]
@@ -29,14 +29,14 @@ def test_move_keeps_case_and_undo_restores(core, sandbox):
 
 
 def test_rename_then_undo_last_two(core, sandbox):
-    f = sandbox.friday_documents / "Draft.txt"
+    f = sandbox.fridaydata / "Draft.txt"
     f.write_text("x", encoding="utf-8")
     assert approve(core, "rename_file", path=str(f), new_name="Final.txt")["ok"]
-    assert approve(core, "rename_file", path=str(sandbox.friday_documents / "Final.txt"), new_name="Final v2.txt")["ok"]
-    assert [p.name for p in sandbox.friday_documents.iterdir()] == ["Final v2.txt"]
+    assert approve(core, "rename_file", path=str(sandbox.fridaydata / "Final.txt"), new_name="Final v2.txt")["ok"]
+    assert [p.name for p in sandbox.fridaydata.iterdir()] == ["Final v2.txt"]
     r = approve(core, "undo", count=2)
     assert text(r).count("Undid") == 2
-    assert [p.name for p in sandbox.friday_documents.iterdir()] == ["Draft.txt"]
+    assert [p.name for p in sandbox.fridaydata.iterdir()] == ["Draft.txt"]
 
 
 def test_recycle_and_undo_use_the_recycle_bin(core, sandbox, monkeypatch):

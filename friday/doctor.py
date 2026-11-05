@@ -1,7 +1,8 @@
 """Health check (Phase 25):  .venv\\Scripts\\python -m friday.doctor
 
 Prints one PASS / WARN / FAIL line per part: brain, vault, browsers, Gmail per account, Telegram, Ollama, disk space,
-policy integrity, settings. Read-only: it sends nothing, reads no mail bodies and changes nothing (the vault test uses
+OneDrive (no write zone may sync to the cloud), policy integrity, settings.
+Read-only: it sends nothing, reads no mail bodies and changes nothing (the vault test uses
 a throwaway entry it deletes again).
 """
 from __future__ import annotations
@@ -116,9 +117,14 @@ def run(core) -> list[tuple[str, str, str]]:
         detail = ("; ".join(bad) if bad else "all circuits closed") + (f"; {q} item(s) waiting in the offline queue" if q else "")
         return ("WARN" if bad or q else "PASS"), detail
 
+    def cloud_sync():
+        from friday import onedrive
+        return onedrive.check(core.policy.write_zones, core.paths.folders, onedrive.roots())
+
     for name, fn in (("brain", brain), ("vault", vault), ("browsers", browsers), ("gmail", gmail),
                      ("telegram", telegram), ("ollama", ollama), ("amizone", amizone), ("services", services),
-                     ("disk space", disk), ("policy integrity", policy), ("settings", settings)):
+                     ("disk space", disk), ("onedrive", cloud_sync), ("policy integrity", policy),
+                     ("settings", settings)):
         check(name, fn)
     return list(RESULTS)
 

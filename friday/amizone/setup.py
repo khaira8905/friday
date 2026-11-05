@@ -14,7 +14,7 @@ import sys
 def _ask(prompt: str, window: bool) -> str:
     if window:
         from friday.gmail.setup import _ask_masked
-        return _ask_masked(prompt)
+        return _ask_masked(prompt, "Friday: Amizone login", "paste with Ctrl+V or type; it shows as dots")
     return getpass.getpass(prompt + " (hidden): ")
 
 

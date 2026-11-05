@@ -155,15 +155,16 @@ def main(argv: list[str]) -> int:
 _WINDOW = "--window" in sys.argv
 
 
-def _ask_masked(title: str) -> str:
+def _ask_masked(title: str, window_title: str = "Friday: Gmail app password",
+                hint: str = "16 letters; paste with Ctrl+V. It shows as dots.") -> str:
     """A small window with one masked box: Ctrl+V paste works there (a console password prompt can't paste)."""
     import tkinter as tk
     out = {"v": ""}
     root = tk.Tk()
-    root.title("Friday: Gmail app password")
+    root.title(window_title)
     root.attributes("-topmost", True)
     root.resizable(False, False)
-    tk.Label(root, text=title + "\n(16 letters; paste with Ctrl+V. It shows as dots.)").pack(padx=12, pady=(10, 4))
+    tk.Label(root, text=title + "\n(" + hint + ")").pack(padx=12, pady=(10, 4))
     e = tk.Entry(root, show="•", width=28)
     e.pack(padx=12)
 

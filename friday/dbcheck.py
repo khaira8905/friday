@@ -2,7 +2,7 @@
 
 For every *.db in data/: PRAGMA quick_check. If it isn't "ok":
   1. try a repair: REINDEX, then copy what can be read into a fresh file (VACUUM INTO) and check that;
-  2. otherwise restore the file from the newest backup zip (Documents\\Friday\\backups) that has it;
+  2. otherwise restore the file from the newest backup zip (FridayData\\backups) that has it;
   3. otherwise move the broken file aside (<name>.corrupt-<time>) so Friday starts with a fresh one.
 The broken original is always kept next to it, and the user is told what happened.
 """

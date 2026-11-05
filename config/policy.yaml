@@ -14,11 +14,11 @@ zones:
   # Friday may create, move into and rename files here (always confirm-tier).
   write:
     - "{Downloads}\\Friday"
-    - "{Documents}\\Friday"
+    - "{FridayData}"
   # File contents from here may go into a brain prompt without asking.
   # Anywhere else in the read zones, sending file contents to the brain is confirm-tier.
   prompt_ok:
-    - "{Documents}\\Friday"
+    - "{FridayData}"
     - "{Downloads}\\Friday\\papers"   # public papers Friday downloaded itself
   # Always denied, for every tool, whatever the zones above say.
   deny:

@@ -15,6 +15,7 @@ cd C:\Users\GURJASHAN\Friday
 | What | Command |
 |---|---|
 | Start Friday (no window; orb + tray icon appear) | `.venv\Scripts\pythonw -m friday` |
+| Start Friday in a terminal, panel in your browser (click the orb to open it; Ctrl+C or close the window to quit) | double-click `start.bat` |
 | Quit a running Friday cleanly (same as tray → Quit) | `.venv\Scripts\python -m friday.quit` |
 | Chat in the terminal instead (for testing) | `.venv\Scripts\python -m friday.chat` |
 | Check its memory use | `.venv\Scripts\python -m friday.ramcheck` |
@@ -200,7 +201,7 @@ changed and `git revert <commit>` undoes one.
    (or Windows Credential Manager → Windows Credentials → entries for "Friday").
 3. Delete the Telegram bot if you made one: @BotFather → `/deletebot`.
 4. Delete `%LOCALAPPDATA%\Friday` (Friday's Chrome profile, Whisper model, runtime files).
-5. Delete this folder. Your own files in `Downloads\Friday` and `Documents\Friday` stay unless you delete them.
+5. Delete this folder. Your own files in `Downloads\Friday` and `%USERPROFILE%\FridayData` stay unless you delete them.
 
 ## What Friday may never do
 

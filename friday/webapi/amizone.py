@@ -37,6 +37,7 @@ def amizone(core: "Friday", q: dict) -> dict:
     upcoming = sorted(({**a, "due_t": parse_due(a["due"])} for a in st.assignments()), key=lambda a: a["due_t"] or 9e12)
     upcoming = [a for a in upcoming if a["due_t"] and a["due_t"] > now][:20]
     return {"status": s.status(), "set_up": core.services["vault"].has("amizone_username"), "courses": courses,
+            "mode": "extension" if s.extension_only() else "both", "source": st.meta("last_source") or "",
             "marks": st.marks()[:60], "today": st.timetable(DAYS[datetime.now().weekday()]), "week": st.timetable(),
             "upcoming": upcoming, "notices": st.notices(15), "warn": warn, "danger": danger}
 

@@ -46,6 +46,8 @@ class Sync:
         now = now or time.time()
         if not self.core.settings.get("amizone.enabled", True) or self.store.meta("needs_user"):
             return False
+        if self.extension_only():                     # Phase 36: data comes from the extension only
+            return False
         if not self.core.services["vault"].has("amizone_username"):
             return False
         hours = float(self.core.settings.get("amizone.sync_hours", 3) or 3)
@@ -76,22 +78,38 @@ class Sync:
                 s.set_meta("last_error", f"{type(e).__name__}: {e}"[:300])
                 self.core.audit.log("amizone_sync", {}, "-", "error", str(e)[:200], origin="system")
                 return f"Amizone sync failed ({e}); I'll try again in {wait / 3600:.1f} h."
-            changes = s.apply(snap, now)
-            for k in ("backoff", "next_try", "last_error", "needs_user"):
-                s.set_meta(k, None)
-            st = self.core.settings
-            found = alerts.build(s, changes, offsets_h=tuple(st.get("amizone.alert_offsets_h", (72, 24, 3))),
-                                 warn=float(st.get("amizone.warn_percent", 80)),
-                                 danger=float(st.get("amizone.danger_percent", 75)))
-            alerts.send(self.core, found)
-            self.core.audit.log("amizone_sync", {"courses": len(snap.get("courses") or [])}, "-", "auto",
-                                f"{len(changes)} changes, {len(found)} alerts", origin="system")
-            self.core.emit("amizone_synced", changes=len(changes))
-            return f"Amizone synced: {len(snap.get('courses') or [])} courses, {len(changes)} changes, " \
-                   f"{len(found)} alerts."
+            r = self._apply(snap, now, "scraper")
+            return f"Amizone synced: {len(snap.get('courses') or [])} courses, {r['changes']} changes, " \
+                   f"{r['alerts']} alerts."
         finally:
             self.running = False
             self._lock.release()
+
+    def _apply(self, snap: dict, now: float, source: str) -> dict:
+        """Store a snapshot (history kept) and send the alerts it causes. Same path for scraper and extension."""
+        s = self.store
+        changes = s.apply(snap, now)
+        for k in ("backoff", "next_try", "last_error", "needs_user"):
+            s.set_meta(k, None)
+        s.set_meta("last_source", source)
+        st = self.core.settings
+        found = alerts.build(s, changes, offsets_h=tuple(st.get("amizone.alert_offsets_h", (72, 24, 3))),
+                             warn=float(st.get("amizone.warn_percent", 80)),
+                             danger=float(st.get("amizone.danger_percent", 75)))
+        alerts.send(self.core, found)
+        self.core.audit.log("amizone_sync", {"courses": len(snap.get("courses") or []), "source": source}, "-",
+                            "auto", f"{len(changes)} changes, {len(found)} alerts", origin="system")
+        self.core.emit("amizone_synced", changes=len(changes))
+        return {"changes": len(changes), "alerts": len(found)}
+
+    def apply_snapshot(self, snap: dict, source: str = "extension") -> dict:
+        """Phase 36: data the extension sent (already validated and parsed). Waits for a running sync."""
+        with self._lock:
+            return self._apply(snap, time.time(), source)
+
+    def extension_only(self) -> bool:
+        """Setting amizone.mode = "extension": no background scraping, no saved password needed."""
+        return str(self.core.settings.get("amizone.mode", "both")) == "extension"
 
     def tick(self) -> None:
         """Called on the core's 30-second tick: deadline and attendance reminders from the local copy. The sync

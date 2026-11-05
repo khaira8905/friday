@@ -58,6 +58,7 @@ ALLOWED: dict[str, Any] = {
     "voice.rate": lambda v: int(_num(v, 100, 300)),
     "voice.tts_voice": lambda v: str(v).strip()[:80],
     "amizone.sync_hours": lambda v: _num(v, 1, 24),
+    "amizone.mode": lambda v: _choice(v, ("both", "extension")),   # Phase 36: extension-only = no password
     "amizone.warn_percent": lambda v: _num(v, 50, 100),
     "amizone.danger_percent": lambda v: _num(v, 50, 100),
     "amizone.alert_offsets_h": lambda v: sorted({int(_num(x, 1, 336)) for x in

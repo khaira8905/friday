@@ -194,6 +194,8 @@ def main() -> int:
         threading.Thread(target=lambda: (quitmod.wait(quit_handle), quit_all()), daemon=True,
                          name="friday-quit").start()
     instance.listen(core.paths.run_dir, lambda tab: panel.open(user=True, tab=tab), quit_event)  # 2nd start
+    from friday.amizone import inbox as amizone_inbox
+    amizone_inbox.listen(core, quit_event)       # Phase 36: pages from the Friday for Amizone extension
     core.emit("started")
     if console.enabled():
         console.announce(core.port, core.ui_token)

@@ -18,9 +18,12 @@ if TYPE_CHECKING:
       gemini=False)
 def amizone_sync(args: dict, core: "Friday"):
     from friday.amizone.sync import get
-    if not core.services["vault"].has("amizone_username"):
-        raise ToolError("Amizone isn't set up: run  .venv\\Scripts\\python -m friday.amizone.setup")
-    return get(core).run(on_demand=True)
+    sync = get(core)
+    if sync.extension_only() or not core.services["vault"].has("amizone_username"):   # Phase 36
+        return ("Amizone data comes from the 'Friday for Amizone' extension: open Amizone in Chrome, log in, and "
+                "click Send all in the extension's popup." + ("" if sync.extension_only() else
+                " (Or save a login for the background scraper: .venv\\Scripts\\python -m friday.amizone.setup)"))
+    return sync.run(on_demand=True)
 
 
 @tool("amizone_info", "Answer from Friday's local copy of Amizone: e.g. 'attendance in CSE207', 'can I skip "

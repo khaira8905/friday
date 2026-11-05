@@ -34,7 +34,17 @@ async function loadAmizone() {
     (st.needs_user ? " · needs you to log in once" : "")),
     btn(st.running ? "Syncing…" : "Sync now", async () => { await api("/api/amizone/sync", {}); toast("Checking Amizone…"); }, "primary"));
   box.append(top);
-  if (!d.set_up) box.append(el("p", "warn", "Not set up yet: run  .venv\\Scripts\\python -m friday.amizone.setup"));
+  /* Phase 36: the extension is the main way in; extension-only mode needs no saved password */
+  const src = el("div", "row"), sel = el("select");
+  for (const [v, label] of [["both", "Extension + background scraper"], ["extension", "Extension only (no saved password)"]]) {
+    const o = el("option", "", label); o.value = v; o.selected = d.mode === v; sel.append(o);
+  }
+  sel.onchange = async () => { const r = await setPref("amizone.mode", sel.value); if (r.ok) loadAmizone(); };
+  sel.setAttribute("aria-label", "Where Amizone data comes from");
+  src.append(el("span", "muted", "Data from"), sel, el("span", "grow muted", d.source ? `last: ${d.source}` : ""));
+  box.append(src);
+  if (d.mode === "extension" && d.set_up) box.append(el("p", "muted", "A login is still saved. To remove it: .venv\\Scripts\\python -m friday.amizone.setup --forget"));
+  if (d.mode !== "extension" && !d.set_up) box.append(el("p", "muted", "Use the Friday for Amizone extension (Send all), or save a login for the background scraper: .venv\\Scripts\\python -m friday.amizone.setup"));
 
   const att = el("div", "card"); att.append(el("h3", "", "Attendance"));
   if (!d.courses.length) att.append(el("p", "muted", "No data yet."));

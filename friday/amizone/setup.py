@@ -24,6 +24,13 @@ def main(argv: list[str] | None = None) -> int:
     from friday.core import Friday
     core = Friday(start_worker=False)
     vault = core.services["vault"]
+    if "--forget" in argv:     # Phase 36, extension-only mode: no saved Amizone password at all
+        for name in ("amizone_username", "amizone_password"):
+            if vault.has(name):
+                vault.delete(name)
+        core.audit.log("amizone_setup", {}, "-", "user", "removed the saved Amizone login", origin="user")
+        print("Removed the saved Amizone login. Data now comes only from the Friday for Amizone extension.")
+        return 0
     user = _ask("Amizone username (enrolment number)", window).strip()
     pw = _ask("Amizone password", window)
     if not user or not pw:

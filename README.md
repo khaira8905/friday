@@ -149,6 +149,32 @@ sent it a message once.
 Friday can use Brave as well as Chrome, each with its own separate profile (never your normal browser profiles).
 Say "…in Brave" for one task, or set the default browser in Settings. If Brave isn't installed Friday says so.
 
+## Amizone: the "Friday for Amizone" extension (Chrome or Brave)
+
+This is the main way your Amizone data gets to Friday. You log in to Amizone yourself in your normal browser. The
+extension reads the pages you have open and hands them to Friday on this laptop. It can only see s.amizone.net, makes
+no network calls of its own and never reads cookies, passwords or form fields.
+
+1. Open `chrome://extensions` (in Brave: `brave://extensions`) and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and choose the folder `C:\Users\GURJASHAN\Friday\extension\amizone`.
+3. Click the puzzle-piece icon in the toolbar and **pin** "Friday for Amizone".
+4. In a terminal in the Friday folder, run:
+   ```
+   .venv\Scripts\python -m friday.amizone.extension_setup
+   ```
+   This registers Friday's small helper for Chrome and Brave, for your Windows user only (no admin needed). Only
+   this extension may use it. Its ID is `ijljgnokpoaognkhlldapkafooflikji`, fixed by the manifest's key. If
+   chrome://extensions shows a different ID, run the command again with `--id <that ID>`.
+5. Log in at https://s.amizone.net, click the Friday icon, then click **Send all**. It opens Attendance, My Courses,
+   Results, Time table and Assignments in that tab, one every few seconds, and sends each one.
+   **Send this page to Friday** sends just the page you're on. A small "new" badge means Friday found changes.
+
+Friday stores the data in the same place and keeps the same history as before, and sends the usual alerts: deadlines,
+attendance below 80 % or 75 %, and new marks. The panel's Amizone tab has a **Data from** switch.
+**Extension only** turns off the background scraper, so no Amizone password has to be saved. To remove one that is
+saved: `.venv\Scripts\python -m friday.amizone.setup --forget`. To remove the helper:
+`.venv\Scripts\python -m friday.amizone.extension_setup --remove`.
+
 ## WhatsApp, routines, schedules, research
 
 - **WhatsApp:** the first `send_whatsapp` shows WhatsApp Web in Friday's Chrome; scan the QR code once.

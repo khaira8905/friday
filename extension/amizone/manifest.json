@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Friday for Amizone",
+  "version": "1.0.0",
+  "description": "Sends your Amizone pages (attendance, courses, marks, timetable, assignments) to Friday on this laptop. No other sites, no network calls.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1yP73t2DvMczWeRKC4uB1qLxZb25l/GOG5iLs0uDIDFYZxVjoprA8qj/BfP9ik3JzxTZFXH5UG3xl0Mghs6Dek6GLxc8AXNQafJJwF0lEV7YjyWrmNPRU6hdg6INZ8w9rrKoJvHM55rzZVaLZxgry4HtSKku+Qb0bkyvUuDa5P0zoTww2q+TbWxjLSMjVt52clxUWRvQYGvahrEreXKfPseEhFjS7rSVG9EvgFbeH7VkY0i/QQTcNrzi/6s5ujCfGX708UhxmS0x+SF6/aVLphdwP9ovFQwDgr48IDdvaspUfMGhpfCbzX/rCqgOvNseTSkG3hTADULzX1pG0uLkOwIDAQAB",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "https://s.amizone.net/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Friday for Amizone",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self'; style-src 'self'; default-src 'none'"
+  },
+  "minimum_chrome_version": "116"
+}

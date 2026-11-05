@@ -37,6 +37,7 @@ ALLOWED: dict[str, Any] = {
     "voice.speak_replies": lambda v: bool(v),
     "hotkeys.push_to_talk": lambda v: _match(str(v).lower(), HOTKEY),
     "hotkeys.screen_question": lambda v: _match(str(v).lower(), HOTKEY),
+    "hotkeys.panel": lambda v: _match(str(v).lower(), HOTKEY),
     "orb.position": lambda v: [int(v[0]), int(v[1])],
     # Phase 28: up to three custom colours and the orb editor
     "ui.accent2": lambda v: _match(v, HEX),

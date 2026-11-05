@@ -120,7 +120,7 @@ def status(core: "Friday", q: dict) -> dict:
                          "running": "phone" in core.services},
             "gmail": {"configured": bool(gmail_accounts.labels(core)), "accounts": gmail_accounts.registry(core)},
             "trusted": trust(core).load(),
-            "hotkeys": {k: core.settings.get(f"hotkeys.{k}") for k in ("kill", "push_to_talk", "screen_question")}}
+            "hotkeys": {k: core.settings.get(f"hotkeys.{k}") for k in ("kill", "push_to_talk", "screen_question", "panel")}}
 
 
 @post("/api/trusted")

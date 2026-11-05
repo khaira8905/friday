@@ -6,7 +6,6 @@ The chat panel is a separate process (friday.panel) started only when needed.
 from __future__ import annotations
 
 import ctypes
-import json
 import os
 import subprocess
 import sys
@@ -22,13 +21,14 @@ from friday.hotkeys import Hotkeys
 from friday.orb import Orb
 from friday.tray import Tray
 
-ERROR_ALREADY_EXISTS = 183
+from friday import instance
+from friday.panel_launcher import PanelLauncher
+
 CREATE_NO_WINDOW = 0x08000000
 
 
 def single_instance() -> bool:
-    ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\FridayDaemon")
-    return ctypes.windll.kernel32.GetLastError() != ERROR_ALREADY_EXISTS
+    return instance.claim(instance.DAEMON)
 
 
 def ticker(core: Friday, stop: threading.Event) -> None:
@@ -42,46 +42,15 @@ def ticker(core: Friday, stop: threading.Event) -> None:
         core.emit("tick")
 
 
-class PanelLauncher:
-    """Starts the chat panel process on demand; brings it forward if it is already open."""
-
-    def __init__(self, core: Friday, orb: Orb):
-        self.core, self.orb = core, orb
-        self.proc: subprocess.Popen | None = None
-        self._lock = threading.Lock()
-
-    def open(self, mini: bool = False, user: bool = False) -> None:   # user: same behaviour here (see console.py)
-        if mini:
-            from friday import prefs
-            prefs.set_pref(self.core, "ui.mini", True)   # the panel reads it and shrinks to mini mode
-        with self._lock:
-            if self.proc and self.proc.poll() is None:
-                hwnd = ctypes.windll.user32.FindWindowW(None, "Friday panel")
-                if hwnd:
-                    ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-                    ctypes.windll.user32.SetForegroundWindow(hwnd)
-                return
-            env = dict(os.environ, FRIDAY_PANEL="1")    # Phase 31: no HTTPS trust store needed (localhost only)
-            self.proc = subprocess.Popen([pythonw(), "-m", "friday.panel"], stdin=subprocess.PIPE, env=env,
-                                         cwd=str(self.core.paths.root), creationflags=CREATE_NO_WINDOW)
-            cfg = {"port": self.core.port, "token": self.core.ui_token, "orb": list(self.orb.rect()),
-                   "geometry": self.core.settings.get("panel.geometry", {}) or {}}   # Phase 32: per monitor
-            self.proc.stdin.write((json.dumps(cfg) + "\n").encode())
-            self.proc.stdin.close()
-
-    def close(self) -> None:
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
-
-
 def main() -> int:
     from friday import console
-    if not single_instance():
+    if not single_instance():           # already running: bring its panel forward instead of a second Friday
+        from friday.paths import Paths
+        told = instance.signal_open(Paths().run_dir)
         if console.enabled():
-            print("Friday is already running (look for the orb or the tray icon).\n"
-                  "Quit it first (tray -> Quit Friday, or: .venv\\Scripts\\python -m friday.quit), then run start.bat "
-                  "again.", file=sys.stderr)
-            return 2
+            print("Friday is already running" + (": its panel is coming to the front." if told else
+                  " (look for the orb or the tray icon).") + "\nTo restart it: .venv\\Scripts\\python -m friday.quit, "
+                  "then start it again.", file=sys.stderr)
         return 0
     from friday.config_check import check_policy, check_settings
     from friday.paths import Paths
@@ -99,6 +68,12 @@ def main() -> int:
     log_file = open(core.paths.logs / "daemon.log", "a", encoding="utf-8", buffering=1)
     sys.stderr = console.Tee(sys.__stderr__, log_file) if console.enabled() else log_file  # pythonw has no console
     print(f"--- start {time.ctime()}", file=sys.stderr)
+    try:   # panels / WebView2 left from earlier runs (Friday's own only, matched by command line)
+        n = instance.cleanup_strays(paths.root, paths.runtime / "panel-webview")
+        if n:
+            print(f"removed {n} stray panel process(es) from an earlier run", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001
+        print(f"stray panel check failed: {e}", file=sys.stderr)
     server.start(core)
     (core.paths.run_dir / "friday.pid").write_text(str(os.getpid()), encoding="utf-8")
     core.state.set("clean_exit", False)
@@ -203,7 +178,8 @@ def main() -> int:
                      name="friday-orb-warm").start()   # first run renders and caches every state
     orb.wait_ready()
     refresh_orb()
-    bindings = {core.settings.get("hotkeys.kill", "ctrl+shift+f12"): lambda: core.say(core.kill())}
+    bindings = {core.settings.get("hotkeys.kill", "ctrl+shift+f12"): lambda: core.say(core.kill()),
+                core.settings.get("hotkeys.panel", "ctrl+alt+k"): lambda: panel.open(user=True, tab="palette")}
     core.emit("hotkeys", bindings=bindings)   # voice and screen-question add theirs here
     hotkeys = Hotkeys(bindings)
     hotkeys.start()
@@ -217,6 +193,7 @@ def main() -> int:
     if quit_handle:
         threading.Thread(target=lambda: (quitmod.wait(quit_handle), quit_all()), daemon=True,
                          name="friday-quit").start()
+    instance.listen(core.paths.run_dir, lambda tab: panel.open(user=True, tab=tab), quit_event)  # 2nd start
     core.emit("started")
     if console.enabled():
         console.announce(core.port, core.ui_token)

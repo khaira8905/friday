@@ -201,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def api_state(core: "Friday") -> dict:
     from friday import design, themes  # noqa: F401
-    from friday import modes
+    from friday import modes, panel_launcher
     return {
         "brain": core.brain_name,
         "mode": core.mode,
@@ -225,6 +225,7 @@ def api_state(core: "Friday") -> dict:
         "recording": bool(getattr(core.services.get("voice"), "recording", False)),
         "screens": list(core.pending_screens),
         "sending": [info for info, _ in core.sending.values()],
+        "open_request": panel_launcher.ui_request(core),   # 2026-11-06: switch tab / focus, no second panel
         "notice": next((n for n in reversed(core.state.get("notifications") or []) if not n.get("held")), None),     # Phase 26: auto messages in their Undo window
     }
 

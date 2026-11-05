@@ -24,7 +24,7 @@ async function loadSettings() {
 
   const keys = el("div", "card"); keys.append(el("h3", "", "Hotkeys (restart Friday to apply)"));
   keys.append(field("Kill switch (fixed)", el("code", "", s.hotkeys.kill || "ctrl+shift+f12")));
-  for (const [k, label] of [["push_to_talk", "Push to talk"], ["screen_question", "Screen question"]]) {
+  for (const [k, label] of [["push_to_talk", "Push to talk"], ["screen_question", "Screen question"], ["panel", "Open panel + Ctrl+K"]]) {
     const inp = el("input"); inp.value = p["hotkeys." + k] || s.hotkeys[k] || ""; inp.style.width = "160px";
     inp.onchange = () => setPref("hotkeys." + k, inp.value);
     keys.append(field(label, inp));

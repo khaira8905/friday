@@ -1,9 +1,14 @@
 """Test fixtures: a throwaway home folder and Friday root, so tests never touch the real ones."""
 from __future__ import annotations
 
+import os
 import shutil
 import threading
 import time
+
+# Single-instance mutexes and the open event get a per-run suffix, so tests never meet (or signal) the real Friday
+# that may be running on this laptop. Set before anything imports friday.instance; subprocesses inherit it.
+os.environ.setdefault("FRIDAY_INSTANCE_TAG", f"-test{os.getpid()}")
 
 import keyring
 import keyring.backend

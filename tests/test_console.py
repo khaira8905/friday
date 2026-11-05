@@ -33,19 +33,23 @@ def _panel():
     return p, opened, now
 
 
-def test_orb_click_always_opens_a_tab():
+def test_orb_click_reuses_the_open_tab():
+    """2026-11-06: an orb click while a tab is live goes to that tab (switch + bring forward), never a new tab."""
     p, opened, now = _panel()
     p.core.ui_seen = now["t"]                 # a tab is already open
-    assert p.open(user=True)
+    assert p.open(user=True) == "focused"
+    assert opened == [] and p.core.ui_request["focus"]
+    now["t"] += console.LIVE_S + 1            # no tab polling any more: the click opens one
+    assert p.open(user=True) == "spawned"
     assert opened == ["http://127.0.0.1:4000/ui?t=tok"]
 
 
 def test_automatic_open_skips_when_a_tab_is_live():
     p, opened, now = _panel()
-    assert p.open()                           # no tab yet: opens one
-    assert not p.open()                       # same burst: no second tab
+    assert p.open() == "spawned"              # no tab yet: opens one
+    assert p.open() == "focused"              # same burst: no second tab
     now["t"] += console.LIVE_S + 1            # tab closed (no polls)
-    assert p.open()
+    assert p.open() == "spawned"
     assert len(opened) == 2
 
 

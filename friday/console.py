@@ -51,7 +51,11 @@ def panel_url(port: int, token: str) -> str:
 
 def announce(port: int, token: str, open_browser: bool = True) -> str:
     url = panel_url(port, token)
-    term = sys.__stderr__ or sys.stderr      # the terminal only: the token never goes into logs/daemon.log
+    term = sys.__stderr__                    # the terminal only: the token never goes into logs/daemon.log
+    if term is None:                         # no terminal (pythonw): don't fall back to the log file
+        if open_browser:
+            webbrowser.open(url)
+        return url
     print("\n  Friday is running.", file=term)
     print(f"  Panel: {url}", file=term)
     print("  The link works only until Friday quits. Press Ctrl+C here (or close this window) to quit.\n",
@@ -67,27 +71,35 @@ LIVE_S = 10.0   # an open panel tab polls /api/state every 0.9 s (4 s when hidde
 class BrowserPanel:
     """Stands in for the desktop panel window in console mode: the panel opens as a browser tab.
 
-    A click on the orb (or tray / orb menu / file drop: user=True) always opens a tab. Automatic opens (a new
-    approval, a handoff, an Undo toast) open one only when no panel tab is already polling, so tabs don't pile up.
+    One tab only (2026-11-06 fix: every orb/tray click used to open another tab). While a panel tab is polling, any
+    open (orb, tray, hotkey, Telegram /open, approvals) is sent to that tab instead: it switches to the requested tab
+    and asks the browser to bring it forward (browsers may only flash it). A new tab opens only when none is live.
     """
 
     def __init__(self, core, opener: Callable[[str], object] = webbrowser.open, clock=None):
         import time
         self.core, self.opener, self.clock = core, opener, clock or time.monotonic
+        self._lock = threading.Lock()
 
     def tab_open(self) -> bool:
         seen = getattr(self.core, "ui_seen", None)
         return seen is not None and self.clock() - seen < LIVE_S
 
-    def open(self, mini: bool = False, user: bool = False) -> bool:
+    def open(self, mini: bool = False, user: bool = False, tab: str = "") -> str:
+        from friday.panel_launcher import request_tab
         if mini:
             from friday import prefs
             prefs.set_pref(self.core, "ui.mini", True)   # the page reads it and switches to mini mode
-        if not user and self.tab_open():
-            return False
-        self.core.ui_seen = self.clock()     # counts as live from now: a burst of events opens one tab, not five
-        self.opener(panel_url(self.core.port, self.core.ui_token))
-        return True
+        with self._lock:
+            if self.tab_open():
+                if user or tab:
+                    request_tab(self.core, tab, focus=True)
+                return "focused"
+            if tab or user:
+                request_tab(self.core, tab)
+            self.core.ui_seen = self.clock()  # counts as live from now: a burst of events opens one tab, not five
+            self.opener(panel_url(self.core.port, self.core.ui_token))
+            return "spawned"
 
     def close(self) -> None:   # browser tabs are the user's; the link stops working once Friday quits
         pass

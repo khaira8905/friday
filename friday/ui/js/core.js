@@ -111,6 +111,26 @@ onState((s) => {
   if (s.theme) applyTheme(s.theme);
 });
 
+/* ---- open requests (2026-11-06): the orb/tray/hotkey/Telegram reuse this window instead of opening another ---- */
+let lastOpenSeq = null;
+function applyOpenRequest(r) {
+  if (!r) return;
+  const first = lastOpenSeq === null;
+  if (r.seq === lastOpenSeq) return;
+  lastOpenSeq = r.seq;
+  if (first && r.age > 15) return;                    /* an old request from before this page loaded */
+  if (r.tab === "palette") openPalette();
+  else if (r.tab && F.tabs.some((t) => t.id === r.tab)) show(r.tab);
+  if (r.focus && !pyapi()) {                           /* a browser tab: ask to come forward, flash the title */
+    try { window.focus(); } catch (e) { /* the browser may refuse */ }
+    if (document.hidden) {
+      const title = document.title; let n = 0;
+      const t = setInterval(() => { document.title = n++ % 2 ? title : "● Friday"; if (n > 8 || !document.hidden) { clearInterval(t); document.title = title; } }, 700);
+    }
+  }
+}
+onState((s) => applyOpenRequest(s.open_request));
+
 /* ---- theme & mini mode ---------------------------------------------------------------------------- */
 let lastPrefs = "";
 function applyPrefs(p) {

@@ -240,17 +240,24 @@ class Panel:
             elif time.time() - self.last_active > IDLE_CLOSE_S:
                 return self.close()
 
-    def run(self) -> None:
+    def run(self, webview_dir: str | None = None) -> None:
         threading.Thread(target=self._idle_watch, daemon=True).start()
-        webview.start(private_mode=True, gui="edgechromium")
+        # Friday's own WebView2 data folder: its processes carry this --user-data-dir, so strays are recognisable.
+        webview.start(private_mode=True, gui="edgechromium", storage_path=webview_dir)
+
+
+ALREADY_OPEN = 3
 
 
 def main() -> int:
+    from friday import instance
+    if not instance.claim(instance.PANEL):   # 2026-11-06: never a second panel window, whoever starts it
+        return ALREADY_OPEN
     try:
         cfg = json.loads(sys.stdin.readline())
     except json.JSONDecodeError:
         return 2
-    Panel(cfg).run()
+    Panel(cfg).run(cfg.get("webview_dir"))
     return 0
 
 

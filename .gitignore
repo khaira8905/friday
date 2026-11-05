@@ -5,7 +5,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 logs/
-data/
+/data/
 screens/
 escalations/
 _avg_/

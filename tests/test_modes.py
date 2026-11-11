@@ -11,6 +11,7 @@ from friday import fastpath
 from friday.core import Task
 from friday.settings import Settings
 from tests.conftest import call, text
+from friday.brain.ollama import DEFAULT_MODEL
 from tests.fake_ollama import GB, FakeOllama
 
 
@@ -81,22 +82,27 @@ def test_local_brain_uses_tools_through_the_gate_with_full_access(core, ollama, 
     reply = core.think(Task(text="what day is it and what's my thesis about graph neural networks"))
     assert reply == "It is Sunday."
     first = ollama.chats[0]
-    assert first["keep_alive"] == "3m" and first["stream"] is True
+    assert first["keep_alive"] == "2m" and first["stream"] is True       # Phase 37: 2 minutes
     assert "graph neural networks" in first["messages"][-1]["content"]          # memories: full access
     names = {t["function"]["name"] for t in first["tools"]}
-    assert {"read_file", "time_now", "browser_open"} <= names                   # same tools as Claude
+    every = {t["name"] for t in __import__("friday.server", fromlist=["x"]).tool_list(core, brain="local")}
+    # Phase 37: a short list that fits the 4096 context (from the same tools as Claude), core tools included
+    assert names <= every and "time_now" in names and len(names) <= 15 < len(every)
     assert ollama.chats[1]["messages"][-1]["role"] == "tool"
     log = (core.paths.logs / "actions.jsonl").read_text(encoding="utf-8")
     assert '"origin": "brain:local"' in log and parts and parts[-1] == "It is Sunday."
 
 
 def test_context_capped_to_budget(core, ollama, plenty_of_ram):
+    from friday import prefs
     core.switch_mode("local")
     core.think(Task(text="hi"))
-    ctx = ollama.chats[0]["options"]["num_ctx"]
+    assert ollama.chats[0]["options"]["num_ctx"] == 4096                # Phase 37: 4096 by default
+    prefs.set_pref(core, "local.ctx", 32768)                             # editable; then the budget caps it
+    core.brains["local"].histories.clear()
+    core.think(Task(text="hi there"))
     # 4 GB budget - 1.2 GB weights - 0.5 GB overhead = 2.3 GB at 0.1 GB per 1k tokens -> 23k
-    assert ctx == 23 * 1024
-    from friday import prefs
+    assert ollama.chats[-1]["options"]["num_ctx"] == 23 * 1024
     prefs.set_pref(core, "local.ram_budget_gb", 2)
     core.brains["local"].histories.clear()
     core.think(Task(text="hi again"))
@@ -113,7 +119,7 @@ def test_refuses_to_load_when_free_ram_is_short(core, ollama, monkeypatch):
 
 
 def test_already_loaded_model_skips_the_ram_check(core, ollama, monkeypatch):
-    ollama.loaded = ["lfm3:1.7b"]
+    ollama.loaded = [DEFAULT_MODEL]
     VM = namedtuple("VM", "available total percent")
     monkeypatch.setattr(psutil, "virtual_memory", lambda: VM(int(1 * GB), 16 * GB, 95.0))
     core.switch_mode("local")
@@ -205,20 +211,22 @@ def test_resources_and_mode_api(core, ollama):
 
 
 # ---- Local: strong (qwen3:8b) and real loaded sizes --------------------------------------------------
-def test_local_strong_picks_the_bigger_model(core, ollama):
+def test_local_qwen_picks_the_bigger_model(core, ollama, plenty_of_ram):
+    from friday.brain.ollama import DEFAULT_MODEL
     ollama.models.append({"name": "qwen3:8b", "model": "qwen3:8b", "size": int(4.9 * GB)})
-    msg = core.switch_mode("local strong")
-    assert msg.startswith("Switched to Local: strong") and core.settings.get("local.model") == "qwen3:8b"
+    msg = core.switch_mode("local qwen")
+    assert msg.startswith("Switched to Local: Qwen") and core.settings.get("local.model") == "qwen3:8b"
     from friday.server import api_state
-    assert api_state(core)["mode_label"] == "Local: strong"
-    assert core.switch_mode("local light").startswith("Switched to Local.")
-    assert core.settings.get("local.model") == "lfm3:1.7b"
+    assert api_state(core)["mode_label"] == "Local: Qwen"
+    assert core.switch_mode("local strong").startswith("Switched to Local: Qwen")     # the old name still works
+    assert core.switch_mode("local light").startswith("Switched to Local: light")
+    assert core.settings.get("local.model") == DEFAULT_MODEL
 
 
 def test_guard_uses_the_real_loaded_size(core, ollama, plenty_of_ram):
     core.switch_mode("local")
     core.think(Task(text="hi"))                          # loads; fake /api/ps reports no size -> file size kept
-    core.state.set("local_loaded_sizes", {"lfm3:1.7b": int(4.5 * GB)})   # what Ollama really used last time
+    core.state.set("local_loaded_sizes", {DEFAULT_MODEL: int(4.5 * GB)})   # what Ollama really used last time
     ollama.loaded = []
     reply = core.think(Task(text="hi again"))
     assert "4.5 GB" in reply and "bigger than your RAM budget" in reply

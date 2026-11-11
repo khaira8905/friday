@@ -3,8 +3,11 @@
 - Talks only to 127.0.0.1 / localhost (refuses any other host), so prompts, files, emails and memories never
   leave the laptop. Full data access like Claude mode; same tools, tiers and audit log.
 - RAM guard: before loading the model, free RAM must be at least the budget (local.ram_budget_gb, default 4)
-  + 1.5 GB, and the model must fit the budget. keep_alive 3 minutes so it unloads when idle. The context
-  (num_ctx) is capped from what is left of the budget after the model's weights.
+  + 1.5 GB, and the model must fit the budget. The heavy model (Local: Qwen) also needs 7.5 GB free
+  (local.qwen_min_free_gb). keep_alive 2 minutes so it unloads when idle (Phase 37). The context (num_ctx) is
+  capped at local.ctx (default 4096) and by what is left of the budget after the model's weights.
+- Phase 37: Friday starts `ollama serve` itself when needed, with low-RAM settings, and stops it after 5 idle
+  minutes (friday/brain/ollama_server.py).
 - Replies stream: partial text is emitted as core event "partial" for the panel.
 Standard library only.
 """
@@ -26,9 +29,10 @@ if TYPE_CHECKING:
     from friday.core import Friday, Task
 
 GB = 1024 ** 3
-DEFAULT_MODEL = "lfm3:1.7b"
+DEFAULT_MODEL = "granite4.1:3b"     # = modes.LOCAL_MODELS["light"] (Phase 37 benchmark)
 HEADROOM_GB = 1.5
-KEEP_ALIVE = "3m"
+KEEP_ALIVE = "2m"
+HEAVY_MIN_FREE_GB = 7.5
 MAX_ROUNDS = 12
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 LOCAL_NOTE = """
@@ -127,7 +131,14 @@ class OllamaBrain:
 
     def ram_check(self, size_bytes: int) -> str:
         """'' if the model may load, else the reason to give the user."""
+        from friday import modes
         size_gb = size_bytes / GB
+        if modes.local_kind(self.core) in modes.HEAVY:
+            need_heavy = float(self.core.settings.get("local.qwen_min_free_gb", HEAVY_MIN_FREE_GB))
+            free = psutil.virtual_memory().available / GB
+            if free < need_heavy:
+                return (f"Local: Qwen ({self.model}) is heavy: it needs at least {need_heavy:g} GB free and "
+                        f"{free:.1f} GB is free. Use Local: light, or close some apps.")
         if size_gb > self.budget_gb:
             return (f"The local model ({self.model}, {size_gb:.1f} GB) is bigger than your RAM budget "
                     f"({self.budget_gb:g} GB). Raise the budget in the panel or pick a smaller model.")
@@ -144,7 +155,8 @@ class OllamaBrain:
         per_1k = float(self.core.settings.get("local.kv_gb_per_1k_tokens", 0.1))
         left = self.budget_gb - size_bytes / GB - 0.5           # 0.5 GB runtime overhead
         ctx = int(max(0.0, left) / per_1k) * 1024
-        return max(2048, min(ctx - ctx % 1024, int(self.core.settings.get("local.max_ctx", 32768))))
+        cap = int(self.core.settings.get("local.ctx", 4096) or 4096)          # Phase 37: 4096 unless edited
+        return max(2048, min(ctx - ctx % 1024, cap, int(self.core.settings.get("local.max_ctx", 32768))))
 
     def _stream(self, body: dict, task: "Task") -> dict:
         """POST /api/chat with stream=True; returns the final assistant message. Watches the kill switch."""
@@ -195,6 +207,11 @@ class OllamaBrain:
 
     def run(self, task: "Task") -> BrainResult:
         core = self.core
+        from friday.brain import ollama_server
+        srv = ollama_server.get(core)
+        how = srv.ensure()                                     # Phase 37: start ollama serve only when needed
+        if how not in ("running", "started", "external"):
+            return BrainResult(False, error=how, model=self.model)
         try:
             entry = self._model_entry()
             if entry is None:
@@ -213,9 +230,12 @@ class OllamaBrain:
         messages += hist[-16:] if hist and time.time() - last < idle else []
         messages.append({"role": "user", "content": build_prompt(core, task, "local")})
         task.tried.append(f"local {self.model} (num_ctx {ctx})")
-        tools = self.tools()
+        from friday.brain.local_tools import select
+        every, used = self.tools(), set()
         try:
             for _ in range(MAX_ROUNDS):
+                tools = select(every, task.text, keep=used)    # Phase 37: a short list fits the 4096 context
+                srv.touch()
                 core.count_usage("local")
                 msg = self._stream({"model": self.model, "messages": messages, "tools": tools, "stream": True,
                                     "keep_alive": KEEP_ALIVE, "options": {"num_ctx": ctx}}, task)
@@ -231,6 +251,7 @@ class OllamaBrain:
                 for call in msg["tool_calls"]:
                     fn = call.get("function") or {}
                     name, args = fn.get("name", ""), fn.get("arguments") or {}
+                    used.add(name)
                     if isinstance(args, str):
                         try:
                             args = json.loads(args)

@@ -9,6 +9,7 @@ import time
 # Single-instance mutexes and the open event get a per-run suffix, so tests never meet (or signal) the real Friday
 # that may be running on this laptop. Set before anything imports friday.instance; subprocesses inherit it.
 os.environ.setdefault("FRIDAY_INSTANCE_TAG", f"-test{os.getpid()}")
+os.environ["FRIDAY_OLLAMA_EXE"] = ""        # Phase 37: tests never start the real `ollama serve`
 
 import keyring
 import keyring.backend

@@ -20,9 +20,14 @@ MODES = {"claude": ("Online: Claude", "claude"), "gemini": ("Online: Gemini", "g
 BADGE = {"claude": "", "gemini": "G", "local": "L", "offline": "O"}
 ALIASES = {"claude": "claude", "online": "claude", "online claude": "claude", "gemini": "gemini",
            "online gemini": "gemini", "local": "local", "ollama": "local", "offline": "offline",
-           "local strong": "local", "local light": "local", "strong": "local"}
-# Local models: light is the default; strong is bigger and smarter but needs a bigger RAM budget.
-LOCAL_MODELS = {"light": "lfm3:1.7b", "strong": "qwen3:8b"}
+           "local strong": "local", "local light": "local", "strong": "local", "local tiny": "local",
+           "local qwen": "local", "tiny": "local", "light": "local", "qwen": "local"}
+# Phase 37 (benchmarked on this laptop, PROGRESS.md): light is the default; tiny is the smallest that still calls
+# tools; Qwen is heavy and only loads with 7.5 GB free. "strong" is the old name for Qwen.
+LOCAL_MODELS = {"light": "granite4.1:3b", "tiny": "lfm3:1.7b", "qwen": "qwen3:8b"}
+LOCAL_LABELS = {"light": "Local: light", "tiny": "Local: tiny", "qwen": "Local: Qwen"}
+HEAVY = {"qwen"}
+KIND_WORDS = {"strong": "qwen", "qwen": "qwen", "tiny": "tiny", "light": "light"}
 
 
 def local_models(core: "Friday") -> dict:
@@ -31,13 +36,16 @@ def local_models(core: "Friday") -> dict:
 
 def local_kind(core: "Friday") -> str:
     model = str(core.settings.get("local.model", LOCAL_MODELS["light"]))
-    return next((k for k, m in local_models(core).items() if m == model), "custom")
+    for k, m in local_models(core).items():
+        if m == model:
+            return "qwen" if k == "strong" else k               # "strong" is the old name for Qwen
+    return "custom"
 
 
 def mode_label(core: "Friday") -> str:
     m = current(core)
-    if m == "local" and local_kind(core) == "strong":
-        return "Local: strong"
+    if m == "local":
+        return LOCAL_LABELS.get(local_kind(core), "Local")
     return label(m)
 
 
@@ -64,15 +72,24 @@ def switch(core: "Friday", name: str) -> str:
     words = " ".join(name.lower().replace(":", " ").split())
     key = ALIASES.get(words)
     if not key:
-        return f"I don't know a mode called '{name}'. Modes: Claude, Gemini, Local (light or strong), Offline."
+        return f"I don't know a mode called '{name}'. Modes: Claude, Gemini, Local (light, tiny or Qwen), Offline."
     note = ""
-    kind = "strong" if "strong" in words else "light" if "light" in words else ""
-    if kind:   # "local strong" / "local light" also picks the local model
+    kind = next((k for w, k in KIND_WORDS.items() if w in words.split()), "")
+    if kind in HEAVY:
+        import psutil
+        free = psutil.virtual_memory().available / 1024 ** 3
+        need = float(core.settings.get("local.qwen_min_free_gb", 7.5))
+        if free < need:
+            return (f"Local: Qwen is heavy and needs at least {need:g} GB free RAM; {free:.1f} GB is free now. "
+                    "Use Local: light, or close some apps first.")
+    if kind:   # "local light" / "local tiny" / "local qwen" also picks the local model
         from friday import prefs
         prefs.set_pref(core, "local.model", local_models(core)[kind])
     if key == "gemini" and not core.brains["gemini"].ready():
         return "The Gemini brain needs an API key in the vault first (ask me: 'get me a Gemini API key')."
     if key in ("local", "offline"):
+        from friday.brain import ollama_server
+        ollama_server.get(core).ensure()                 # Phase 37: Ollama runs only while a local mode is used
         ok, why = core.brains["local"].status()
         if not ok and key == "local":
             return f"Local mode isn't ready: {why}"

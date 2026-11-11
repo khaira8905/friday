@@ -164,6 +164,8 @@ def main() -> int:
         quit_event.set()
         core.kill()
         panel.close()
+        if core.services.get("ollama_server"):    # Phase 37: never leave Friday's ollama serve behind
+            core.services["ollama_server"].stop()
         tray.stop()
         hotkeys.stop()
         orb.close()

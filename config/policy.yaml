@@ -132,6 +132,7 @@ tiers:
     - vault_store_from_page
     - run_routine
     - backup_restore         # added 2026-11-01: overwrites Friday's data (current data is backed up first)
+    - local_model_remove     # added 2026-11-06 at the user's request: Mode tab "Remove model" (user-only tool)
   never:
     - delete_permanent
     - edit_policy

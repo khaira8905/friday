@@ -76,6 +76,10 @@ def run(core) -> list[tuple[str, str, str]]:
     def ollama():
         local = core.brains["local"]
         ok, why = local.status()
+        if not ok and "isn't running" in why:          # Phase 37: stopped on purpose until a local mode is used
+            from friday.brain.ollama_server import ollama_exe
+            if ollama_exe():
+                return "PASS", "Ollama is stopped (Friday starts it when you pick a local mode)"
         return ("PASS" if ok else "WARN"), (f"{local.model} ready" if ok else why)
 
     def disk():

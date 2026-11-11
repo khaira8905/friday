@@ -25,26 +25,62 @@ async function refreshResources() {
   set("free", r.free_gb * 1024, total, r.free_gb + " / " + r.total_gb + " GB");
   set("cpu", r.friday.cpu, 100, r.friday.cpu + " %");
   if (document.activeElement !== $("budget")) { $("budget").value = r.budget_gb; $("budget-val").textContent = r.budget_gb; }
-  if (document.activeElement !== $("local-model")) $("local-model").value = r.model === "qwen3:8b" ? "strong" : "light";
-  $("model-name").textContent = "Model: " + r.model + ". Friday refuses to load it unless free RAM ≥ budget + 1.5 GB; it unloads after 3 idle minutes.";
+  renderLocalModels(r);
+  if (document.activeElement !== $("ctx")) $("ctx").value = r.ctx;
+  $("model-name").textContent = "Model: " + r.model + ". It loads only if free RAM ≥ budget + 1.5 GB (Qwen: 7.5 GB free), "
+    + "unloads after 2 idle minutes, and Ollama itself stops after 5. " + (r.ollama === "stopped" ? "Ollama is stopped now." : "Ollama is running.");
   const u = clear($("usage"));
   const entries = Object.entries(r.usage || {});
   if (!entries.length) u.append(el("span", "muted", "No brain calls yet today."));
   for (const [model, n] of entries) u.append(el("span", "tag", `${model}: ${n}`));
 }
 $("budget").addEventListener("input", () => { $("budget-val").textContent = $("budget").value; });
+/* Phase 37: Local: light (default) / tiny / Qwen (heavy), the context size, and models on disk with Remove */
+function renderLocalModels(r) {
+  const sel = $("local-model");
+  if (document.activeElement === sel) return;
+  const key = JSON.stringify(r.local_models) + r.model;
+  if (sel.dataset.key === key) return;
+  sel.dataset.key = key; clear(sel);
+  for (const m of r.local_models || []) {
+    const o = el("option", "", `${m.label} (${m.model}${m.heavy ? ", heavy: needs 7.5 GB free" : m.kind === "light" ? ", default" : ""})`);
+    o.value = m.kind; o.selected = m.model === r.model; sel.append(o);
+  }
+}
 $("local-model").addEventListener("change", async () => {
-  const model = { light: "lfm3:1.7b", strong: "qwen3:8b" }[$("local-model").value];
-  const r = await setPref("local.model", model);
-  if (r.ok) toast("Local model: " + model + (F.state.mode === "local" ? "" : " (used when you pick Local)"));
-  refreshResources();
+  const r = await api("/api/mode", { mode: "local " + $("local-model").value });
+  toast(r.reply || "");
+  $("local-model").dataset.key = ""; refreshResources(); loadModels();
 });
+$("ctx").addEventListener("change", async () => {
+  const r = await setPref("local.ctx", +$("ctx").value);
+  if (r.ok) toast("Context set to " + r.value + " tokens (used for the next local reply)");
+});
+async function loadModels(start = false) {
+  const d = await api("/api/local/models" + (start ? "?start=1" : ""));
+  const ul = clear($("models-list"));
+  $("models-total").textContent = d.running ? d.total_gb + " GB" : "";
+  $("models-note").textContent = d.running ? "Removing asks you first. You can download a model again later." : "";
+  if (!d.running) {
+    ul.append(el("li", "muted", "Ollama is stopped, so the list isn't available. "),
+      btn("Show models (starts Ollama for 5 minutes)", () => loadModels(true)));
+    return;
+  }
+  for (const m of d.models) {
+    const li = el("li", "row");
+    li.append(el("b", "", m.name), el("span", "muted grow", [m.label, m.params, m.quant, m.loaded ? "loaded now" : ""].filter(Boolean).join(" · ")),
+      el("span", "num", m.size_gb + " GB"));
+    const rm = btn("Remove…", async () => { const r = await tool("local_model_remove", { name: m.name }); if (!r.pending) toast(r.text || r.error); loadModels(); });
+    if (m.current) { rm.disabled = true; rm.title = "In use by local mode"; }
+    li.append(rm); ul.append(li);
+  }
+}
 $("budget").addEventListener("change", async () => {
   const r = await setPref("local.ram_budget_gb", +$("budget").value);
   if (r.ok) toast("RAM budget set to " + r.value + " GB");
 });
 addTab("mode", "Mode", "🧠", () => {
-  refreshResources(); clearInterval(resTimer);
+  refreshResources(); loadModels(); clearInterval(resTimer);
   resTimer = setInterval(() => { if (F.current === "mode" && !document.hidden) refreshResources(); else clearInterval(resTimer); }, 2000);
 });
 

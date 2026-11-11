@@ -40,10 +40,31 @@ def resources(core: "Friday", q: dict) -> dict:
     from friday.brain.ollama import local_ram_mb
     vm = psutil.virtual_memory()
     local = core.brains.get("local")
+    srv = core.services.get("ollama_server")
+    models = modes.local_models(core)
     return {"friday": friday_usage(), "local_model_mb": local_ram_mb(),
             "free_gb": round(vm.available / 1024 ** 3, 1), "total_gb": round(vm.total / 1024 ** 3, 1),
             "budget_gb": local.budget_gb if local else None, "model": local.model if local else None,
-            "usage": core.usage.today(), "mode": core.mode}
+            "usage": core.usage.today(), "mode": core.mode,
+            # Phase 37: Local light / tiny / Qwen, the context size and whether Ollama is running
+            "local_models": [{"kind": k, "label": modes.LOCAL_LABELS[k], "model": models[k], "heavy": k in modes.HEAVY}
+                             for k in modes.LOCAL_LABELS if k in models],
+            "ctx": int(core.settings.get("local.ctx", 4096) or 4096),
+            "ollama": "running" if local_ram_mb() > 0 or (srv and srv.ours()) else "stopped"}
+
+
+@get("/api/local/models")
+def local_models(core: "Friday", q: dict) -> dict:
+    """Phase 37: models on disk with their size. ?start=1 (the user's click) starts Ollama to list them."""
+    from friday.brain import ollama_server
+    from friday.tools.base import ToolError
+    from friday.tools.local_models import listing
+    if q.get("start"):
+        ollama_server.get(core).ensure()
+    try:
+        return {"running": True, **listing(core)}
+    except ToolError as e:
+        return {"running": False, "models": [], "total_gb": 0, "error": str(e)}
 
 
 @post("/api/mode")

@@ -96,7 +96,9 @@ class PanelLauncher:
         env = dict(os.environ, FRIDAY_PANEL="1")    # Phase 31: no HTTPS trust store needed (localhost only)
         proc = subprocess.Popen([pythonw(), "-m", "friday.panel"], stdin=subprocess.PIPE, env=env,
                                 cwd=str(self.core.paths.root), creationflags=CREATE_NO_WINDOW)
-        cfg = {"port": self.core.port, "token": self.core.ui_token, "orb": list(self.orb.rect()),
+        from friday import session
+        cfg = {"port": self.core.port, "token": self.core.ui_token, "ticket": session.ticket(self.core),
+               "orb": list(self.orb.rect()),
                "geometry": self.core.settings.get("panel.geometry", {}) or {},     # Phase 32: per monitor
                "webview_dir": str(self.webview_dir)}
         proc.stdin.write((json.dumps(cfg) + "\n").encode())

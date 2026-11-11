@@ -1,7 +1,8 @@
 """Health check (Phase 25):  .venv\\Scripts\\python -m friday.doctor
 
 Prints one PASS / WARN / FAIL line per part: brain, vault, browsers, Gmail per account, Telegram, Ollama, disk space,
-OneDrive (no write zone may sync to the cloud), policy integrity, settings.
+OneDrive (no write zone may sync to the cloud), policy integrity, settings, listeners (FAIL if anything Friday
+runs listens on a non-local address) and the memory quarantine.
 Read-only: it sends nothing, reads no mail bodies and changes nothing (the vault test uses
 a throwaway entry it deletes again).
 """
@@ -125,7 +126,15 @@ def run(core) -> list[tuple[str, str, str]]:
         from friday import onedrive
         return onedrive.check(core.policy.write_zones, core.paths.folders, onedrive.roots())
 
-    for name, fn in (("brain", brain), ("vault", vault), ("browsers", browsers), ("gmail", gmail),
+    def listeners():                       # Phase 38: nothing Friday runs may listen beyond this laptop
+        from friday import listeners as ls
+        return ls.check(core.paths.run_dir)
+
+    def quarantine():
+        n = core.services["quarantine"].count()
+        return ("WARN", f"{n} item(s) held for your review (panel: Memory tab)") if n else ("PASS", "nothing held")
+
+    for name, fn in (("listeners", listeners), ("quarantine", quarantine), ("brain", brain), ("vault", vault), ("browsers", browsers), ("gmail", gmail),
                      ("telegram", telegram), ("ollama", ollama), ("amizone", amizone), ("services", services),
                      ("disk space", disk), ("onedrive", cloud_sync), ("policy integrity", policy),
                      ("settings", settings)):

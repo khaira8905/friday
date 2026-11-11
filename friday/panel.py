@@ -1,7 +1,8 @@
 """The chat panel: a separate, short-lived WebView2 process opened from the orb.
 
 The daemon starts  pythonw -m friday.panel  and writes one JSON line to stdin:
-    {"port": 51234, "token": "...", "orb": [left, top, right, bottom]}   (orb rect in physical pixels)
+    {"port": 51234, "token": "...", "ticket": "...", "orb": [left, top, right, bottom]}   (orb rect in physical
+    pixels; the token is for this process's own API calls, the one-time ticket opens the page: friday/session.py)
 The panel closes when the user collapses it, or after 10 idle minutes in the background with nothing
 pending, so WebView2's memory is only used while the panel is actually in use.
 """
@@ -153,7 +154,7 @@ class Panel:
         y = min(bottom / scale, area.bottom / scale - 8) - PANEL_H
         x, y = max(area.left / scale + 8, x), max(area.top / scale + 8, y)
         self.window = webview.create_window(
-            "Friday panel", f"http://127.0.0.1:{self.port}/ui?t={self.token}&mode=panel",
+            "Friday panel", f"http://127.0.0.1:{self.port}/ui?k={cfg.get('ticket', '')}&mode=panel",   # Phase 38
             width=PANEL_W, height=PANEL_H, x=int(x), y=int(y), min_size=(MINI_W, MINI_H),
             frameless=True, on_top=True, easy_drag=False, resizable=True, background_color="#0f1117",
             js_api=_JsApi(self))

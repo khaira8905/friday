@@ -3,7 +3,7 @@
 Turned on by the environment variable FRIDAY_CONSOLE=1 (start.bat sets it). Everything else is the normal daemon:
 same orb, tray, hotkeys, gate and policy. Differences:
 - log lines go to the terminal as well as logs/daemon.log;
-- the panel URL (127.0.0.1, random port, a fresh token every run) is printed and opened in the browser;
+- the panel opens in the browser with a one-time ticket (127.0.0.1, random port); no secret is ever printed;
 - Ctrl+C or closing the terminal window quits Friday cleanly (the watchdog doesn't restart it in the background).
 """
 from __future__ import annotations
@@ -45,24 +45,24 @@ class Tee:
                 pass
 
 
-def panel_url(port: int, token: str) -> str:
-    return f"http://127.0.0.1:{port}/ui?t={token}"
+def panel_url(core) -> str:
+    """Phase 38: a one-time ticket, never the token (friday/session.py)."""
+    from friday import session
+    return session.panel_url(core)
 
 
-def announce(port: int, token: str, open_browser: bool = True) -> str:
-    url = panel_url(port, token)
-    term = sys.__stderr__                    # the terminal only: the token never goes into logs/daemon.log
-    if term is None:                         # no terminal (pythonw): don't fall back to the log file
-        if open_browser:
-            webbrowser.open(url)
-        return url
-    print("\n  Friday is running.", file=term)
-    print(f"  Panel: {url}", file=term)
-    print("  The link works only until Friday quits. Press Ctrl+C here (or close this window) to quit.\n",
-          file=term, flush=True)
+def announce(core, open_browser: bool = True, opener: Callable[[str], object] = webbrowser.open) -> str:
+    """Says Friday is up and opens the panel. Nothing secret is printed: the address shown has no ticket, and works
+    in the browser Friday opened (its reload cookie); anywhere else the orb or the tray icon opens the panel."""
+    plain = f"http://127.0.0.1:{core.port}/ui"
+    term = sys.__stderr__                    # the terminal only, never logs/daemon.log
+    if term is not None:
+        print("\n  Friday is running.", file=term)
+        print(f"  Panel: {plain}  (opened for you; click the orb or the tray icon to open it again)", file=term)
+        print("  Press Ctrl+C here (or close this window) to quit.\n", file=term, flush=True)
     if open_browser:
-        webbrowser.open(url)
-    return url
+        opener(panel_url(core))
+    return plain
 
 
 LIVE_S = 10.0   # an open panel tab polls /api/state every 0.9 s (4 s when hidden); quiet this long = no tab open
@@ -98,7 +98,7 @@ class BrowserPanel:
             if tab or user:
                 request_tab(self.core, tab)
             self.core.ui_seen = self.clock()  # counts as live from now: a burst of events opens one tab, not five
-            self.opener(panel_url(self.core.port, self.core.ui_token))
+            self.opener(panel_url(self.core))
             return "spawned"
 
     def close(self) -> None:   # browser tabs are the user's; the link stops working once Friday quits

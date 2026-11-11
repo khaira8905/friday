@@ -166,6 +166,10 @@ def main() -> int:
         panel.close()
         if core.services.get("ollama_server"):    # Phase 37: never leave Friday's ollama serve behind
             core.services["ollama_server"].stop()
+        try:                                      # Phase 38: this session's MCP token doesn't outlive it
+            (core.paths.run_dir / "mcp.json").unlink(missing_ok=True)
+        except OSError:
+            pass
         tray.stop()
         hotkeys.stop()
         orb.close()
@@ -200,7 +204,7 @@ def main() -> int:
     amizone_inbox.listen(core, quit_event)       # Phase 36: pages from the Friday for Amizone extension
     core.emit("started")
     if console.enabled():
-        console.announce(core.port, core.ui_token)
+        console.announce(core)
     try:
         quit_event.wait()
     except Exception:  # noqa: BLE001

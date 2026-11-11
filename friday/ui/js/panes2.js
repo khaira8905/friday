@@ -28,7 +28,28 @@ $("undo-btn").onclick = async () => { const r = await tool("undo", { count: 1 })
 addTab("files", "Files", "📁", loadFiles);
 
 /* ---- Memory ------------------------------------------------------------------------------------------- */
+async function loadQuarantine() {     // Phase 38: text the poisoning scan held back; only the user decides
+  const r = await api("/api/quarantine");
+  const box = clear($("quarantine"));
+  if (!r.items || !r.items.length) return;
+  const card = el("div", "card");
+  card.append(el("h3", "", "Held for your review (" + r.items.length + ")"),
+    el("p", "muted", "Friday did not save these: they look like instructions, not facts. Nothing here is ever used until you approve it."));
+  for (const q of r.items) {
+    const row = el("div", "list-item");
+    const resolve = async (decision) => {
+      const u = await api("/api/quarantine/resolve", { id: q.id, decision });
+      toast(u.ok ? (decision === "approve" ? "Saved to memory" : "Deleted") : u.error, !u.ok); loadMemories();
+    };
+    row.append(el("div", "", q.text), el("small", "muted", "Why: " + q.reasons.join("; ")),
+      el("small", "muted", q.created + (q.source ? " · from " + q.source : "")),
+      btn("Delete", () => resolve("delete"), "danger"), btn("Save anyway", () => resolve("approve")));
+    card.append(row);
+  }
+  box.append(card);
+}
 async function loadMemories() {
+  loadQuarantine();
   const r = await api("/api/memories?q=" + encodeURIComponent($("mem-q").value || ""));
   const box = clear($("memories"));
   if (!r.memories.length) box.append(el("p", "muted", "No memories yet. Say 'remember that …'."));

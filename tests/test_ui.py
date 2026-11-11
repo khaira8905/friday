@@ -42,8 +42,11 @@ def _post(core, path, body):
 
 def test_panel_needs_token(live):
     with pytest.raises(urllib.error.HTTPError):
-        _get(live, "/ui?t=wrong")
-    status, body = _get(live, f"/ui?t={live.ui_token}")
+        _get(live, "/ui?k=wrong")
+    with pytest.raises(urllib.error.HTTPError):
+        _get(live, f"/ui?t={live.ui_token}")                        # Phase 38: the token in a URL opens nothing
+    from friday import session
+    status, body = _get(live, session.panel_url(live).split(str(live.port), 1)[1])
     assert status == 200 and b"/ui/js/bundle.js" in body            # Phase 31: one bundle for every script
     assert _get(live, "/ui/js/core.js")[0] == 200
     bundle = _get(live, "/ui/js/bundle.js")[1]

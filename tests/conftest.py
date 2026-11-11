@@ -128,7 +128,8 @@ def open_panel(pg, core, inject: str = "") -> None:
     scripts, styles and API calls still go to Friday's server as usual. `inject` adds a script after <head> to
     simulate such a program (tests/test_tamper.py)."""
     import urllib.request
-    url = f"http://127.0.0.1:{core.port}/ui?t={core.ui_token}&mode=panel"
+    from friday import session
+    url = session.panel_url(core, "&mode=panel")       # Phase 38: a one-time ticket, never the token
 
     def handle(route):
         with urllib.request.urlopen(route.request.url, timeout=10) as r:

@@ -81,6 +81,11 @@ class Friday(CoreOps):
         migrate.run_all(self.paths.data)
         self.services: dict[str, Any] = {"memory": Memory(self.paths.data / "memory.db"),
                                          "vault": Vault(self.state)}
+        from friday.quarantine import Quarantine      # Phase 38: suspicious memory / skill text waits for review
+        self.services["quarantine"] = Quarantine(self.paths.data / "quarantine.db", on_add=lambda item: self.notify(
+            "Friday: held for review", f"A {item['kind']} was not saved because it looks like an instruction "
+            f"({item['reasons'][0]}). Review it in the panel: Memory tab."))
+        self.services["memory"].quarantine = self.services["quarantine"]
         self.brains = make_brains(self)
         from friday.engine import Journal, TaskQueue
         self._queue = TaskQueue()

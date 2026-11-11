@@ -1,7 +1,13 @@
 /* Friday panel core: API, state polling, tabs, toasts, command palette, keyboard, theme, mini mode.
    Everything from the server is shown with textContent (never innerHTML), so page/mail text can't inject markup. */
 "use strict";
-const TOKEN = new URLSearchParams(location.search).get("t") || "";
+/* Phase 38: the token comes from a <meta> tag only this page can read, never from the URL; the one-time ticket that
+   opened the page is removed from the address bar and history at once. */
+const TOKEN = (document.querySelector('meta[name="friday-token"]') || {}).content || "";
+(() => {
+  const p = new URLSearchParams(location.search);
+  if (p.has("k") || p.has("t")) { p.delete("k"); p.delete("t"); const s = p.toString(); history.replaceState(null, "", location.pathname + (s ? "?" + s : "")); }
+})();
 const $ = (id) => document.getElementById(id);
 const F = { state: {}, listeners: [], tabs: [], current: "chat", commands: [] };
 

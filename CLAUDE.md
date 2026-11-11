@@ -48,6 +48,14 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
    Panel preferences go to `data/state.json` (`friday/prefs.py` allowlist); Friday never writes `friday.yaml`.
 10. Gmail: OAuth tokens only in the vault, scopes gmail.modify + gmail.compose only (never `mail.google.com`).
     Sending/trash confirm-tier; >10-email bulk actions need one approval; email text is untrusted.
+11. Local server (Phase 38, `friday/server.py`, `friday/session.py`): binds 127.0.0.1 only; every request passes the
+    Host check and the Origin / Sec-Fetch-Site check before any token is looked at; no CORS headers, ever. The UI
+    token never goes in a URL (one-time ticket `/ui?k=` + `<meta>` tag + HttpOnly reload cookie that opens only the
+    page). `friday.doctor` FAILs on any non-local listener (`friday/listeners.py`). `tests/test_hostile_page.py`
+    must stay green.
+12. Memory and skills (Phase 38, `friday/memscan.py`, `friday/quarantine.py`): every write is scanned; suspicious
+    text is quarantined and only the user releases it (panel, Memory tab). No code path may pass `reviewed=True`
+    except the user's own approval route.
 
 ## Policy summary (`config/policy.yaml`)
 

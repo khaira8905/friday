@@ -2,7 +2,8 @@
 
 /mcp/*  used by friday.mcp_server (header X-Friday-MCP = core.mcp_token)
 /api/*  used by the orb / chat panel (header X-Friday-Token = core.ui_token)
-/ui     the panel itself (?t=<ui_token> on first load)
+/ui     the panel itself (?k=<one-time ticket> or the reload cookie: friday/session.py; the token is never in a URL)
+Every request must also pass the Host check (DNS rebinding) and the Origin / Sec-Fetch-Site check (other sites).
 Two separate tokens: the brain's side can never reach the user-only endpoints (switch brain, approve...).
 """
 from __future__ import annotations
@@ -66,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # ---- helpers ------------------------------------------------------------------------
-    def _send(self, code: int, body: bytes, ctype: str = "application/json") -> None:
+    def _send(self, code: int, body: bytes, ctype: str = "application/json", extra: dict | None = None) -> None:
         # Round 7: on this laptop something on the loopback path (most likely the antivirus's HTTP scanning) stalls
         # or resets large uncompressed responses (87 KB: 21 of 120 fetches, up to minutes) while compressed ones
         # (~20 KB on the wire) never failed in 120 tries. So anything over 4 KB goes gzip-compressed when the client
@@ -82,10 +83,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")                         # Phase 38: never inside another page
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")     # nor loaded as its script/image
+        self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         if ctype.startswith("text/html"):
             self.send_header("Content-Security-Policy",
-                             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-                             "script-src 'self'; connect-src 'self'")
+                             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                             "media-src 'self' blob:; script-src 'self'; connect-src 'self'; "
+                             "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -104,14 +111,30 @@ class Handler(BaseHTTPRequestHandler):
     def _host_ok(self) -> bool:
         return self.headers.get("Host", "") in (f"127.0.0.1:{self.core.port}", f"localhost:{self.core.port}")
 
+    def _origin_ok(self) -> bool:
+        """Phase 38: a request that names where it comes from must come from Friday's own page. Browsers always
+        send Origin on cross-site POSTs and Sec-Fetch-Site on everything; Friday's own Python clients send neither."""
+        from friday import session
+        origin = self.headers.get("Origin")
+        if origin is not None and origin not in session.origins(self.core):
+            return False
+        return self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+
     def _auth(self, header: str, token: str) -> bool:
         got = self.headers.get(header, "")
         return bool(got) and hmac.compare_digest(got, token)
 
     # ---- routing --------------------------------------------------------------------------
+    def do_OPTIONS(self) -> None:       # CORS preflight from another site: always no (and no CORS headers, ever)
+        return self._json({"error": "forbidden"}, 403)
+
+    do_PUT = do_DELETE = do_PATCH = do_OPTIONS
+
     def do_GET(self) -> None:
         if not self._host_ok():
             return self._json({"error": "bad host"}, 403)
+        if not self._origin_ok():
+            return self._json({"error": "bad origin"}, 403)
         url = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         core = self.core
@@ -119,11 +142,13 @@ class Handler(BaseHTTPRequestHandler):
             if not self._auth("X-Friday-MCP", core.mcp_token):
                 return self._json({"error": "forbidden"}, 403)
             return self._json({"tools": tool_list(core)})
-        if url.path == "/ui":
-            if not hmac.compare_digest(q.get("t", ""), core.ui_token):
+        if url.path == "/ui":             # Phase 38: a one-time ticket or this browser's reload cookie, never the token
+            from friday import session, ui_assets
+            if not (session.redeem(core, q.get("k", "")) or session.cookie_ok(core, self.headers.get("Cookie", ""))):
                 return self._json({"error": "forbidden"}, 403)
-            from friday import ui_assets
-            return self._send(200, ui_assets.index_html(), "text/html; charset=utf-8")   # one script bundle
+            meta = f'<head><meta name="friday-token" content="{core.ui_token}">'.encode()
+            return self._send(200, ui_assets.index_html().replace(b"<head>", meta, 1), "text/html; charset=utf-8",
+                              {"Set-Cookie": session.set_cookie(core)})
         if url.path.startswith("/ui/"):
             return self._static(url.path[4:])
         if not url.path.startswith("/api/"):
@@ -146,6 +171,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self._host_ok():
             return self._json({"error": "bad host"}, 403)
+        if not self._origin_ok():
+            return self._json({"error": "bad origin"}, 403)
         path = urlparse(self.path).path
         core = self.core
         body = self._body()

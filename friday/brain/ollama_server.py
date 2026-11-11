@@ -94,6 +94,7 @@ class OllamaServer:
                 return "Ollama isn't installed (https://ollama.com/download)"
             ctx = int(self.core.settings.get("local.ctx", 4096) or 4096)
             env = dict(os.environ, **server_env(ctx))
+            env.pop("OLLAMA_ORIGINS", None)       # Phase 38: never widen Ollama's CORS (default: local pages only)
             try:
                 self.proc = subprocess.Popen([self.exe, "serve"], env=env, stdout=subprocess.DEVNULL,
                                              stderr=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)

@@ -37,7 +37,8 @@ STOP = set("the a an and or of to in on for is are was were be it this that with
 
 
 def looks_secret(text: str) -> bool:
-    return bool(SECRET_RX.search(text))
+    from friday import memscan
+    return bool(SECRET_RX.search(text)) or memscan.has_secret(text)
 
 
 def fts_query(text: str) -> str:
@@ -58,6 +59,18 @@ class Memory:
             self._db.execute("ALTER TABLE memories ADD COLUMN private INTEGER NOT NULL DEFAULT 0")
             self._db.execute("ALTER TABLE memories ADD COLUMN enc BLOB")
         self._db.commit()
+        self.quarantine = None                 # Phase 38: set by core (friday/quarantine.py)
+
+    def _scan(self, text: str, tags: str, source: str, private: bool) -> None:
+        """Phase 38: suspicious text (prompt injection, hidden instructions) is quarantined, never saved."""
+        from friday import memscan
+        from friday.quarantine import Suspicious
+        reasons = memscan.scan(f"{text} | {tags}")
+        if reasons:
+            qid = None
+            if self.quarantine:
+                qid = self.quarantine.add("memory", text, reasons, {"tags": tags, "private": private}, source)
+            raise Suspicious(reasons, qid)
 
     @staticmethod
     def _row(r) -> dict:
@@ -66,10 +79,12 @@ class Memory:
             d["text"], d["private"] = secure.unprotect(r["enc"]).decode("utf-8"), True
         return d
 
-    def add_private(self, text: str, tags: str = "", source: str = "") -> int:
+    def add_private(self, text: str, tags: str = "", source: str = "", reviewed: bool = False) -> int:
         text = text.strip()
         if not text or looks_secret(text):
             raise ValueError("nothing to remember" if not text else "that looks like a password or key")
+        if not reviewed:
+            self._scan(text, tags, source, True)
         with self._lock:
             cur = self._db.execute("INSERT INTO memories(text, tags, created, source, private, enc) "
                                    "VALUES ('(private)', ?, ?, ?, 1, ?)",
@@ -78,12 +93,15 @@ class Memory:
             self._db.commit()
             return int(cur.lastrowid)
 
-    def add(self, text: str, tags: str = "", source: str = "") -> int:
+    def add(self, text: str, tags: str = "", source: str = "", reviewed: bool = False) -> int:
+        """reviewed=True only when the user approved this exact text in the quarantine review."""
         text = text.strip()
         if not text:
             raise ValueError("nothing to remember")
         if looks_secret(text):
             raise ValueError("that looks like a password or key; secrets go in the vault, never in memory")
+        if not reviewed:
+            self._scan(text, tags, source, False)
         with self._lock:
             cur = self._db.execute("INSERT INTO memories(text, tags, created, source) VALUES (?,?,?,?)",
                                    (text[:2000], tags.strip()[:200], datetime.now().strftime("%Y-%m-%d %H:%M"), source))
@@ -138,6 +156,11 @@ class Memory:
             raise ValueError("a memory can't be empty")
         if looks_secret(text):
             raise ValueError("that looks like a password or key; secrets go in the vault, never in memory")
+        from friday import memscan
+        from friday.quarantine import Suspicious
+        reasons = memscan.scan(f"{text} | {tags or ''}")
+        if reasons:                                     # an edit is the user's own typing: refused, not quarantined
+            raise Suspicious(reasons)
         old = self.get(mid)
         if not old:
             return False

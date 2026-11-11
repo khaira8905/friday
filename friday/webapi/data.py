@@ -78,6 +78,37 @@ def memory_update(core: "Friday", body: dict) -> dict:
     return {"ok": ok}
 
 
+@get("/api/quarantine")
+def quarantine_list(core: "Friday", q: dict) -> dict:
+    """Phase 38: memory / skill text held back by the poisoning scan, for the user's review."""
+    return {"items": core.services["quarantine"].list()}
+
+
+@post("/api/quarantine/resolve")
+def quarantine_resolve(core: "Friday", body: dict) -> dict:
+    """The user's decision on one held item: "approve" saves it (invisible characters shown as [U+XXXX], never kept),
+    "delete" drops it. Only memories are saved here; skills go back through their own approval (Phase 43)."""
+    from friday import memscan
+    decision, qid = str(body.get("decision")), int(body.get("id") or 0)
+    if decision not in ("approve", "delete"):
+        return {"ok": False, "error": "unknown decision"}
+    item = core.services["quarantine"].take(qid)
+    if not item:
+        return {"ok": False, "error": "not found"}
+    saved = None
+    if decision == "approve" and item["kind"] == "memory":
+        mem, meta = core.services["memory"], item["meta"]
+        try:
+            add = mem.add_private if meta.get("private") else mem.add
+            saved = add(memscan.clean(item["text"]), meta.get("tags") or "", item["source"], reviewed=True)
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+    core.audit.log("quarantine", {"id": qid, "kind": item["kind"], "reasons": item["reasons"]}, "-", "user",
+                   f"approved as #{saved}" if saved else ("approved" if decision == "approve" else "deleted"),
+                   origin="user")
+    return {"ok": True, "memory": saved}
+
+
 @get("/api/logs")
 def logs(core: "Friday", q: dict) -> dict:
     needle = (q.get("q") or "").lower()

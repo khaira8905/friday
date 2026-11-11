@@ -11,19 +11,26 @@ def test_enabled_only_with_env(monkeypatch):
     assert console.enabled()
 
 
-def test_panel_url_is_loopback_with_token():
-    assert console.panel_url(51234, "abc") == "http://127.0.0.1:51234/ui?t=abc"
-
-
-def test_announce_opens_browser(monkeypatch):
-    opened = []
-    monkeypatch.setattr(console.webbrowser, "open", opened.append)
-    url = console.announce(4000, "tok")
-    assert opened == [url] == ["http://127.0.0.1:4000/ui?t=tok"]
-
-
 class _Core:
     port, ui_token = 4000, "tok"
+
+
+def _is_ticket_url(url: str) -> bool:
+    return url.startswith("http://127.0.0.1:4000/ui?k=") and "tok" not in url and len(url.split("k=")[1]) >= 24
+
+
+def test_panel_url_is_loopback_with_a_one_time_ticket():
+    a, b = console.panel_url(_Core()), console.panel_url(_Core())
+    assert _is_ticket_url(a) and _is_ticket_url(b) and a != b
+
+
+def test_announce_opens_browser_and_prints_no_secret(monkeypatch, capsys):
+    opened, term = [], io.StringIO()
+    monkeypatch.setattr(console.sys, "__stderr__", term)
+    shown = console.announce(_Core(), opener=opened.append)
+    assert len(opened) == 1 and _is_ticket_url(opened[0])
+    assert shown == "http://127.0.0.1:4000/ui" and shown in term.getvalue()
+    assert "k=" not in term.getvalue() and "tok" not in term.getvalue().replace("token", "")
 
 
 def _panel():
@@ -41,7 +48,7 @@ def test_orb_click_reuses_the_open_tab():
     assert opened == [] and p.core.ui_request["focus"]
     now["t"] += console.LIVE_S + 1            # no tab polling any more: the click opens one
     assert p.open(user=True) == "spawned"
-    assert opened == ["http://127.0.0.1:4000/ui?t=tok"]
+    assert len(opened) == 1 and _is_ticket_url(opened[0])
 
 
 def test_automatic_open_skips_when_a_tab_is_live():

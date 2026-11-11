@@ -256,8 +256,8 @@ def test_doctor_reports_every_part_without_crashing(core, monkeypatch, capsys):
     monkeypatch.setattr(core.brains["local"], "status", lambda: (False, "Ollama not running"))
     results = doctor.run(core)
     names = [n for _, n, _ in results]
-    assert names == ["brain", "vault", "browsers", "gmail", "telegram", "ollama", "amizone", "services", "disk space",
-                     "onedrive", "policy integrity", "settings"]
+    assert names == ["listeners", "quarantine", "brain", "vault", "browsers", "gmail", "telegram", "ollama", "amizone",
+                     "services", "disk space", "onedrive", "policy integrity", "settings"]
     status = dict((n, s) for s, n, _ in results)
     assert status["vault"] == "PASS" and status["policy integrity"] == "PASS" and status["gmail"] == "WARN"
     assert not core.services["vault"].has("doctor_check")

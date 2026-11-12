@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Friday: direction A, Cockpit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Saira+Semi+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --hull:#0c1519; --deck:#111e24; --line:#22363e; --dim:#6d8790; --text:#cfdcd9; --amber:#ffb454; --cyan:#5fd4d0; --red:#ff5d4a;
+  --mono:"IBM Plex Mono",monospace; --label:"Saira Semi Condensed",sans-serif; }
+* { box-sizing:border-box; margin:0; }
+body { background:var(--hull); color:var(--text); font:13px/1.45 var(--label); height:100vh; display:grid; grid-template-rows:auto 1fr auto; overflow:hidden;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px); background-size:44px 44px; background-position:-1px -1px; }
+body::before { content:""; position:fixed; inset:0; background:radial-gradient(ellipse at 50% 42%,transparent 0,var(--hull) 62%); pointer-events:none; }
+body > * { position:relative; }
+.mono { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+header { display:flex; align-items:stretch; border-bottom:1px solid var(--line); background:var(--deck); }
+.call { padding:9px 16px; font:600 15px var(--label); letter-spacing:.14em; color:var(--amber); border-right:1px solid var(--line); }
+nav { display:flex; flex:1; overflow:hidden; }
+nav a { padding:10px 9px 8px; color:var(--dim); text-decoration:none; font-size:12.5px; border-bottom:2px solid transparent; white-space:nowrap; }
+nav a.on { color:var(--text); border-color:var(--amber); background:linear-gradient(transparent,rgba(255,180,84,.08)); }
+nav a.wait { color:var(--amber); } nav a.wait::after { content:" 1"; font-family:var(--mono); animation:blink 1.6s steps(2) infinite; }
+.clock { padding:6px 16px; border-left:1px solid var(--line); text-align:right; }
+.clock b { font:500 17px var(--mono); color:var(--text); display:block; line-height:1.1; } .clock span { color:var(--dim); font-size:11px; }
+main { display:grid; gap:1px; background:var(--line); min-height:0; }
+.bay { background:var(--hull); padding:14px 16px; min-height:0; overflow:hidden; }
+h2 { font:500 11.5px var(--label); color:var(--dim); letter-spacing:.08em; margin:0 0 8px; display:flex; justify-content:space-between; }
+h2 i { font-style:normal; color:var(--cyan); font-family:var(--mono); }
+.bay h2:not(:first-child) { margin-top:16px; padding-top:12px; border-top:1px solid var(--line); }
+.row { display:flex; justify-content:space-between; gap:10px; padding:3px 0; } .row span:first-child { color:var(--dim); }
+.row .mono { color:var(--text); } .row .ok, .ok { color:var(--cyan); } .row .warn, .warn { color:var(--amber); } .row .bad, .bad { color:var(--red); }
+.bar { height:3px; background:var(--line); margin:2px 0 7px; } .bar i { display:block; height:100%; background:var(--cyan); }
+.home { grid-template-columns:250px 1fr 290px; }
+.centre { display:grid; grid-template-rows:1fr auto; justify-items:center; padding:6px 22px 16px; }
+.orb { height:100%; max-height:350px; align-self:center; min-height:0; }
+.orb .core { animation:breathe 4s ease-in-out infinite; transform-origin:180px 180px; }
+.orb .sweep { animation:spin 9s linear infinite; transform-origin:180px 180px; }
+.brief { border:1px solid var(--line); border-left:2px solid var(--amber); background:var(--deck); padding:10px 14px; max-width:600px; font-size:13.5px; }
+.brief h2 { margin-bottom:4px; }
+.card { border:1px solid var(--amber); background:rgba(255,180,84,.07); padding:10px 12px; }
+.card b { display:block; font-weight:500; margin-bottom:4px; } .card p { color:var(--dim); font:12px var(--mono); }
+.btns { display:flex; gap:8px; margin-top:9px; }
+button { font:500 12.5px var(--label); padding:5px 14px; background:none; color:var(--text); border:1px solid var(--line); cursor:pointer; }
+button.go { background:var(--amber); color:#1a1205; border-color:var(--amber); } button:focus-visible, a:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
+footer { display:flex; border-top:1px solid var(--line); background:var(--deck); font:12px var(--mono); overflow:hidden; white-space:nowrap; }
+footer b { padding:6px 14px; color:var(--dim); font:500 11.5px var(--label); border-right:1px solid var(--line); }
+footer span { padding:6px 16px; border-right:1px solid var(--line); } footer em { font-style:normal; color:var(--dim); margin-right:8px; } footer i { font-style:normal; }
+.chat { grid-template-columns:1fr 330px; }
+.bay.log { display:flex; flex-direction:column; padding:0; }
+.msgs { flex:1; overflow:auto; padding:14px 18px; }
+.m { display:grid; grid-template-columns:50px 64px 1fr; gap:10px; padding:9px 0; border-bottom:1px dashed var(--line); }
+.m time, .m .who { font:12px var(--mono); color:var(--dim); padding-top:2px; } .m.user .who { color:var(--cyan); } .m.friday .who { color:var(--amber); }
+.m p { max-width:62ch; font-size:14px; } .m small { color:var(--dim); font:11px var(--mono); }
+.cursor::after { content:"▍"; color:var(--amber); animation:blink 1s steps(2) infinite; }
+.vn { display:inline-flex; align-items:center; gap:10px; margin-top:7px; border:1px solid var(--line); background:var(--deck); padding:7px 12px; }
+.vn .play { width:26px; height:26px; border:1px solid var(--amber); color:var(--amber); display:grid; place-items:center; font-size:10px; }
+.wave { display:flex; align-items:center; gap:2px; height:22px; } .wave i { width:2px; background:var(--amber); opacity:.85; }
+.vn .wave i:nth-child(n+12) { background:var(--dim); }
+.composer { display:flex; gap:10px; align-items:center; border-top:1px solid var(--line); background:var(--deck); padding:10px 18px; }
+.composer .in { flex:1; border:1px solid var(--line); padding:8px 12px; color:var(--dim); font-family:var(--mono); font-size:12.5px; }
+.steps { list-style:none; padding:0; counter-reset:s; }
+.steps li { counter-increment:s; display:grid; grid-template-columns:22px 1fr auto; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); }
+.steps li::before { content:counter(s); font:12px var(--mono); color:var(--dim); }
+.steps b { font:500 12.5px var(--mono); display:block; } .steps small { color:var(--dim); }
+.steps li.live b { color:var(--amber); } .steps li.live { animation:blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { opacity:.45; } } @keyframes breathe { 50% { transform:scale(1.06); opacity:.85; } } @keyframes spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+@media (max-width:860px) { body { height:auto; overflow:auto; } .home, .chat { grid-template-columns:1fr; } nav { overflow-x:auto; } }
+</style></head><body>
+<header><div class="call">FRIDAY</div><nav id="nav"></nav><div class="clock"><b id="now"></b><span id="date"></span></div></header>
+<main id="main"></main>
+<footer id="tape"></footer>
+<script src="data.js"></script>
+<script>
+const view = currentView(), H = HOME, $ = (id) => document.getElementById(id);
+$("nav").innerHTML = TABS.map((t) => `<a href="#${t === "Chat" ? "chat" : "home"}" class="${t.toLowerCase() === view ? "on" : ""}${t === "Approvals" && H.pending ? " wait" : ""}">${t}</a>`).join("");
+$("now").textContent = H.now; $("date").textContent = H.date.split(" ").slice(0, 3).join(" ") + " / " + H.mode;
+$("tape").innerHTML = "<b>Recent actions</b>" + H.actions.map((a) => `<span><em>${a.time}</em>${a.tool} <i class="${a.decision === "confirm" ? "warn" : "ok"}">${a.decision}</i></span>`).join("");
+const row = (k, v, c = "") => `<div class="row"><span>${k}</span><span class="mono ${c}">${v}</span></div>`;
+const arc = (r, pct, col, w = 7) => { const c = 2 * Math.PI * r, span = c * .75;
+  return `<circle cx="180" cy="180" r="${r}" fill="none" stroke="#22363e" stroke-width="${w}" stroke-dasharray="${span} ${c}" transform="rotate(135 180 180)"/>
+  <circle cx="180" cy="180" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${span * pct / 100} ${c}" transform="rotate(135 180 180)"/>`; };
+const ticks = Array.from({ length: 60 }, (_, i) => `<line x1="180" y1="6" x2="180" y2="${i % 5 ? 11 : 16}" stroke="#3a5560" transform="rotate(${i * 6} 180 180)"/>`).join("");
+const approval = (p) => `<div class="card"><b>${esc(p.title)}</b><p>${esc(p.payload.Subject)}<br>to ${esc(p.payload.To)}</p><div class="btns"><button class="go">Approve</button><button>Deny</button><button>Open</button></div></div>`;
+if (view === "home") {
+  $("main").className = "home";
+  $("main").innerHTML = `
+  <section class="bay"><h2>Network <i>${H.network.online ? "online" : "offline"}</i></h2>
+    ${row("Down", H.network.down_kbps + " KB/s")}${row("Up", H.network.up_kbps + " KB/s")}
+    <h2>Weather <i>${H.weather.place}</i></h2>${row("Now", H.weather.temp + "°C")}${row("Feels", H.weather.feels + "°")}${row("Range", H.weather.min + " to " + H.weather.max + "°")}
+    <h2>Mail</h2>${H.mail.map((m) => row(m.label, m.backend.toUpperCase(), "ok")).join("")}
+    <h2>Services</h2>${H.services.map((s) => row(s.service, s.state === "closed" ? "ok" : "paused " + s.retry_in / 60 + " min", s.state === "closed" ? "ok" : "warn")).join("")}
+    <h2>Attendance</h2>${H.attendance.map((a) => row(a.course, a.pct + "% / " + a.bunks + " left", a.pct < 75 ? "bad" : "")).join("")}
+  </section>
+  <section class="bay centre">
+    <svg class="orb" viewBox="0 0 360 360" role="img" aria-label="Friday is idle. RAM ${H.ram.used_pct}%, CPU ${H.cpu}%, battery ${H.battery.percent}%">
+      <defs><radialGradient id="g"><stop offset="0" stop-color="#ffe2b0"/><stop offset=".45" stop-color="#ffb454"/><stop offset="1" stop-color="#ffb454" stop-opacity="0"/></radialGradient></defs>
+      ${ticks}${arc(152, H.ram.used_pct, "#ffb454")}${arc(134, H.cpu, "#5fd4d0")}${arc(116, H.battery.percent, "#cfdcd9", 4)}
+      <path class="sweep" d="M180 180 L180 82 A98 98 0 0 1 250 111 Z" fill="#5fd4d0" opacity=".07"/>
+      <circle class="core" cx="180" cy="180" r="62" fill="url(#g)"/><circle cx="180" cy="180" r="94" fill="none" stroke="#22363e"/>
+      <text x="180" y="186" text-anchor="middle" font-family="IBM Plex Mono" font-size="15" fill="#1a1205" font-weight="600">IDLE</text>
+      <g font-family="IBM Plex Mono" font-size="12.5"><text x="56" y="322" fill="#ffb454">RAM ${H.ram.used_pct}%</text><text x="152" y="344" fill="#5fd4d0">CPU ${H.cpu}%</text><text x="238" y="322" fill="#cfdcd9">BAT ${H.battery.percent}%</text></g>
+    </svg>
+    <div class="brief"><h2>Briefing <i>07:30</i></h2>${esc(H.briefing)}</div>
+  </section>
+  <section class="bay"><h2>Waiting for you <i class="warn">${H.pending}</i></h2>${CHAT.pending.map(approval).join("")}
+    <h2>Reminders</h2>${H.reminders.map((r) => row(r.text, r.due)).join("")}
+    <h2>Schedules</h2>${H.schedules.map((s) => row(s.name, s.when)).join("")}
+    <h2>Heavy apps <i>${H.ram.free_gb} GB free</i></h2>${H.heavy.map((p) => row(p.name, p.mb + " MB") + `<div class="bar"><i style="width:${p.mb / 14}%"></i></div>`).join("")}
+  </section>`;
+} else {
+  const msg = (m) => `<div class="m ${m.role}"><time>${m.time}</time><span class="who">${m.role === "user" ? "YOU" : "FRIDAY"}</span><div><p>${esc(m.text)}</p>
+    ${m.voice ? `<div class="vn"><span class="play">&#9654;</span><span class="wave">${m.voice.wave.map((h) => `<i style="height:${h + 4}px"></i>`).join("")}</span><span class="mono">${m.voice.seconds}s</span><small>${m.voice.effect} / ${m.voice.channel}</small></div>` : ""}
+    ${m.channel && m.channel !== "desktop" ? `<small>via ${m.channel}</small>` : ""}</div></div>`;
+  $("main").className = "chat";
+  $("main").innerHTML = `
+  <section class="bay log"><div class="msgs">${CHAT.messages.map(msg).join("")}
+    <div class="m friday"><time>18:42</time><span class="who">FRIDAY</span><div><p class="cursor">${esc(CHAT.partial)}</p></div></div></div>
+    <div class="composer"><span class="wave">${[5, 9, 14, 8, 12, 6].map((h) => `<i style="height:${h}px"></i>`).join("")}</span><div class="in">Ask Friday, or hold Right Ctrl to dictate</div><button>Mic</button><button class="go">Send</button></div>
+  </section>
+  <section class="bay"><h2>Task in progress <i>step 3 of 3</i></h2>
+    <ol class="steps">${CHAT.steps.map((s) => `<li class="${s.done ? "" : "live"}"><div><b>${s.tool}</b><small>${esc(s.result)}</small></div><span class="mono ${s.done ? "ok" : "warn"}">${s.done ? s.ms + " ms" : "hold"}</span></li>`).join("")}</ol>
+    <h2>Waiting for you <i class="warn">1</i></h2>${CHAT.pending.map(approval).join("")}
+    <h2>Session</h2>${row("Brain", "Claude", "ok")}${row("Reply language", "English")}${row("RAM", H.ram.used_pct + "%")}${row("Voice", "Kokoro af_heart")}
+  </section>`;
+}
+</script></body></html>

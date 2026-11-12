@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Friday: direction B, Calm</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --paper:#f2ede2; --sheet:#faf7f0; --ink:#1d2b2a; --soft:#6f7a74; --rule:#dcd4c3; --pine:#1f5a54; --marigold:#d99a1c; --wash:#e8e1d1;
+  --serif:"Fraunces",Georgia,serif; --sans:"Hanken Grotesk",system-ui,sans-serif; }
+* { box-sizing:border-box; margin:0; }
+body { background:var(--paper); color:var(--ink); font:15px/1.55 var(--sans); min-height:100vh; display:grid; grid-template-columns:190px 1fr; }
+a { color:inherit; text-decoration:none; } :focus-visible { outline:2px solid var(--pine); outline-offset:3px; border-radius:4px; }
+aside { padding:34px 0 24px 34px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; }
+.mark { font:500 22px var(--serif); letter-spacing:-.01em; display:flex; align-items:center; gap:10px; margin-bottom:30px; }
+.dot { width:14px; height:14px; border-radius:50%; background:var(--pine); box-shadow:0 0 0 5px rgba(31,90,84,.14); animation:rest 5s ease-in-out infinite; }
+nav a { display:block; padding:4px 0; color:var(--soft); font-size:14px; } nav a.on { color:var(--ink); font-weight:600; }
+nav a.wait::after { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--marigold); margin-left:8px; animation:rest 2s ease-in-out infinite; }
+nav .gap { height:14px; } nav .more { margin-top:14px; font-size:13px; }
+.mode { margin-top:auto; font-size:13px; color:var(--soft); } .mode b { color:var(--ink); font-weight:500; display:block; }
+main { padding:46px 56px 40px 40px; display:grid; gap:56px; align-content:start; }
+.home { grid-template-columns:minmax(0,640px) 220px; justify-content:space-between; }
+.date { color:var(--soft); font-size:14px; margin-bottom:10px; }
+h1 { font:300 46px/1.08 var(--serif); letter-spacing:-.02em; margin-bottom:22px; font-variation-settings:"opsz" 144; }
+.lede { font:400 20px/1.55 var(--serif); max-width:60ch; text-wrap:pretty; }
+h2 { font:500 15px var(--sans); margin:38px 0 10px; padding-bottom:8px; border-bottom:1px solid var(--rule); }
+.ask { background:var(--sheet); border-radius:14px; padding:18px 22px; margin-top:30px; display:grid; grid-template-columns:1fr auto; gap:6px 20px; align-items:center; box-shadow:inset 3px 0 0 var(--marigold); }
+.ask b { font:500 18px var(--serif); } .ask p { color:var(--soft); font-size:14px; grid-column:1; }
+.ask .btns { grid-row:1 / span 2; grid-column:2; display:flex; gap:8px; }
+button { font:500 14px var(--sans); border-radius:999px; padding:8px 18px; border:1px solid var(--rule); background:none; color:var(--ink); cursor:pointer; }
+button.go { background:var(--pine); border-color:var(--pine); color:#f4f1e8; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:36px; }
+.line { display:flex; justify-content:space-between; gap:14px; padding:7px 0; font-size:14.5px; } .line span:last-child { color:var(--soft); white-space:nowrap; }
+.margin { padding-top:52px; font-size:14px; }
+.margin dt { color:var(--soft); margin-top:16px; } .margin dd { margin:0; font:400 24px/1.2 var(--serif); } .margin dd small { font:400 13px var(--sans); color:var(--soft); display:block; }
+.margin .low { color:#a3421f; }
+.chat { grid-template-columns:minmax(0,660px); justify-content:center; padding-bottom:120px; gap:0; }
+.m { display:grid; grid-template-columns:54px 1fr; gap:14px; margin-bottom:26px; } .m time { color:var(--soft); font-size:12.5px; padding-top:5px; }
+.m.friday > div > p { font:400 18.5px/1.6 var(--serif); max-width:58ch; }
+.m.user > div { justify-self:end; background:var(--wash); border-radius:16px 16px 4px 16px; padding:10px 16px; max-width:46ch; }
+.m small { color:var(--soft); font-size:12.5px; display:block; margin-top:4px; }
+.cursor::after { content:""; display:inline-block; width:2px; height:1.05em; background:var(--pine); vertical-align:-3px; margin-left:3px; animation:rest 1s steps(2) infinite; }
+.vn { display:inline-flex; align-items:center; gap:12px; background:var(--sheet); border:1px solid var(--rule); border-radius:999px; padding:8px 18px 8px 8px; margin-top:12px; font-size:13.5px; color:var(--soft); }
+.vn .play { width:34px; height:34px; border-radius:50%; background:var(--pine); color:#f4f1e8; display:grid; place-items:center; font-size:11px; padding-left:2px; }
+.wave { display:flex; align-items:center; gap:2.5px; height:26px; } .wave i { width:2.5px; border-radius:2px; background:var(--pine); } .wave i:nth-child(n+12) { background:var(--rule); }
+.steps { list-style:none; padding:0 0 0 18px; margin:10px 0 0; border-left:1px solid var(--rule); font-size:14px; color:var(--soft); }
+.steps li { padding:3px 0; position:relative; } .steps li::before { content:""; position:absolute; left:-22px; top:11px; width:7px; height:7px; border-radius:50%; background:var(--pine); }
+.steps li.live { color:var(--ink); } .steps li.live::before { background:var(--marigold); animation:rest 2s ease-in-out infinite; }
+.composer { position:fixed; bottom:0; left:190px; right:0; background:linear-gradient(transparent,var(--paper) 34%); padding:40px 40px 26px; display:flex; justify-content:center; }
+.composer div { width:min(660px,100%); background:var(--sheet); border:1px solid var(--rule); border-radius:18px; padding:13px 14px 13px 20px; display:flex; align-items:center; gap:10px; color:var(--soft); box-shadow:0 10px 30px -18px rgba(29,43,42,.35); }
+.composer span { flex:1; }
+@keyframes rest { 50% { opacity:.45; } }
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+@media (max-width:900px) { body { grid-template-columns:1fr; } aside { position:static; height:auto; padding:20px; } main { padding:10px 20px 120px; } .home, .two { grid-template-columns:1fr; } .composer { left:0; } h1 { font-size:34px; } }
+</style></head><body>
+<aside><div class="mark"><span class="dot"></span>Friday</div><nav id="nav"></nav><div class="mode" id="mode"></div></aside>
+<main id="main"></main>
+<script src="data.js"></script>
+<script>
+const view = currentView(), H = HOME, $ = (id) => document.getElementById(id);
+const MAIN = ["Home", "Chat", "Approvals", "", "Mail", "Messages", "Amizone", "Files", "", "Memory", "Routines", "Focus", "History"];
+$("nav").innerHTML = MAIN.map((t) => !t ? '<div class="gap"></div>' : `<a href="#${t === "Chat" ? "chat" : "home"}" class="${t.toLowerCase() === view ? "on" : ""}${t === "Approvals" && H.pending ? " wait" : ""}">${t}</a>`).join("")
+  + `<a class="more" href="#home">More (${TABS.length - 11})</a>`;
+$("mode").innerHTML = `<b>${H.mode.replace("Online: ", "")}</b>online, ${H.ram.free_gb} GB free`;
+const SAID = { send_voice_note: "Sent a voice note on WhatsApp", amizone_attendance: "Checked your attendance", gmail_search: "Searched your mail",
+  write_file: "Saved a file you approved", open_url: "Asked before opening a new site", contacts_find: "Found the placement cell's address",
+  gmail_draft: "Wrote a draft, 46 words", gmail_send: "Waiting for you to approve sending" };
+const line = (a, b) => `<div class="line"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
+const ask = (p) => `<div class="ask"><b>${esc(p.title)}?</b><p>"${esc(p.payload.Subject)}", to ${esc(p.payload.To)}</p><div class="btns"><button>Read it first</button><button class="go">Send</button></div></div>`;
+if (view === "home") {
+  $("main").className = "home";
+  $("main").innerHTML = `<div>
+    <p class="date">${H.date}, ${H.now}</p>
+    <h1>Good evening.<br>One thing needs you.</h1>
+    <p class="lede">${esc(H.briefing)}</p>
+    ${CHAT.pending.map(ask).join("")}
+    <div class="two"><section><h2>Coming up</h2>${H.reminders.map((r) => line(r.text, r.due)).join("")}${H.schedules.map((s) => line(s.name, s.when)).join("")}</section>
+      <section><h2>What I did today</h2>${H.actions.map((a) => line(SAID[a.tool], a.time)).join("")}</section></div>
+  </div>
+  <dl class="margin">
+    <dt>${H.weather.place}</dt><dd>${H.weather.temp}°<small>feels ${H.weather.feels}°, ${H.weather.min} to ${H.weather.max}° today</small></dd>
+    <dt>Battery</dt><dd>${H.battery.percent}%<small>${H.battery.charging ? "charging" : "on battery"}</small></dd>
+    <dt>Memory in use</dt><dd>${Math.round(H.ram.used_pct)}%<small>${H.heavy[0].name.replace(".exe", "")} is the heaviest, ${(H.heavy[0].mb / 1024).toFixed(1)} GB</small></dd>
+    <dt>Computer Networks</dt><dd class="low">${H.attendance[1].pct}%<small>attendance, no bunks left</small></dd>
+    <dt>Mail</dt><dd>${H.mail.length} inboxes<small>${H.mail.map((m) => m.label).join(" and ")}</small></dd>
+  </dl>`;
+} else {
+  const msg = (m) => `<div class="m ${m.role}"><time>${m.time}</time><div><p>${esc(m.text)}</p>
+    ${m.voice ? `<div class="vn"><span class="play">&#9654;</span><span class="wave">${m.voice.wave.map((h) => `<i style="height:${h + 5}px"></i>`).join("")}</span>${m.voice.seconds} s, ${m.voice.effect} voice</div>` : ""}
+    ${m.channel && m.channel !== "desktop" ? `<small>${m.channel === "voice" ? "spoken" : "from " + m.channel[0].toUpperCase() + m.channel.slice(1)}</small>` : ""}</div></div>`;
+  $("main").className = "chat";
+  $("main").innerHTML = `<div>${CHAT.messages.map(msg).join("")}
+    <div class="m friday"><time>18:42</time><div><p class="cursor">${esc(CHAT.partial)}</p>
+      <ul class="steps">${CHAT.steps.map((s) => `<li class="${s.done ? "" : "live"}">${SAID[s.tool]}</li>`).join("")}</ul>
+      ${CHAT.pending.map(ask).join("")}</div></div></div>
+  <div class="composer"><div><span>Write to Friday, or hold Right Ctrl and speak</span><button>Speak</button><button class="go">Send</button></div></div>`;
+}
+</script></body></html>

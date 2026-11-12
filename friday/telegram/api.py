@@ -108,5 +108,9 @@ class TelegramAPI:
     def send_photo(self, chat_id: int, png: bytes, caption: str = "") -> dict:
         return self.upload("sendPhoto", "photo", "screen.png", png, chat_id=chat_id, caption=caption[:1000])
 
+    def send_voice(self, chat_id: int, ogg: bytes, caption: str = "") -> dict:
+        """A voice message (OGG Opus): shows up as a playable voice note, not a file."""
+        return self.upload("sendVoice", "voice", "voice.ogg", ogg, chat_id=chat_id, caption=caption[:1000] or None)
+
     def send_document(self, chat_id: int, filename: str, data: bytes, caption: str = "") -> dict:
         return self.upload("sendDocument", "document", filename, data, chat_id=chat_id, caption=caption[:1000])

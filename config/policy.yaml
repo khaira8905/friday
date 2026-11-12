@@ -109,7 +109,16 @@ tiers:
     - amizone_sync
     - amizone_info
     - amizone_threshold
+    # Round 9, Phases 40-46 (added 2026-11-12, approved by the user in the Claude Code session)
+    - make_voice_note        # saves a voice note in FridayData/voice-notes and plays it locally
+    - skill_read
+    - screen_memory_search
   confirm:
+    - send_voice_note        # added 2026-11-12: follows the message permissions; card shows the transcript
+    - skill_save             # added 2026-11-12: diff + approval before a skill is saved or changed
+    - vision_look            # added 2026-11-12: vision fallback asks for every action
+    - vision_click
+    - vision_type
     - telegram_send          # added 2026-11-01
     - add_contact            # added 2026-11-01: Friday asks before adding a contact
     - gmail_send             # added 2026-11-01: shows To, Cc, subject and the full body

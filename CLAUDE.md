@@ -41,7 +41,10 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
 7. Login, password, OTP, CAPTCHA and payment screens are handoffs to the user, never automated.
 8. No tool uploads files to arbitrary sites or sends files over the network (except confirm-tier
    `send_file_to_phone` and PIN-gated `send_screen_to_phone`, both only to the allowlisted Telegram user,
-   both PIN-checked, neither callable by a brain).
+   both PIN-checked, neither callable by a brain). One more narrow exception (Phase 40, user request 2026-11-11):
+   `send_voice_note` sends audio that Friday itself synthesised from the transcript shown on the approval card. It
+   takes text, never a file path or a voice sample, goes only to a saved contact, and follows the message permissions.
+   Only Kokoro's built-in voices and the user's presets (voice id + effect + pitch + speed); no voice cloning.
 9. `config/policy.yaml` is written only by `friday/policy_helper.py`: a one-shot process started by the panel's own
    process for the user, with the user's PIN, no port, never reachable from tools/brain/daemon
    (`tests/test_policy_helper.py`). It refuses to remove Friday's own deny zones or the core `never` entries.

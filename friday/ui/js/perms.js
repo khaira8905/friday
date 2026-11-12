@@ -88,7 +88,7 @@ onState((s) => {
     if (sendingShown.has(m.id)) continue;
     sendingShown.add(m.id);
     const t = el("div", "toast sending");
-    t.append(el("span", "", `Sending to ${m.to}… `), btn("Undo", async () => {
+    t.append(el("span", "", `Sending to ${m.to}… ` + (m.text ? `“${String(m.text).slice(0, 120)}” ` : "")), btn("Undo", async () => {
       const r = await api("/api/sending/undo", { id: m.id });
       t.remove(); toast(r.ok ? "Not sent." : "Too late: it was already sent.", !r.ok);
     }, "primary"));

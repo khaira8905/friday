@@ -65,6 +65,18 @@ def _sd_out(sr: int):
     return out
 
 
+def voice_args(core: "Friday", text: str, opts: dict | None = None) -> dict:
+    """Kokoro arguments for a text: the user's chosen voice, speed and blend; Devanagari gets the Hindi voice."""
+    g, o = core.settings.get, opts or {}
+    voice = o.get("voice") or g("voice.kokoro_voice") or tts.DEFAULT_EN
+    mix = o.get("mix", g("voice.kokoro_mix") or "")
+    percent = float(o.get("mix_percent", g("voice.kokoro_mix_percent") or 0) or 0)
+    if tts.is_hindi(text) and tts.lang_of(voice) != "hi":          # Devanagari needs a Hindi voice
+        voice, mix, percent = g("voice.kokoro_voice_hi") or tts.DEFAULT_HI, "", 0
+    return {"voice": voice, "speed": float(o.get("speed") or g("voice.speed") or 1.0), "mix": mix,
+            "ratio": percent / 100}
+
+
 class Speaker:
     def __init__(self, core: "Friday", engine: tts.Engine | None = None, open_out=None, sapi=None, mic: bool = True):
         self.core = core
@@ -168,14 +180,16 @@ class Speaker:
             and self.engine.available()
 
     def voice_for(self, text: str, opts: dict | None = None) -> dict:
-        g, o = self.core.settings.get, opts or {}
-        voice = o.get("voice") or g("voice.kokoro_voice") or tts.DEFAULT_EN
-        mix = o.get("mix", g("voice.kokoro_mix") or "")
-        percent = float(o.get("mix_percent", g("voice.kokoro_mix_percent") or 0) or 0)
-        if tts.is_hindi(text) and tts.lang_of(voice) != "hi":          # Devanagari needs a Hindi voice
-            voice, mix, percent = g("voice.kokoro_voice_hi") or tts.DEFAULT_HI, "", 0
-        return {"voice": voice, "speed": float(o.get("speed") or g("voice.speed") or 1.0), "mix": mix,
-                "ratio": percent / 100}
+        return voice_args(self.core, text, opts)
+
+    def play_audio(self, data: np.ndarray) -> None:
+        """Play ready-made 24 kHz audio (a voice note). stop() and the hotkey silence it like speech."""
+        self.stop("play")
+        with self._lock:
+            self._pending += 1
+            gen, self._t0, self.stats["first_audio_s"] = self._gen, time.time(), None
+        self.core.emit("state")
+        self._audio_q.put((gen, ("pcm", np.asarray(data, dtype=np.float32))))
 
     def _synth_loop(self) -> None:
         while True:

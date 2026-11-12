@@ -9,7 +9,7 @@ from friday.webapi import get, post
 if TYPE_CHECKING:
     from friday.core import Friday
 
-SEND_TOOLS = {"send_whatsapp", "telegram_send", "gmail_send", "send_message"}
+SEND_TOOLS = {"send_whatsapp", "telegram_send", "gmail_send", "send_message", "send_voice_note"}
 
 
 @get("/api/contacts")

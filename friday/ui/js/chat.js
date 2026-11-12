@@ -94,8 +94,9 @@ function approvalCard(p) {
     card.append(el("div", "muted", "From"), el("div", "from", p.payload.From));
   }
   const table = el("table");
+  if (p.payload && p.payload["Voice note"]) card.append(voiceNotePlayer(p.payload["Voice note"]));   // hear it before it goes
   for (const [k, v] of Object.entries(p.payload || {})) {
-    if (k === "From") continue;
+    if (k === "From" || k === "Voice note") continue;
     const tr = el("tr"); tr.append(el("td", "", k), el("td", "", typeof v === "string" ? v : JSON.stringify(v, null, 1)));
     table.append(tr);
   }

@@ -70,7 +70,9 @@ def headers(msg: dict) -> dict:
     return {h["name"].lower(): h["value"] for h in (msg.get("payload") or {}).get("headers") or []}
 
 
-def build_raw(to: str, subject: str, body: str, cc: str = "", reply: dict | None = None) -> str:
+def build_raw(to: str, subject: str, body: str, cc: str = "", reply: dict | None = None,
+              attach: tuple[str, bytes, str] | None = None) -> str:
+    """`attach` is (filename, bytes, mime type); only the voice-note tool passes it (audio Friday made itself)."""
     m = EmailMessage()
     m["To"] = to
     if cc:
@@ -82,6 +84,10 @@ def build_raw(to: str, subject: str, body: str, cc: str = "", reply: dict | None
             m["In-Reply-To"] = mid
             m["References"] = (reply.get("references", "") + " " + mid).strip()
     m.set_content(body)
+    if attach:
+        name, data, mime = attach
+        maintype, _, subtype = mime.partition("/")
+        m.add_attachment(data, maintype=maintype, subtype=subtype or "octet-stream", filename=name)
     return b64url(m.as_bytes())
 
 

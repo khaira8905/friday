@@ -174,3 +174,10 @@ body.compact { --pad: 6px; font-size: 13px; }
 body.compact .card { padding: 8px 10px; margin-bottom: 6px; }
 body.compact #tabs button { padding: 4px 8px; }
 body.compact #top { padding: 3px 8px; }
+
+/* Phase 40: voice notes */
+.vn-row { padding: 8px 0; border-top: 1px solid var(--line, rgba(128,128,128,.25)); }
+.vn-row .row { align-items: center; gap: 8px; flex-wrap: wrap; }
+.vn-acts { margin-left: auto; display: inline-flex; gap: 6px; }
+.vn-text { margin-top: 4px; white-space: pre-wrap; }
+.vn-player audio { height: 32px; max-width: 260px; vertical-align: middle; }

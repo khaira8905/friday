@@ -84,7 +84,7 @@ async function moreSettings(p) {
   })), ta, btn("Save routine", async () => {
     if (!cur) return; const r = await api("/api/routines/save", { name: cur, text: ta.value }); toast(r.ok ? "Saved" : r.error, !r.ok);
   }, "primary"));
-  out.push(voice, amz, tr, ro);
+  out.push(voice, await voiceNotesCard(), amz, tr, ro);
   return out;
 }
 

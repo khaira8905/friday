@@ -49,7 +49,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "vault_save": ("Save a secret from a page into the vault", "ask"),
     "backup_restore": ("Restore Friday's data from a backup", "ask"),
 }
-MESSAGE_TOOLS = {"send_whatsapp", "telegram_send", "gmail_send"}
+MESSAGE_TOOLS = {"send_whatsapp", "telegram_send", "gmail_send", "send_voice_note"}
 TOOL_ACTION = {
     "browser_submit": "form_submit", "browser_fill_form": "type_personal", "write_file": "file_write",
     "make_folder": "file_write", "move_file": "file_move", "rename_file": "file_move", "recycle_file": "recycle",
@@ -114,8 +114,8 @@ def message_target(core: "Friday", name: str, args: dict, a: "Assessment") -> tu
             if who and who in {(c.get("whatsapp") or "").lower(), c["name"].lower()}:
                 return True, c["name"]
         return False, ""
-    if name == "telegram_send":
-        c, _ = contacts(core).find(args.get("contact") or "")
+    if name in ("telegram_send", "send_voice_note"):                 # both only ever go to a saved contact
+        c, _ = contacts(core).find(args.get("contact") or args.get("to") or "")
         return (True, c["name"]) if c else (False, "")
     emails = {(c.get("email") or "").lower(): c["name"] for c in items if c.get("email")}
     rcpts = _addresses(f"{a.payload.get('To', '')} {a.payload.get('Cc', '')} {args.get('bcc', '')}")

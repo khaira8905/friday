@@ -116,6 +116,8 @@ def main() -> int:
     try:
         from friday.voice import Voice
         core.services["voice"] = Voice(core)   # registers Ctrl+Alt+F via the "hotkeys" event below
+        from friday.voicenotes import notes
+        notes(core)                            # Phase 40: so old voice notes are cleaned up on the tick
     except ImportError as e:
         print(f"voice disabled: {e}", file=sys.stderr)
     try:

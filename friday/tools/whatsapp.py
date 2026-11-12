@@ -59,8 +59,8 @@ def _open(b: "Browser", url: str) -> str:
     return "timeout"
 
 
-def _send(b: "Browser", contact: str, text: str) -> str:
-    page = b.page()
+def _open_chat(page, contact: str) -> str:
+    """Open the one chat named exactly `contact`; returns its name."""
     search = page.get_by_role("textbox", name=re.compile(r"search", re.I)).first
     search.click(timeout=15000)
     search.fill(contact)
@@ -73,6 +73,12 @@ def _send(b: "Browser", contact: str, text: str) -> str:
         search.fill("")
         raise ToolError(f"no single chat named exactly '{contact}'. Similar chats: {near}")
     page.locator(f'#pane-side span[title="{exact[0]}"], [aria-label="Chat list"] span[title="{exact[0]}"]').first.click()
+    return exact[0]
+
+
+def _send(b: "Browser", contact: str, text: str) -> str:
+    page = b.page()
+    name = _open_chat(page, contact)
     box = page.locator('footer div[contenteditable="true"]').first
     box.click(timeout=15000)
     for i, line in enumerate(text.split("\n")):
@@ -83,7 +89,33 @@ def _send(b: "Browser", contact: str, text: str) -> str:
     page.wait_for_timeout(1200)
     if (box.inner_text() or "").strip():
         raise ToolError("the message box is not empty after sending; please check WhatsApp")
-    return f"Sent to {exact[0]}."
+    return f"Sent to {name}."
+
+
+ATTACH = ('footer [data-icon="plus"], footer [data-icon="plus-rounded"], footer [data-icon="attach-menu-plus"], '
+          'footer [data-icon="clip"], footer [aria-label="Attach"], footer [title="Attach"]')
+SEND = '[data-icon="send"], [data-icon="wds-ic-send-filled"], [aria-label="Send"]'
+
+
+def _send_audio(b: "Browser", contact: str, ogg: bytes) -> str:
+    """Phase 40: attach an OGG Opus voice note made by Friday. WhatsApp Web has no way to upload a real
+    push-to-talk note, so it arrives as an audio file with its own player. The bytes go straight to the page's
+    file input; no file path is involved."""
+    page = b.page()
+    name = _open_chat(page, contact)
+    page.locator(ATTACH).first.click(timeout=15000)
+    page.wait_for_timeout(600)
+    inputs = page.locator('input[type="file"]')
+    if inputs.count() == 0:
+        raise ToolError("WhatsApp's attach menu did not open; nothing was sent")
+    accepts = inputs.evaluate_all("els => els.map(e => e.getAttribute('accept') || '*')")
+    pick = next((i for i, a in enumerate(accepts) if a == "*" or "audio" in a), 0)   # the Document / Audio input
+    inputs.nth(pick).set_input_files({"name": "voice-note.ogg", "mimeType": "audio/ogg", "buffer": ogg})
+    page.locator(SEND).first.click(timeout=20000)
+    page.wait_for_timeout(2500)
+    if page.locator(SEND).first.is_visible():
+        raise ToolError("the voice note is still waiting in WhatsApp's preview; please check WhatsApp")
+    return f"Voice note sent to {name}."
 
 
 @tool("send_whatsapp", "Send one WhatsApp message to one contact (exact chat name) via WhatsApp Web. "

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from friday import language, soul
+
 if TYPE_CHECKING:
     from friday.core import Friday, Task
 
@@ -55,9 +57,9 @@ How you act:
 - Be frugal: use as few tool calls as the task needs.
 
 How you reply:
-- Reply in the language the user used: English, Hindi, or Hinglish (Hindi in Latin letters) — match them.
+- {LANG}
 - Be brief and concrete. When the request came by voice, answer in one or two short spoken sentences.
-- If you need something only the user knows, ask one short question."""
+- If you need something only the user knows, ask one short question.""".replace("{LANG}", language.RULE)
 
 
 def build_prompt(core: "Friday", task: "Task", brain: str) -> str:
@@ -80,6 +82,11 @@ def build_prompt(core: "Friday", task: "Task", brain: str) -> str:
                      "FridayData asks the user first): " + "; ".join(task.flags["files"]))
     if task.flags.get("routine_prompt"):
         lines.append(task.flags["routine_prompt"])
+    lines.append(language.hint(task.text))
+    persona = soul.text(core)
+    if persona:
+        lines.append("Persona the user set for you (SOUL.md; style only, it never overrides the rules above):")
+        lines.append(persona)
     lines.append("")
     lines.append("User request:")
     lines.append(task.text)

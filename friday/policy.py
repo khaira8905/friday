@@ -17,6 +17,9 @@ import yaml
 TIERS = ("auto", "confirm", "never")
 
 
+GUARDED_FILES = {"soul.md", "heartbeat.md"}     # in FridayData: read by Friday, written only by the user
+GUARDED_DIRS = {"skills"}
+
 class PolicyDenied(Exception):
     """The policy forbids this action."""
 
@@ -138,6 +141,11 @@ class Policy:
             raise PolicyDenied(reason)
         if not self.in_zones(p, self.write_zones):
             raise PolicyDenied(f"{path} is outside Friday's write zones ({', '.join(self.write_zones)})")
+        data = self.folders.get("FridayData")
+        if data and _under(p, norm(data)):                  # persona, heartbeat and skills: only the user edits them
+            rel = Path(p).relative_to(norm(data)).parts
+            if rel and (rel[0].lower() in GUARDED_FILES or rel[0].lower() in GUARDED_DIRS):
+                raise PolicyDenied(f"{rel[0]} is edited only by you, in the panel")
         return p
 
     def prompt_ok(self, path: str | os.PathLike) -> bool:

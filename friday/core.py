@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 import friday.tools  # noqa: F401  (registers every tool)
-from friday import fastpath
+from friday import fastpath, language
 from friday.audit import Audit
 from friday.brain import make_brains
 from friday.confirm import Broker
@@ -107,12 +107,16 @@ class Friday(CoreOps):
         self.bus.subscribe(event, fn)
 
     def emit(self, event: str, **data: Any) -> None:
+        if event == "partial" and isinstance(data.get("text"), str):
+            data["text"] = language.roman(data["text"])     # streaming text follows the same language rule
         self.bus.publish(event, **data)
 
     def say(self, text: str, channel: str = "desktop", role: str = "friday", voice: bool = False) -> dict:
         if voice:
             from friday import quiet
             voice = not quiet.silences_voice(self)          # quiet modes: text only, no speech
+        if role == "friday":
+            text = language.roman(text)                     # shown, stored and sent text is never Devanagari
         with self._lock:
             self._msg_id += 1
             msg = {"id": self._msg_id, "role": role, "text": text, "channel": channel, "time": time.time()}
@@ -263,8 +267,8 @@ class Friday(CoreOps):
         intent = fastpath.match(text, self)
         if intent:
             res = self.gate.call(intent.tool, intent.args, origin="user", channel=task.channel)
-            return intent.reply(res, fastpath.is_hinglish(text))
-        return self.think(task)
+            return language.roman(intent.reply(res, fastpath.is_hinglish(text) or language.wants_hinglish(text)))
+        return language.roman(self.think(task))
 
     def think(self, task: Task) -> str:
         brain = self.brains[self.brain_name]

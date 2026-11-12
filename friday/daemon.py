@@ -113,6 +113,8 @@ def main() -> int:
                                                            hide_orb=lambda: orb.set_hidden(True), quit_all=quit_all)
     panel = console.BrowserPanel(core) if console.enabled() else PanelLauncher(core, orb)   # start.bat: browser
     core.services["panel"] = panel
+    from friday import soul
+    soul.ensure(core)                          # FridayData/SOUL.md exists for the user to edit
     try:
         from friday.voice import Voice
         core.services["voice"] = Voice(core)   # registers Ctrl+Alt+F via the "hotkeys" event below

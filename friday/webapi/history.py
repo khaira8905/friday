@@ -116,17 +116,3 @@ def routine_save(core: "Friday", body: dict) -> dict:
     p.write_text(text, encoding="utf-8")
     core.audit.log("routine_edit", {"name": name}, "-", "user", "edited in the panel", origin="user")
     return {"ok": True}
-
-
-@get("/api/voices")
-def voices(core: "Friday", q: dict) -> dict:
-    try:
-        import pythoncom
-        import pyttsx3
-        pythoncom.CoInitialize()
-        engine = pyttsx3.init()
-        out = [v.name for v in engine.getProperty("voices")]
-        engine.stop()
-    except Exception:  # noqa: BLE001 — no SAPI voices available
-        out = []
-    return {"voices": out}

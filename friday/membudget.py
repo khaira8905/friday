@@ -62,12 +62,17 @@ def trims(core: "Friday") -> list[tuple[str, callable]]:
         v = core.services.get("voice")
         if v is not None and hasattr(v, "unload") and not getattr(v, "recording", False):
             v.unload()
+    def kokoro():
+        v = core.services.get("voice")
+        sp = getattr(v, "speaker", None)
+        if sp is not None and not sp.speaking:
+            sp.engine.unload()
     def browser():
         b = core.services.get("browser")
         if b is not None and core.current is None and not core.handoff_info:
             b.close()
     return [("orb frame cache", orb_frames), ("orb highlight sprites", orb_sprites), ("panel asset cache", ui_assets),
-            ("font list", fonts), ("speech model", whisper), ("idle browser", browser), ("garbage collection", gc.collect)]
+            ("font list", fonts), ("speech model", whisper), ("voice model", kokoro), ("idle browser", browser), ("garbage collection", gc.collect)]
 
 
 def check(core: "Friday", measure=used_mb) -> list[str]:

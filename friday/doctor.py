@@ -83,6 +83,18 @@ def run(core) -> list[tuple[str, str, str]]:
                 return "PASS", "Ollama is stopped (Friday starts it when you pick a local mode)"
         return ("PASS" if ok else "WARN"), (f"{local.model} ready" if ok else why)
 
+    def voice():
+        from friday import tts
+        if core.settings.get("voice.engine", "kokoro") == "sapi":
+            return "PASS", "Windows voice (your choice in Settings)"
+        if not tts.installed(core.paths.runtime / "models" / "kokoro"):
+            return "WARN", "natural voice not installed (Settings > Speech > Download); using the Windows voice"
+        import importlib.util
+        missing = [m for m in ("kokoro_onnx", "onnxruntime") if importlib.util.find_spec(m) is None]
+        if missing:
+            return "WARN", "missing package(s): " + ", ".join(missing) + "; using the Windows voice"
+        return "PASS", "Kokoro installed (loads when Friday speaks, unloads after 3 idle minutes)"
+
     def disk():
         free = shutil.disk_usage(core.paths.root).free / 2 ** 30
         return ("PASS" if free > 5 else "WARN" if free > 1 else "FAIL"), f"{free:.1f} GB free on Friday's drive"
@@ -135,7 +147,7 @@ def run(core) -> list[tuple[str, str, str]]:
         return ("WARN", f"{n} item(s) held for your review (panel: Memory tab)") if n else ("PASS", "nothing held")
 
     for name, fn in (("listeners", listeners), ("quarantine", quarantine), ("brain", brain), ("vault", vault), ("browsers", browsers), ("gmail", gmail),
-                     ("telegram", telegram), ("ollama", ollama), ("amizone", amizone), ("services", services),
+                     ("telegram", telegram), ("ollama", ollama), ("voice", voice), ("amizone", amizone), ("services", services),
                      ("disk space", disk), ("onedrive", cloud_sync), ("policy integrity", policy),
                      ("settings", settings)):
         check(name, fn)

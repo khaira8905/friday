@@ -55,13 +55,7 @@ $("notes-clear").onclick = async () => { await api("/api/notifications/clear", {
 /* ---- more settings (called from loadSettings) ---- */
 async function moreSettings(p) {
   const out = [];
-  const voice = el("div", "card"); voice.append(el("h3", "", "Speech"));
-  const vs = (await api("/api/voices")).voices;
-  voice.append(field("Voice", select([["", "Windows default"], ...vs.map((v) => [v, v])], p["voice.tts_voice"] || "",
-    (v) => setPref("voice.tts_voice", v))));
-  voice.append(slider("voice.rate", "Speed", 100, 300, 5, 185, p));
-  voice.append(el("p", "muted", "Wake word: not available. Friday listens only while you hold push-to-talk " +
-    "(an always-on microphone and wake-word model would break the RAM budget and keep the mic open)."));
+  const voice = await voiceCard(p);                       // Phase 39: js/voice.js
   const amz = el("div", "card"); amz.append(el("h3", "", "Amizone alerts"));
   amz.append(slider("amizone.sync_hours", "Sync every (hours)", 1, 24, 1, 3, p),
     slider("amizone.warn_percent", "Warning below (%)", 50, 100, 1, 80, p),

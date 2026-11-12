@@ -6,6 +6,11 @@ traffic with its own root, and when it doesn't. Verification is never turned off
 """
 import os as _os
 
+# numpy's OpenBLAS reserves memory per possible thread (about 550 MB of committed memory on this 24-thread build).
+# Friday does no heavy linear algebra in numpy (speech models run in ONNX Runtime / CTranslate2 with their own
+# thread pools), so one BLAS thread is enough. Must be set before numpy is first imported.
+_os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 try:
     if _os.environ.get("FRIDAY_PANEL") == "1":      # the panel only talks to 127.0.0.1: skip it, opens faster
         raise ImportError("not needed in the panel process")

@@ -9,14 +9,14 @@
 from __future__ import annotations
 
 import gc
-import queue
-import re
 import threading
 import time
 import winsound
 from typing import TYPE_CHECKING
 
 import numpy as np
+
+from friday.speech import Speaker, speakable  # noqa: F401 — speakable is re-exported
 
 if TYPE_CHECKING:
     from friday.core import Friday
@@ -27,12 +27,6 @@ SILENCE_STOP_S = 1.5
 HINDI_LOOKALIKES = {"ur", "pa", "sd", "ne", "mr"}
 
 
-def speakable(text: str) -> str:
-    text = re.sub(r"https?://\S+", "a link", text)
-    text = re.sub(r"[`*_#>\[\]|]", "", text)
-    return re.sub(r"\s+", " ", text).strip()[:700]
-
-
 class Voice:
     def __init__(self, core: "Friday"):
         self.core = core
@@ -40,15 +34,13 @@ class Voice:
         self.model_size = str(core.settings.get("voice.whisper_model", "base"))
         self.last_used = 0.0
         self.recording = False
-        self.speaking = False
+        self.speaker = Speaker(core)                      # Phase 39: Kokoro, sentence by sentence; SAPI fallback
         self._chunks: list[np.ndarray] = []
         self._stream = None
         self._lock = threading.Lock()
         self._heard_speech_at = 0.0
         self._quiet_since = 0.0
         self._started = 0.0
-        self._tts_q: queue.Queue[str] = queue.Queue()
-        threading.Thread(target=self._tts_loop, daemon=True, name="friday-tts").start()
         core.on("hotkeys", lambda bindings: bindings.__setitem__(
             core.settings.get("hotkeys.push_to_talk", "ctrl+alt+f"), self.toggle))
         core.on("message", self._on_message)
@@ -105,6 +97,7 @@ class Voice:
         import sounddevice as sd
         if self.recording:
             return
+        self.speaker.stop("hotkey")                       # barge-in: the hotkey silences Friday, then listens
         self._chunks = []
         self._started = time.time()
         self._heard_speech_at = 0.0
@@ -119,6 +112,7 @@ class Voice:
         winsound.MessageBeep(winsound.MB_OK)
         self.core.emit("state")
         threading.Thread(target=self.load, daemon=True).start()   # warm the model while the user talks
+        self.speaker.warm()
         threading.Thread(target=self._watchdog, daemon=True).start()
 
     def _on_audio(self, indata, frames, t, status) -> None:
@@ -179,38 +173,9 @@ class Voice:
             self.say(msg["text"])
 
     def say(self, text: str) -> None:
-        text = speakable(text)
-        if text:
-            self._tts_q.put(text)
+        """Speak a reply. Sentences already spoken while the reply was streaming are not repeated."""
+        self.speaker.finish(text)
 
-    def _tts_loop(self) -> None:
-        import pythoncom
-        pythoncom.CoInitialize()
-        while True:
-            text = self._tts_q.get()
-            try:
-                import pyttsx3
-                engine = pyttsx3.init()
-                wanted = str(self.core.settings.get("voice.tts_voice", "") or "").lower()   # Phase 30: panel choice
-                if wanted and not re.search(r"[ऀ-ॿ]", text):
-                    for v in engine.getProperty("voices"):
-                        if wanted in (v.name or "").lower():
-                            engine.setProperty("voice", v.id)
-                            break
-                if re.search(r"[ऀ-ॿ]", text):
-                    for v in engine.getProperty("voices"):
-                        if "hindi" in (v.name or "").lower() or "hi-in" in (v.id or "").lower():
-                            engine.setProperty("voice", v.id)
-                            break
-                engine.setProperty("rate", int(self.core.settings.get("voice.rate", 185) or 185))
-                engine.connect("started-word", lambda *a, **k: self.core.emit("speech_word"))  # orb pulses per word
-                self.speaking = True
-                self.core.emit("state")
-                engine.say(text)
-                engine.runAndWait()
-                engine.stop()
-            except Exception:  # noqa: BLE001 — speech is best-effort
-                pass
-            finally:
-                self.speaking = False
-                self.core.emit("state")
+    @property
+    def speaking(self) -> bool:
+        return self.speaker.speaking

@@ -13,6 +13,8 @@ if TYPE_CHECKING:
     from friday.core import Friday
 
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+KOKORO_VOICE = re.compile(r"^[a-z]{2}_[a-z0-9]{1,24}$")
+KOKORO_MIX = re.compile(r"^([a-z]{2}_[a-z0-9]{1,24})?$")
 HOTKEY = re.compile(r"^(?:(?:ctrl|alt|shift|win)\+){1,3}(?:[a-z0-9]|f\d{1,2})$")
 
 # key -> validator returning the cleaned value or raising ValueError
@@ -58,6 +60,14 @@ ALLOWED: dict[str, Any] = {
     "orb.cursor_react": lambda v: bool(v),
     "voice.rate": lambda v: int(_num(v, 100, 300)),
     "voice.tts_voice": lambda v: str(v).strip()[:80],
+    # Phase 39: Kokoro voice (built-in voices only)
+    "voice.engine": lambda v: _choice(v, ("kokoro", "sapi")),
+    "voice.kokoro_voice": lambda v: _match(v, KOKORO_VOICE),
+    "voice.kokoro_voice_hi": lambda v: _match(v, KOKORO_VOICE),
+    "voice.kokoro_mix": lambda v: _match(v, KOKORO_MIX),
+    "voice.kokoro_mix_percent": lambda v: int(_num(v, 0, 100)),
+    "voice.speed": lambda v: _num(v, 0.5, 2.0),
+    "voice.barge_in": lambda v: bool(v),
     "amizone.sync_hours": lambda v: _num(v, 1, 24),
     "amizone.mode": lambda v: _choice(v, ("both", "extension")),   # Phase 36: extension-only = no password
     "amizone.warn_percent": lambda v: _num(v, 50, 100),

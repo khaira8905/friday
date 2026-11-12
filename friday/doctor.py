@@ -126,6 +126,10 @@ def run(core) -> list[tuple[str, str, str]]:
             return "WARN", f"last good sync {age:.0f} h ago" + (f"; last error: {st['last_error']}" if st["last_error"] else "")
         return "PASS", f"synced {age:.1f} h ago"
 
+    def amizone_ext():
+        from friday.amizone.extension_setup import check
+        return check()
+
     def services():
         from friday import breaker, offline_queue
         bad = [f"{s['service']} {s['state']} ({s['last_error'] or 'failures'})" for s in breaker.statuses(core)
@@ -147,7 +151,7 @@ def run(core) -> list[tuple[str, str, str]]:
         return ("WARN", f"{n} item(s) held for your review (panel: Memory tab)") if n else ("PASS", "nothing held")
 
     for name, fn in (("listeners", listeners), ("quarantine", quarantine), ("brain", brain), ("vault", vault), ("browsers", browsers), ("gmail", gmail),
-                     ("telegram", telegram), ("ollama", ollama), ("voice", voice), ("amizone", amizone), ("services", services),
+                     ("telegram", telegram), ("ollama", ollama), ("voice", voice), ("amizone", amizone), ("amizone_ext", amizone_ext), ("services", services),
                      ("disk space", disk), ("onedrive", cloud_sync), ("policy integrity", policy),
                      ("settings", settings)):
         check(name, fn)

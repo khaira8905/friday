@@ -22,7 +22,8 @@ function showReply(r) {
   if (r.note) { $("status").textContent = r.note; return; }
   const where = r.queued ? (r.friday_running === false ? " (Friday isn't running; it will read it when it starts)"
                                                         : " (queued for Friday)") : "";
-  $("status").textContent = `Sent: ${counts(r.counts)}` + (r.changes ? `, ${r.changes} changes` : "") + where;
+  $("status").textContent = (r.stored ? "Reached Friday and saved ✓ " : "Sent: ") + counts(r.counts)
+    + (r.changes ? `, ${r.changes} changes` : "") + where;
   if (r.status && r.status.last_sync) $("last").textContent = fmt(r.status.last_sync);
 }
 
@@ -35,7 +36,7 @@ async function poll() {
   for (const d of p.done || []) {
     const li = document.createElement("li");
     li.className = d.ok ? "ok" : "bad";
-    li.textContent = `${d.label}: ` + (d.ok ? counts(d.counts) : (d.note || "failed"));
+    li.textContent = `${d.label}: ` + (d.ok ? counts(d.counts) + (d.stored ? " · saved ✓" : " · waiting") : (d.note || "failed"));
     ul.append(li);
   }
   $("send-all").disabled = $("send-page").disabled = p.running || tabId === null;
@@ -43,8 +44,17 @@ async function poll() {
   else refreshStatus();
 }
 
+function showLink(r) {
+  const d = $("link");
+  if (!r || !r.ok) { d.className = "bad"; d.textContent = "Not connected. " + ((r && r.error) || "No answer from Friday's helper."); return; }
+  d.className = r.friday_running ? "ok" : "warn";
+  d.textContent = r.friday_running ? "Connected. Friday is running."
+    : "Helper works, but Friday isn't running. Pages will wait until you start Friday.";
+}
+
 async function refreshStatus() {
   const r = await msg("status");
+  showLink(r);
   if (r && r.ok) $("last").textContent = fmt(r.status && r.status.last_sync);
   else if (r && r.error && $("status").textContent === "–") $("status").textContent = r.error;
 }

@@ -21,3 +21,4 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 
 dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
 ul { list-style: none; padding: 0; margin: 8px 0 0; font-size: 12px; }
 li.ok::before { content: "✓ "; color: var(--ok); } li.bad::before { content: "✕ "; color: var(--bad); }
+dd.ok { color: var(--ok); } dd.bad { color: var(--bad); } dd.warn { color: var(--accent, #ff9933); }

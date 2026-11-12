@@ -52,6 +52,15 @@ def signal() -> bool:
         k.CloseHandle(h)
 
 
+def running() -> bool:
+    """Is Friday's daemon listening for pages? (Looks for its event; does not set it.)"""
+    k = instance.k32
+    h = k.OpenEventW(instance.EVENT_MODIFY_STATE, False, EVENT)
+    if h:
+        k.CloseHandle(h)
+    return bool(h)
+
+
 def status(runtime: Path) -> dict:
     try:
         return json.loads((folder(runtime) / "status.json").read_text(encoding="utf-8"))

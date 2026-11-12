@@ -63,9 +63,10 @@ def handle(raw: bytes, runtime: Path, wait: float = 4.0) -> dict:
     except schema.Invalid as e:
         return {"ok": False, "error": str(e)}
     if msg["kind"] == "ping":
-        return {"ok": True, "host": HOST_NAME, "status": _public_status(inbox.status(runtime))}
+        return {"ok": True, "host": HOST_NAME, "friday_running": inbox.running(),
+                "status": _public_status(inbox.status(runtime))}
     if msg["kind"] == "status":
-        return {"ok": True, "status": _public_status(inbox.status(runtime))}
+        return {"ok": True, "friday_running": inbox.running(), "status": _public_status(inbox.status(runtime))}
     snap = pages.snapshot(msg)
     if not snap:
         return {"ok": True, "page_type": msg["page_type"], "counts": {}, "queued": False,
@@ -75,6 +76,8 @@ def handle(raw: bytes, runtime: Path, wait: float = 4.0) -> dict:
     result = inbox.wait_for(runtime, pid, wait) if told else None
     out = {"ok": True, "page_type": msg["page_type"], "counts": pages.counts(snap), "queued": result is None,
            "friday_running": told}
+    _log(runtime, f"page {msg['page_type']} {pages.counts(snap)} " + ("stored by Friday" if result and result.get("ok")
+                   else "queued (Friday is running but busy)" if told else "queued (Friday is not running)"))
     if result:
         out.update(changes=result.get("changes", 0), alerts=result.get("alerts", 0), stored=result.get("ok", False),
                    status=_public_status(result))

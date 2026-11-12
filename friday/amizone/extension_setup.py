@@ -89,8 +89,51 @@ def registered() -> dict[str, str]:
     return out
 
 
+def browser_dirs() -> dict[str, Path]:
+    import os
+    la = Path(os.environ.get("LOCALAPPDATA", ""))
+    return {"Chrome": la / "Google" / "Chrome" / "User Data", "Brave": la / "BraveSoftware" / "Brave-Browser" / "User Data"}
+
+
+def installed_in(dirs: dict[str, Path] | None = None) -> list[dict]:
+    """Browser profiles where the extension is loaded: [{browser, profile, id, allowed}]. Reads only the extension
+    list of each profile's preferences file (ids and folder paths), nothing else."""
+    found, ok = [], set(allowed_ids())
+    for browser, base in (dirs or browser_dirs()).items():
+        for pref in sorted(base.glob("*/Secure Preferences")) + sorted(base.glob("*/Preferences")):
+            try:
+                st = json.loads(pref.read_text(encoding="utf-8-sig")).get("extensions", {}).get("settings", {}) or {}
+            except (OSError, ValueError, AttributeError):
+                continue
+            for eid, v in st.items():
+                path = str((v or {}).get("path") or "").replace("/", "\\").lower()
+                if eid in ok or path.endswith("extension\\amizone"):
+                    found.append({"browser": browser, "profile": pref.parent.name, "id": eid, "allowed": eid in ok})
+    return found
+
+
+def check() -> tuple[str, str]:
+    """(PASS|WARN, one line) for the doctor and --check."""
+    reg = registered()
+    if len(reg) < len(REG_KEYS) or not HOST_BAT.exists() or not (host_dir() / f"{HOST_NAME}.json").exists():
+        return "WARN", "helper not registered (run: python -m friday.amizone.extension_setup)"
+    found = installed_in()
+    if not found:
+        return "WARN", ("helper registered, but the extension isn't loaded in any Chrome or Brave profile "
+                        "(chrome://extensions > Developer mode > Load unpacked > Friday\\extension\\amizone)")
+    wrong = [f for f in found if not f["allowed"]]
+    if wrong:
+        return "WARN", (f"extension loaded in {wrong[0]['browser']} with another ID; run: python -m "
+                        f"friday.amizone.extension_setup --id {wrong[0]['id']}")
+    return "PASS", "extension loaded in " + ", ".join(f"{f['browser']} ({f['profile']})" for f in found)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if "--check" in argv:
+        level, line = check()
+        print(f"{level}: {line}")
+        return 0 if level == "PASS" else 1
     if "--remove" in argv:
         unregister()
         print("Removed the Friday for Amizone host from Chrome and Brave.")

@@ -265,3 +265,35 @@ def test_extension_only_mode_needs_no_password(core):
     assert s.extension_only() and not s.due()
     out = text(call(core, "amizone_sync", origin="user"))
     assert "Send all" in out and "setup" not in out
+
+
+def test_setup_finds_where_the_extension_is_loaded(tmp_path, monkeypatch):
+    """The doctor's amizone_ext line: registered helper but no browser has the extension -> a plain WARN."""
+    from friday.amizone import extension_setup as E
+    prof = tmp_path / "Chrome" / "Profile 1"
+    prof.mkdir(parents=True)
+    (prof / "Secure Preferences").write_text(json.dumps({"extensions": {"settings": {
+        "a" * 32: {"path": "C:/x/other", "location": 4}}}}), encoding="utf-8")
+    dirs = {"Chrome": tmp_path / "Chrome", "Brave": tmp_path / "Brave"}
+    assert E.installed_in(dirs) == []
+    (prof / "Secure Preferences").write_text(json.dumps({"extensions": {"settings": {
+        EXT_ID: {"path": r"C:\Users\me\Friday\extension\amizone", "location": 4},
+        "b" * 32: {"path": "D:/copy/extension/amizone"}}}}), encoding="utf-8")
+    found = E.installed_in(dirs)
+    assert [(f["id"], f["allowed"]) for f in found] == [(EXT_ID, True), ("b" * 32, False)]
+    monkeypatch.setattr(E, "registered", lambda: {"Google": "x", "BraveSoftware": "x"})
+    monkeypatch.setattr(E, "host_dir", lambda: tmp_path)
+    (tmp_path / f"{E.HOST_NAME}.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(E, "installed_in", lambda dirs=None: [])
+    assert E.check()[0] == "WARN" and "Load unpacked" in E.check()[1]
+    monkeypatch.setattr(E, "installed_in", lambda dirs=None: found[:1])
+    assert E.check() == ("PASS", "extension loaded in Chrome (Profile 1)")
+    monkeypatch.setattr(E, "installed_in", lambda dirs=None: found[1:])
+    assert "--id " + "b" * 32 in E.check()[1]
+
+
+def test_host_says_whether_friday_is_running(tmp_path):
+    code, [r] = run_host(tmp_path, frame({"v": 1, "kind": "status"}))
+    assert r["ok"] and r["friday_running"] is False
+    code, [r] = run_host(tmp_path, frame(page_msg()))
+    assert r["ok"] and r["queued"] and "queued (Friday is not running)" in (inbox.folder(tmp_path) / "host.log").read_text()

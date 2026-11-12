@@ -93,12 +93,15 @@ async function sendAll(tabId) {
       await sleep(1000);                                    /* let tables finish drawing */
       progress.line = `Sending ${p.label}…`;
       const reply = await sendPage(tabId, p.type).catch((e) => ({ ok: false, error: String(e.message || e) }));
-      progress.done.push({ label: p.label, ok: !!reply.ok, counts: reply.counts || {}, note: reply.error || reply.note || "" });
+      progress.done.push({ label: p.label, ok: !!reply.ok, counts: reply.counts || {}, stored: !!reply.stored,
+        note: reply.error || reply.note || "" });
       if (!reply.ok && /isn't set up|host/i.test(reply.error || "")) break;
       await sleep(PAUSE_MS);                                /* gentle on Amizone */
     }
     const okN = progress.done.filter((d) => d.ok).length;
-    progress.line = `Done: ${okN} of ${progress.done.length} pages sent to Friday.`;
+    const savedN = progress.done.filter((d) => d.stored).length;
+    progress.line = `Done: ${okN} of ${progress.done.length} pages sent, ${savedN} saved by Friday`
+      + (savedN < okN ? " (the rest are waiting for Friday to start)." : " ✓");
     return { ok: okN > 0, done: progress.done };
   } catch (e) {
     progress.line = String(e.message || e);

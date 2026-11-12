@@ -64,7 +64,7 @@ def test_rejection_sends_nothing(core, book, fake_sends):
 
 def test_unknown_contact_suggests_and_offers_add(core, book):
     r = call(core, "send_message", to="Anshh", text="hi", channel="whatsapp")
-    assert not r["ok"] and "Ansh Mehta" in text(r) and "add_contact" in text(r)
+    assert not r["ok"] and "Ansh Mehta" in text(r) and "Contacts tab" in text(r)
 
 
 def test_missing_channel_for_contact(core, book):

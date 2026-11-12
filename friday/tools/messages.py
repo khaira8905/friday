@@ -24,7 +24,7 @@ def _contact(core: "Friday", who: str) -> dict:
     if c:
         return c
     hint = f" Did you mean: {', '.join(near)}?" if near else ""
-    raise ToolError(f"'{who}' isn't in your contacts.{hint} You can add them with add_contact (I'll ask you first).")
+    raise ToolError(f"'{who}' isn't in your contacts.{hint} Add them in the panel's Contacts tab, or say 'add contact' with their name and I'll ask you to confirm.")
 
 
 def _channel(core: "Friday", c: dict, wanted: str) -> str:

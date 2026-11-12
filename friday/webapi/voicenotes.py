@@ -38,8 +38,11 @@ def listing(core: "Friday", q: dict) -> dict:
 @get("/api/voicenote/audio")
 def audio(core: "Friday", q: dict) -> dict:
     """The note's OGG Opus bytes as base64, for the panel's <audio> player."""
-    return _wrap(lambda: {"b64": base64.b64encode(notes(core).data(str(q.get("id") or ""))).decode("ascii"),
-                          "mime": "audio/ogg"})
+    def go() -> dict:
+        data = notes(core).data(str(q.get("id") or ""))
+        return {"b64": base64.b64encode(data).decode("ascii"),
+                "mime": "audio/wav" if data[:4] == b"RIFF" else "audio/ogg"}
+    return _wrap(go)
 
 
 @post("/api/voicenote/make")

@@ -130,6 +130,10 @@ def _amizone_text(res: dict, hinglish: bool) -> str:
 
 def match(text: str, core: "Friday | None" = None) -> Intent | None:
     t = clean(text)
+    if "voice" in t:
+        from friday.fastpath_send import voice_note
+        if args := voice_note(text):                        # original text: the message keeps its capitals
+            return Intent("send_voice_note", args, _echo)
     if _AMZ_CHECK.fullmatch(t):
         return Intent("amizone_sync", {}, _echo)
     if _AMZ_ASK.fullmatch(t) and not _AMZ_ACTION.search(t):

@@ -38,6 +38,10 @@ WORDS = {
     "andu": "undo", "stop": "stop", "pauz": "pause", "jemini": "gemini", "jeminai": "gemini",
     "klod": "claude", "klaud": "claude", "svich": "switch", "switch": "switch", "dait": "date",
     "det": "date", "vapas": "wapas", "tarikh": "tarikh", "tareekh": "tarikh",
+    "vois": "voice", "voyas": "voice", "vais": "voice", "voys": "voice", "not": "note", "mesej": "message",
+    "maisej": "message", "vhatsaep": "whatsapp", "vhatsaaip": "whatsapp", "vhatsep": "whatsapp",
+    "vatsaep": "whatsapp", "vhatsap": "whatsapp", "vatsep": "whatsapp", "teligram": "telegram",
+    "telegram": "telegram", "imel": "email", "eemel": "email", "let": "late", "minat": "minute",
 }
 
 

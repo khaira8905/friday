@@ -15,6 +15,7 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from friday.policy import PolicyDenied
+from friday.stages import Stages
 from friday.tools.base import B, S, Assessment, ToolError, call_origin, tool
 from friday.tools.messages import _channel, _contact
 from friday.voicenotes import VoiceNoteError, notes
@@ -81,8 +82,15 @@ def _target(core: "Friday", args: dict) -> tuple[dict, str]:
 
 
 def _assess_send(args: dict, core: "Friday") -> Assessment:
-    c, ch = _target(core, args)
-    rec = _note(core, args)                                   # made now so the user can play exactly what is sent
+    st = Stages(core, "voice note")
+    try:
+        st("contact")
+        c, ch = _target(core, args)
+        st("voice")
+        rec = _note(core, args)                               # made now so the user can play exactly what is sent
+        st.finish()
+    except Exception as e:   # noqa: BLE001
+        raise st.fail(e) from None
     to = {"telegram": f"{c['name']} ({c.get('telegram')})", "whatsapp": f"{c['name']} ({c.get('whatsapp')})",
           "email": c.get("email") or ""}[ch]
     payload = {"To": to, "Channel": ch, "Message": rec["text"], "Voice": _voice_label(rec),
@@ -100,13 +108,16 @@ def _send_email(core: "Friday", c: dict, args: dict, rec: dict, data: bytes) -> 
     label = _labels(core, args.get("account") or c.get("email_account") or None, False)[0]
     body = f"Voice note attached ({rec['seconds']} s).\n\nTranscript: {rec['text']}\n"
     raw = build_raw(c["email"], (args.get("subject") or "").strip() or "Voice note", body,
-                    attach=("voice-note.ogg", data, "audio/ogg"))
+                    attach=(("voice-note.wav", data, "audio/wav") if rec["file"].endswith(".wav")
+                            else ("voice-note.ogg", data, "audio/ogg")))
     _call(_api(core, label).send, raw, None)
 
 
-def _send_whatsapp(core: "Friday", c: dict, data: bytes) -> None:
+def _send_whatsapp(core: "Friday", c: dict, data: bytes, rec: dict, st: Stages) -> str:
     from friday.tools import whatsapp as wa
+    from friday.tools import whatsapp_voice as wv
     from friday.tools.browser import browser
+    st("open WhatsApp")
     b = browser(core)
     url = str(core.settings.get("whatsapp.url", wa.WA_URL))
     for _ in range(3):
@@ -119,9 +130,12 @@ def _send_whatsapp(core: "Friday", c: dict, data: bytes) -> None:
             if core.cancel_event.is_set():
                 raise ToolError("stopped by the kill switch")
     else:
-        raise ToolError("WhatsApp Web did not load")
-    b.run(lambda: wa._send_audio(b, c["whatsapp"].strip(), data), timeout=120)
+        raise ToolError("WhatsApp Web did not load. Check the internet connection and that WhatsApp is linked in "
+                        "Friday's Chrome, then ask again.")
+    secs, fmt = float(rec.get("seconds") or 0), rec["file"].rsplit(".", 1)[-1]
+    out = b.run(lambda: wv.send_voice(b, c["whatsapp"].strip(), data, secs, fmt, st), timeout=int(secs) + 150)
     core.state.set("whatsapp_sent", {"date": date.today().isoformat(), "n": wa._sent_today(core) + 1})
+    return out
 
 
 @tool("send_voice_note", "Send a spoken voice note to ONE saved contact: Friday speaks `text` in its own voice and "
@@ -130,18 +144,30 @@ def _send_whatsapp(core: "Friday", c: dict, data: bytes) -> None:
       {"to": S, "text": S, "channel": S, "subject": S, "account": S, **VOICE_PARAMS}, ["to", "text"],
       assess=_assess_send)
 def send_voice_note(args: dict, core: "Friday"):
-    c, ch = _target(core, args)
-    rec = _note(core, args)
+    st, seen = Stages(core, "voice note"), ""
     try:
+        st("contact")
+        c, ch = _target(core, args)
+        st("voice")
+        rec = _note(core, args)
+        st("encode")
         data = notes(core).data(rec["id"])
-    except VoiceNoteError as e:
-        raise ToolError(str(e)) from None
-    if ch == "telegram":
-        chat = (core.state.get("telegram_seen") or {})[c["telegram"].lower()]
-        core.services["phone"].api.send_voice(int(chat), data)
-    elif ch == "whatsapp":
-        _send_whatsapp(core, c, data)
-    else:
-        _send_email(core, c, args, rec, data)
+        wav = rec["file"].endswith(".wav")                    # Opus failed when the note was made: WAV fallback
+        if ch == "telegram":
+            st("send")
+            chat = (core.state.get("telegram_seen") or {})[c["telegram"].lower()]
+            api = core.services["phone"].api
+            if wav:                                           # Telegram voice bubbles need Opus; WAV goes as a file
+                api.send_document(int(chat), "voice-note.wav", data)
+            else:
+                api.send_voice(int(chat), data)
+        elif ch == "whatsapp":
+            seen = " " + _send_whatsapp(core, c, data, rec, st)
+        else:
+            st("send")
+            _send_email(core, c, args, rec, data)
+        st.finish()
+    except Exception as e:   # noqa: BLE001  the reply names the stage; no raw exception reaches the chat
+        raise st.fail(e) from None
     notes(core).mark_sent(rec["id"], c["name"], ch)
-    return f"Voice note ({rec['seconds']} s) sent to {c['name']} on {ch}."
+    return f"Voice note ({rec['seconds']} s) sent to {c['name']} on {ch}.{seen}"

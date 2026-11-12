@@ -56,6 +56,18 @@ def encode_opus(pcm: np.ndarray, sr: int = tts.SR, bitrate: int = 32000) -> byte
     return buf.getvalue()
 
 
+def encode_wav(pcm: np.ndarray, sr: int = tts.SR) -> bytes:
+    """The fallback when Opus encoding fails: 16-bit mono WAV."""
+    import wave
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((np.clip(np.asarray(pcm, dtype=np.float32), -1, 1) * 32767).astype("<i2").tobytes())
+    return buf.getvalue()
+
+
 def decode(data: bytes, sr: int = tts.SR) -> np.ndarray:
     import av
     out: list[np.ndarray] = []
@@ -173,8 +185,12 @@ class VoiceNotes:
                 return rec
             pcm = self.synth(text, opts)
             self.folder.mkdir(parents=True, exist_ok=True)
-            fname = time.strftime("%Y%m%d-%H%M%S-") + nid + ".ogg"
-            (self.folder / fname).write_bytes(encode_opus(pcm))
+            try:
+                blob, ext = encode_opus(pcm), "ogg"
+            except Exception:   # noqa: BLE001  Opus encoder missing or broken: a plain WAV still plays everywhere
+                blob, ext = encode_wav(pcm), "wav"
+            fname = time.strftime("%Y%m%d-%H%M%S-") + nid + "." + ext
+            (self.folder / fname).write_bytes(blob)
             rec = {"id": nid, "file": fname, "text": text, "preset": name, "opts": opts, "created": time.time(),
                    "seconds": round(len(pcm) / tts.SR, 1), "starred": False, "sent": []}
             self._save([r for r in self.all() if r["id"] != nid] + [rec])
@@ -185,7 +201,7 @@ class VoiceNotes:
         try:
             items = json.loads((self.folder / "index.json").read_text(encoding="utf-8"))
             return [r for r in items if isinstance(r, dict) and re.fullmatch(r"[0-9a-f]{12}", str(r.get("id")))
-                    and re.fullmatch(r"[\w\-]+\.ogg", str(r.get("file")))]
+                    and re.fullmatch(r"[\w\-]+\.(?:ogg|wav)", str(r.get("file")))]
         except (OSError, ValueError):
             return []
 
@@ -245,7 +261,7 @@ class VoiceNotes:
                 self._save([r for r in items if r not in old])
             keep = {r["file"] for r in items if r not in old}
             if self.folder.is_dir():
-                for f in self.folder.glob("*.ogg"):              # files the index no longer knows about
+                for f in list(self.folder.glob("*.ogg")) + list(self.folder.glob("*.wav")):              # files the index no longer knows about
                     if f.name not in keep and now - f.stat().st_mtime > limit:
                         f.unlink(missing_ok=True)
         return len(old)

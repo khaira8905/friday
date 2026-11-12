@@ -230,7 +230,7 @@ def test_whatsapp_shares_the_daily_limit(core, vn, monkeypatch):
 
     from friday.tools import voicenote as V
     done = []
-    monkeypatch.setattr(V, "_send_whatsapp", lambda core, c, data: done.append((c["whatsapp"], data[:4])))
+    monkeypatch.setattr(V, "_send_whatsapp", lambda core, c, data, rec, st: done.append((c["whatsapp"], data[:4])) or "seen")
     t, out = call_async(core, "send_voice_note", to="Ansh", text="on my way", channel="whatsapp")
     p = wait_pending(core)
     assert p["payload"]["Sent today"].startswith("0 of")

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 WA_URL = "https://web.whatsapp.com/"
 CHAT_LIST = '#pane-side, [aria-label="Chat list"]'
+SELF_CHAT = {"message yourself", "me", "myself", "(you)", "you"}
 QR = 'canvas[aria-label*="QR" i], canvas[aria-label*="Scan" i], [data-ref] canvas'
 
 
@@ -60,9 +61,22 @@ def _open(b: "Browser", url: str) -> str:
 
 
 def _open_chat(page, contact: str) -> str:
-    """Open the one chat named exactly `contact`; returns its name."""
+    """Open the one chat named exactly `contact`; returns its name. "Message yourself" (or me / myself) opens the
+    user's own chat, the one WhatsApp marks with "(You)"."""
     search = page.get_by_role("textbox", name=re.compile(r"search", re.I)).first
     search.click(timeout=15000)
+    if contact.casefold() in SELF_CHAT:
+        search.fill("(You)")
+        page.wait_for_timeout(1800)
+        rows = page.locator('#pane-side [role="listitem"], #pane-side [role="row"]').filter(has_text="(You)")
+        if rows.count() == 0:
+            search.fill("")
+            raise ToolError("I could not find your own 'Message yourself' chat in WhatsApp")
+        rows.first.click()
+        page.wait_for_timeout(1200)
+        if "(You)" not in page.locator("#main header").first.inner_text():
+            raise ToolError("the chat that opened is not your own 'Message yourself' chat, so I stopped")
+        return "yourself"
     search.fill(contact)
     page.wait_for_timeout(1500)
     titles = page.locator('#pane-side span[title], [aria-label="Chat list"] span[title]')
@@ -90,32 +104,6 @@ def _send(b: "Browser", contact: str, text: str) -> str:
     if (box.inner_text() or "").strip():
         raise ToolError("the message box is not empty after sending; please check WhatsApp")
     return f"Sent to {name}."
-
-
-ATTACH = ('footer [data-icon="plus"], footer [data-icon="plus-rounded"], footer [data-icon="attach-menu-plus"], '
-          'footer [data-icon="clip"], footer [aria-label="Attach"], footer [title="Attach"]')
-SEND = '[data-icon="send"], [data-icon="wds-ic-send-filled"], [aria-label="Send"]'
-
-
-def _send_audio(b: "Browser", contact: str, ogg: bytes) -> str:
-    """Phase 40: attach an OGG Opus voice note made by Friday. WhatsApp Web has no way to upload a real
-    push-to-talk note, so it arrives as an audio file with its own player. The bytes go straight to the page's
-    file input; no file path is involved."""
-    page = b.page()
-    name = _open_chat(page, contact)
-    page.locator(ATTACH).first.click(timeout=15000)
-    page.wait_for_timeout(600)
-    inputs = page.locator('input[type="file"]')
-    if inputs.count() == 0:
-        raise ToolError("WhatsApp's attach menu did not open; nothing was sent")
-    accepts = inputs.evaluate_all("els => els.map(e => e.getAttribute('accept') || '*')")
-    pick = next((i for i, a in enumerate(accepts) if a == "*" or "audio" in a), 0)   # the Document / Audio input
-    inputs.nth(pick).set_input_files({"name": "voice-note.ogg", "mimeType": "audio/ogg", "buffer": ogg})
-    page.locator(SEND).first.click(timeout=20000)
-    page.wait_for_timeout(2500)
-    if page.locator(SEND).first.is_visible():
-        raise ToolError("the voice note is still waiting in WhatsApp's preview; please check WhatsApp")
-    return f"Voice note sent to {name}."
 
 
 @tool("send_whatsapp", "Send one WhatsApp message to one contact (exact chat name) via WhatsApp Web. "

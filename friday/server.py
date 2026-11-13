@@ -250,6 +250,7 @@ def api_state(core: "Friday") -> dict:
         "last_id": core.messages[-1]["id"] if core.messages else 0,
         "features": [k for k in core.services if k != "http"],
         "recording": bool(getattr(core.services.get("voice"), "recording", False)),
+        "speaking": bool(getattr(core.services.get("voice"), "speaking", False)),
         "screens": list(core.pending_screens),
         "sending": [info for info, _ in core.sending.values()],
         "open_request": panel_launcher.ui_request(core),   # 2026-11-06: switch tab / focus, no second panel

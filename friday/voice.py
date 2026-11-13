@@ -119,7 +119,8 @@ class Voice:
         chunk = indata[:, 0].copy()
         self._chunks.append(chunk)
         rms = float(np.sqrt(np.mean(chunk ** 2))) if len(chunk) else 0.0
-        self.core.emit("voice_level", level=min(1.0, rms * 12))   # the orb's live waveform ring
+        self.level = min(1.0, rms * 12)                           # read by the panel's live waveform too
+        self.core.emit("voice_level", level=self.level)           # the orb's live waveform ring
         now = time.time()
         if rms > SILENCE_RMS:
             self._heard_speech_at = now

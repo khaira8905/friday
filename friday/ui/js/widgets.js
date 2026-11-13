@@ -7,8 +7,9 @@ const WIDGETS = {
   clock: "Clock", weather: "Weather", system: "System stats", attendance: "Amizone attendance", deadlines: "Deadlines",
   mail: "Unread mail", streak: "Focus streak", notes: "Quick notes", today: "Today's schedule", actions: "Recent actions",
 };
-const DEFAULT_LAYOUT = [{ id: "clock", w: 1, h: 1 }, { id: "weather", w: 1, h: 1 }, { id: "system", w: 1, h: 1 },
-  { id: "deadlines", w: 2, h: 1 }, { id: "streak", w: 1, h: 1 }];
+/* Round 9b: the hero already shows the time and the vitals row shows weather and system, so the default widgets are
+   the day's study picture; a saved layout is kept as it is. */
+const DEFAULT_LAYOUT = [{ id: "attendance", w: 1, h: 1 }, { id: "deadlines", w: 1, h: 1 }, { id: "streak", w: 1, h: 1 }];
 const W = { data: {}, editing: false, timer: 0, dragFrom: -1 };
 
 function layout() { return (F.state.prefs || {})["home.widgets"] || DEFAULT_LAYOUT; }
@@ -41,7 +42,7 @@ function widgetBody(id, d) {
 
 function renderWidgets() {
   let grid = $("widgets");
-  if (!grid) { grid = el("div", "widget-grid"); grid.id = "widgets"; $("home-tiles").before(grid); }
+  if (!grid) { grid = el("div", "widget-grid"); grid.id = "widgets"; $("home-tiles").after(grid); }
   clear(grid);
   const l = layout();
   l.forEach((wd, i) => {

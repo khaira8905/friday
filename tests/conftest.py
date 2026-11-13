@@ -119,16 +119,18 @@ def wait_pending(core, timeout: float = 3.0) -> dict:
     raise AssertionError("no confirmation request appeared")
 
 
-def open_panel(pg, core, inject: str = "") -> None:
+def open_panel(pg, core, inject: str = "", first_run: bool = False) -> None:
     """Open the panel page in a test browser exactly as Friday serves it.
 
     On 2026-11-01 an ad filter on the dev laptop (AdBlock360) began rewriting Chrome's and Edge's pages on 127.0.0.1:
     ~200 KB of its own script after <head>, with Friday's CSP header removed. WebView2 (the real panel) isn't touched,
     and Python's client isn't either, so the page document is fetched with urllib and handed to the browser; its
     scripts, styles and API calls still go to Friday's server as usual. `inject` adds a script after <head> to
-    simulate such a program (tests/test_tamper.py)."""
+    simulate such a program (tests/test_tamper.py). The first-run welcome is marked as seen unless `first_run`."""
     import urllib.request
-    from friday import session
+    from friday import prefs, session
+    if not first_run and not (core.state.get("prefs") or {}).get("ui.onboarded"):
+        prefs.set_pref(core, "ui.onboarded", True)
     url = session.panel_url(core, "&mode=panel")       # Phase 38: a one-time ticket, never the token
 
     def handle(route):

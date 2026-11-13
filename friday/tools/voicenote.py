@@ -37,6 +37,12 @@ def _note(core: "Friday", args: dict) -> dict:
         raise ToolError(str(e)) from None
 
 
+def _attach(core: "Friday", rec: dict) -> None:
+    """The chat reply for this task shows the note as a playable bubble (the panel fetches the audio by id)."""
+    if core.current is not None:
+        core.current.flags["voice_note"] = {"id": rec["id"], "seconds": rec["seconds"], "voice": _voice_label(rec)}
+
+
 def _voice_label(rec: dict) -> str:
     extra = [f"{k} {v}" for k, v in rec["opts"].items() if k in ("effect", "pitch", "speed")]
     return rec["preset"] + (f" ({', '.join(extra)})" if extra else "")
@@ -54,6 +60,7 @@ def make_voice_note(args: dict, core: "Friday"):
             played = " Playing it now."
         except VoiceNoteError:
             pass
+    _attach(core, rec)
     return f"Voice note saved ({rec['seconds']} s, voice: {_voice_label(rec)}, id {rec['id']}).{played}"
 
 
@@ -170,4 +177,5 @@ def send_voice_note(args: dict, core: "Friday"):
     except Exception as e:   # noqa: BLE001  the reply names the stage; no raw exception reaches the chat
         raise st.fail(e) from None
     notes(core).mark_sent(rec["id"], c["name"], ch)
+    _attach(core, rec)
     return f"Voice note ({rec['seconds']} s) sent to {c['name']} on {ch}.{seen}"

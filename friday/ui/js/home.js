@@ -1,30 +1,42 @@
-/* Home dashboard (Phase 24) and the extra Ctrl+K sources: notes, clipboard, apps, media. */
+/* Home: the hero (orb, time, briefing), anything waiting for approval, vitals with meters, and the day's cards;
+   plus the extra Ctrl+K sources: notes, clipboard, apps, media. */
 "use strict";
 let homeTimer = null;
+const HOME_PREV = {};
 
-function tile(label, value, sub) {
-  const t = el("div", "card tile");
-  const v = el("div", "readout"); v.textContent = value;
+/* a vital: the number counts up from its last value and the meter (0-100, optional) draws to its new width */
+function tile(label, value, sub, pct) {
+  const t = el("div", "card tile"), v = el("div", "readout");
+  const m = /^(-?\d+(?:\.\d+)?)(.*)$/.exec(String(value));
+  if (m) { v.dataset.v = HOME_PREV[label] ?? 0; tick(v, m[1], m[2]); HOME_PREV[label] = +m[1]; } else v.textContent = value;
   t.append(el("h3", "", label), v);
+  if (pct !== undefined && pct !== null) {
+    const bar = el("div", "bar"), fill = el("i"), from = HOME_PREV[label + "%"] ?? 0;
+    fill.style.width = from + "%"; bar.append(fill); t.append(bar);
+    requestAnimationFrame(() => { fill.style.width = Math.max(0, Math.min(100, pct)) + "%"; });
+    HOME_PREV[label + "%"] = pct;
+  }
   if (sub) t.append(el("div", "muted", sub));
   return t;
 }
 
 async function loadHome() {
   const h = await api("/api/home");
+  const w = h.weather, warm = w && w.temp != null;
+  $("hero-now").textContent = h.now;
+  $("hero-sub").textContent = [h.date, warm ? `${Math.round(w.temp)}° in ${w.place}` : "", F.state.mode_label || ""].filter(Boolean).join("  /  ");
+  $("home-briefing").textContent = h.briefing || "No briefing yet today. Press “Brief me now” for mail, classes, deadlines and reminders in one go.";
   const tiles = clear($("home-tiles"));
-  const w = h.weather;
-  tiles.append(tile("Time", h.now, h.date),
-    tile("Weather", w && w.temp != null ? `${Math.round(w.temp)}°C` : "—",
-      w && w.temp != null ? `${w.place} · feels ${Math.round(w.feels)}° · ${Math.round(w.min)}–${Math.round(w.max)}°` : "offline or unavailable"),
-    tile("Battery", h.battery.percent == null ? "—" : h.battery.percent + "%", h.battery.charging ? "charging" : "on battery"),
-    tile("RAM", h.ram.used_pct + "%", h.ram.free_gb + " GB free"), tile("CPU", Math.round(h.cpu) + "%", ""),
-    tile("Network", h.network.online ? "online" : "offline", `↓ ${h.network.down_kbps} KB/s · ↑ ${h.network.up_kbps} KB/s`),
-    tile("Approvals", String(h.pending), h.pending ? "waiting for you" : "nothing waiting"));
-  for (const m of h.mail) tiles.append(tile("Mail · " + m.label, m.backend.toUpperCase(), m.email));
-  $("home-briefing").textContent = h.briefing || "No briefing yet today.";
+  tiles.append(
+    tile("RAM", Math.round(h.ram.used_pct) + "%", h.ram.free_gb + " GB free", h.ram.used_pct),
+    tile("CPU", Math.round(h.cpu) + "%", h.cpu > 70 ? "busy" : "calm", h.cpu),
+    tile("Battery", h.battery.percent == null ? "n/a" : h.battery.percent + "%", h.battery.charging ? "charging" : "on battery", h.battery.percent),
+    tile("Weather", warm ? `${Math.round(w.temp)}°` : "n/a",
+      warm ? `${w.place}, feels ${Math.round(w.feels)}°, ${Math.round(w.min)} to ${Math.round(w.max)}°` : "offline or unavailable"),
+    tile("Network", h.network.online ? "online" : "offline", `down ${h.network.down_kbps} KB/s, up ${h.network.up_kbps} KB/s`));
+  for (const m of h.mail) tiles.append(tile("Mail: " + m.label, m.backend.toUpperCase(), m.email));
   const rem = clear($("home-reminders"));
-  if (!h.reminders.length) rem.append(el("p", "muted", "Nothing scheduled."));
+  if (!h.reminders.length) rem.append(el("p", "muted", "No reminders. Add one below, or say “remind me to call Mum at 6”."));
   for (const r of h.reminders) {
     const row = el("div", "list-item");
     row.append(el("div", "", `${new Date(r.due * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${r.kind} · ${r.text}`),
@@ -32,9 +44,10 @@ async function loadHome() {
     rem.append(row);
   }
   const sch = clear($("home-schedules"));
-  if (!h.schedules.length) sch.append(el("p", "muted", "No schedules."));
+  if (!h.schedules.length) { sch.append(el("p", "muted", "Nothing is scheduled. Routines can run on a schedule."), btn("Open Routines", () => show("routines"))); }
   for (const s of h.schedules) sch.append(el("div", "list-item", `${s.name} · ${s.when}`));
   const acts = clear($("home-actions"));
+  if (!h.actions.length) acts.append(el("p", "muted", "Nothing yet. Everything Friday does is listed here and in Logs."));
   for (const a of h.actions) { const r = el("div", "rec"); r.append(el("span", "", a.time), el("b", "", a.tool), el("span", "tag", a.decision), el("span", "")); acts.append(r); }
   const heavy = clear($("home-heavy"));
   for (const p of h.heavy) {
@@ -48,6 +61,23 @@ async function loadHome() {
   if (document.activeElement !== $("focus-sites")) $("focus-sites").value = (prefs["focus.sites"] || []).join(", ");
   if (document.activeElement !== $("home-brief-time")) $("home-brief-time").value = prefs["briefing.time"] || "";
 }
+/* whatever waits for a yes is on Home too, with the decision right there */
+let askKey = null;
+onState((s) => {
+  const key = (s.pending || []).map((p) => p.id).join(",");
+  if (key === askKey) return;
+  askKey = key;
+  const box = clear($("home-ask"));
+  for (const p of s.pending || []) {
+    const c = el("div", "card ask"), pl = p.payload || {};
+    const line = [pl.Subject || pl.Message || pl.path || "", pl.To ? "to " + pl.To : ""].filter(Boolean).join(", ");
+    const decide = (decision) => api("/api/confirm", { id: p.id, decision }).then(poll);
+    const row = el("div", "row");
+    row.append(btn("Approve", () => decide("approve"), "primary"), btn("Reject", () => decide("reject")), btn("See details", () => show("approvals")));
+    c.append(el("h3", "", "Waiting for you"), el("b", "", p.title), el("p", "muted", String(line).slice(0, 160)), row);
+    box.append(c);
+  }
+});
 $("home-brief").onclick = async () => { const r = await tool("briefing", {}); $("home-briefing").textContent = r.text; };
 $("home-brief-time").onchange = () => setPref("briefing.time", $("home-brief-time").value.trim());
 $("rem-add").onclick = async () => {

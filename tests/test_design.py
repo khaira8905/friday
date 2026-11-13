@@ -8,7 +8,7 @@ from friday import design, orb_control, prefs, themes
 from friday.webapi.design import check, fonts, read_design, save_theme
 
 LIGHT = ("cream", "paper", "sakura", "sage", "sand", "linen")
-DARK = ("midnight", "graphite", "obsidian", "forest", "plum", "mocha", "nord")
+DARK = ("neon", "midnight", "graphite", "obsidian", "forest", "plum", "mocha", "nord")
 
 
 def test_every_full_theme_sets_every_token_and_passes_aa():
@@ -63,7 +63,7 @@ def test_saved_themes_save_duplicate_rename_delete(core):
     assert "owl" not in save_theme(core, {"delete": "owl"})["custom"] and core.settings.get("ui.theme") == themes.DEFAULT
     assert check(core, {"tokens": dict(design.FULL["paper"]["tokens"], text="#ffffff")})["problems"]
     d = read_design(core, {})
-    assert len(d["builtin"]) == 13 and "owl2" in d["custom"] and d["tokens_list"] == list(design.TOKENS)
+    assert len(d["builtin"]) == 14 and "owl2" in d["custom"] and d["tokens_list"] == list(design.TOKENS)
 
 
 def test_design_settings_clamp_and_choices(core):

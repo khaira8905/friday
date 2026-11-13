@@ -47,6 +47,11 @@ const ICONS = {
   permissions: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", guardian: "M14 6l4 4-8 8H6v-4zM12 8l4 4",
   palette: "M4 6h16M4 12h16M4 18h10", mini: "M4 8h16v8H4z", kill: "M6 6h12v12H6z", close: "M6 12h12",
   mic: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3", send: "M4 12l16-8-6 16-2-7z",
+  compact: "M4 7h16M4 12h16M4 17h16", max: "M5 5h14v14H5z", restore: "M8 8h11v11H8zM5 16V5h11",
+  copy: "M9 9h11v11H9zM5 15V4h11", retry: "M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4", speak: "M4 10v4h4l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11",
+  note: "M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2", play: "M7 5l12 7-12 7z", pause: "M7 5h3v14H7zM14 5h3v14h-3z",
+  spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z", bell: "M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0",
+  check: "M5 12l4 4 10-10", clip: "M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7",
 };
 function icon(name, size = 16) {
   const ns = "http://www.w3.org/2000/svg";
@@ -57,16 +62,27 @@ function icon(name, size = 16) {
   const p = document.createElementNS(ns, "path"); p.setAttribute("d", ICONS[name] || ICONS.chat); svg.append(p);
   return svg;
 }
-for (const [id, name] of [["palette-btn", "palette"], ["mini-btn", "mini"], ["kill", "kill"], ["collapse", "close"], ["mic", "mic"], ["send", "send"]]) {
+for (const [id, name] of [["palette-btn", "palette"], ["mini-btn", "mini"], ["kill", "kill"], ["collapse", "close"], ["mic", "mic"], ["send", "send"],
+  ["compact-btn", "compact"], ["max-btn", "max"], ["restore-btn", "restore"]]) {
   const b = $(id); if (b) { clear(b); b.append(icon(name)); }
+}
+/* motion is allowed: the window is visible and neither Windows nor the design editor asks for less of it */
+const motionOn = () => !document.hidden && document.documentElement.dataset.motion !== "reduce" &&
+  !matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* an empty state says what the place is for and offers one clear next step */
+function empty(iconName, title, hint, actionLabel, action) {
+  const box = el("div", "empty"), ico = el("span", "ico");
+  ico.append(icon(iconName, 22)); box.append(ico, el("b", "", title), el("p", "", hint));
+  if (actionLabel) box.append(btn(actionLabel, action, "primary"));
+  return box;
 }
 /* numbers tick to their new value instead of jumping */
 function tick(node, value, suffix = "") {
   const to = Number(value), from = Number(node.dataset.v || to);
   node.dataset.v = to;
-  if (!isFinite(to) || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) { node.textContent = value + suffix; return; }
+  if (!isFinite(to) || from === to || !motionOn()) { node.textContent = value + suffix; return; }
   const t0 = performance.now(), dec = String(value).includes(".") ? 1 : 0;
-  const step = (t) => { const k = Math.min(1, (t - t0) / 220); node.textContent = (from + (to - from) * k).toFixed(dec) + suffix; if (k < 1) requestAnimationFrame(step); };
+  const step = (t) => { const k = Math.min(1, (t - t0) / 420); node.textContent = (from + (to - from) * k).toFixed(dec) + suffix; if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 
@@ -152,7 +168,7 @@ function applyTheme(t) {   /* the same palette recolours the orb (server side) a
   const r = document.documentElement.style;
   for (const [k, v] of Object.entries({ bg: t.bg, panel: t.panel, surface: t.surface || t.panel, line: t.line, text: t.text,
     muted: t.muted, accent: t.accent, accent2: t.accent2, glow: t.glow || t.accent, "accent-dim": t.accent_dim,
-    "on-accent": t.on_accent, ok: t.ok, warn: t.warn, bad: t.bad })) r.setProperty("--" + k, v);
+    "on-accent": t.on_accent, ok: t.ok, warn: t.warn, bad: t.bad, accent3: t.accent3 || t.accent2 })) r.setProperty("--" + k, v);
   document.documentElement.dataset.mode = t.mode || "dark";      // Phase 33: light themes
 }
 function setMini(on, save = true) {
@@ -217,7 +233,7 @@ $("mode-pill").onclick = () => show("mode");
 addCommand("Pause / resume", () => control(F.state.paused ? "resume" : "pause"));
 addCommand("Kill switch: stop everything", () => control("kill"), "Ctrl+Shift+F12");
 addCommand("Mini mode on/off", () => setMini(!document.body.classList.contains("mini")));
-for (const t of ["solar", "magma", "toxic", "nebula", "arctic", "bloodmoon", "holo", "monochrome", "arc", "crimson", "emerald",
+for (const t of ["neon", "solar", "magma", "toxic", "nebula", "arctic", "bloodmoon", "holo", "monochrome", "arc", "crimson", "emerald",
   "amber", "violet", "ice", "mono"]) addCommand("Theme: " + t, () => setPref("ui.theme", t));
 for (const [m, l] of [["claude", "Online: Claude"], ["gemini", "Online: Gemini"], ["local", "Local"], ["offline", "Offline"]])
   addCommand("Mode: " + l, () => setMode(m));

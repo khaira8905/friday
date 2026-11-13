@@ -79,6 +79,7 @@ ALLOWED: dict[str, Any] = {
     "home.scratch": lambda v: str(v)[:4000],
     "memory.budget_mb": lambda v: _num(v, 150, 1000),
     "ui.compact": lambda v: bool(v),
+    "ui.onboarded": lambda v: bool(v),          # the first-run welcome was finished or skipped
     "ui.tab": lambda v: _match(v, re.compile(r"^[a-z]{0,20}$")),
     "orb.state_colors": lambda v: _state_colors(v),
     "orb.presets": lambda v: _presets(v),
@@ -165,7 +166,7 @@ def _match(v, rx):
 
 
 _MISSING = "__unset__"
-NO_UNDO = {"orb.position", "panel.geometry", "ui.tab", "ui.mini", "home.scratch"}     # moves and navigation aren't "edits"
+NO_UNDO = {"orb.position", "panel.geometry", "ui.tab", "ui.mini", "home.scratch", "ui.onboarded"}     # moves and navigation aren't "edits"
 
 
 def undo(core: "Friday") -> dict | None:

@@ -111,7 +111,8 @@ class Friday(CoreOps):
             data["text"] = language.roman(data["text"])     # streaming text follows the same language rule
         self.bus.publish(event, **data)
 
-    def say(self, text: str, channel: str = "desktop", role: str = "friday", voice: bool = False) -> dict:
+    def say(self, text: str, channel: str = "desktop", role: str = "friday", voice: bool = False,
+            note: dict | None = None) -> dict:
         if voice:
             from friday import quiet
             voice = not quiet.silences_voice(self)          # quiet modes: text only, no speech
@@ -120,6 +121,8 @@ class Friday(CoreOps):
         with self._lock:
             self._msg_id += 1
             msg = {"id": self._msg_id, "role": role, "text": text, "channel": channel, "time": time.time()}
+            if note:
+                msg["voice_note"] = note                    # the panel shows it as a playable bubble
             self.messages = (self.messages + [msg])[-300:]
         self.emit("message", msg=msg, voice=voice)
         return msg
@@ -217,7 +220,7 @@ class Friday(CoreOps):
                                  reply, important=reply.startswith(("I couldn't", "Something went wrong")),
                                  kind="schedule")
             elif reply:
-                self.say(reply, task.channel, voice=task.voice)
+                self.say(reply, task.channel, voice=task.voice, note=task.flags.get("voice_note"))
 
     def cancel_task(self, task_id: str) -> str:
         """Cancel one task: a queued one is dropped; the running one is stopped (like the kill switch, for it only)."""

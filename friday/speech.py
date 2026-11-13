@@ -246,6 +246,7 @@ class Speaker:
             if i == 0:
                 self._first_audio()
             out.write(data[i:i + BLOCK].reshape(-1, 1))
+            self.level = float(min(1.0, np.sqrt(np.mean(data[i:i + BLOCK] ** 2)) * 6))   # the panel's live waveform
             if (i // BLOCK) % 5 == 0:
                 self.core.emit("speech_word")                          # the orb pulses while Friday talks
 

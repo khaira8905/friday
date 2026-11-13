@@ -1,30 +1,15 @@
 "use strict";
-/* Phase 40: voice notes. A small player (used on the approval card and in the list), the notes list, a maker with
-   presets and effects. Only Kokoro's built-in voices can be picked; there is no way to add or clone a voice. */
-
-function voiceNotePlayer(id) {
-  const box = el("span", "vn-player");
-  const b = btn("▶ Play", async () => {
-    b.disabled = true;
-    const r = await api("/api/voicenote/audio?id=" + encodeURIComponent(id));
-    if (!r.ok) { b.disabled = false; return toast(r.error || "That voice note is gone", true); }
-    const bytes = Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0));
-    const a = el("audio"); a.controls = true; a.src = URL.createObjectURL(new Blob([bytes], { type: r.mime }));
-    a.onerror = () => { a.remove(); b.disabled = false; api("/api/voicenote/play", { id }); };  // fall back to the speakers
-    b.replaceWith(a); a.play().catch(() => {});
-  });
-  box.append(b);
-  return box;
-}
+/* Phase 40: voice notes. The notes list and a maker with presets and effects (the player itself is vnplayer.js).
+   Only Kokoro's built-in voices can be picked; there is no way to add or clone a voice. */
 
 function voiceNoteRow(n, reload) {
   const row = el("div", "vn-row");
   const when = new Date(n.created * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const sent = (n.sent || []).map((s) => s.to + " · " + s.channel).join(", ");
   const head = el("div", "row");
-  head.append(voiceNotePlayer(n.id), el("small", "muted", `${n.seconds} s · ${n.preset} · ${when}` + (sent ? " · sent to " + sent : "")));
+  head.append(voiceNotePlayer(n.id, n.seconds), el("small", "muted", `${n.seconds} s · ${n.preset} · ${when}` + (sent ? " · sent to " + sent : "")));
   const acts = el("span", "vn-acts");
-  acts.append(btn(n.starred ? "★ Kept" : "☆ Keep", async () => { await api("/api/voicenote/star", { id: n.id, starred: !n.starred }); reload(); }),
+  acts.append(btn(n.starred ? "Kept" : "Keep", async () => { await api("/api/voicenote/star", { id: n.id, starred: !n.starred }); reload(); }),
     btn("Delete", async () => { await api("/api/voicenote/delete", { id: n.id }); reload(); }, "danger"));
   head.append(acts);
   row.append(head, el("div", "vn-text", n.text));
@@ -48,7 +33,7 @@ async function voiceNotesCard() {
   const reload = async () => {
     const d = await api("/api/voicenotes");
     clear(list);
-    if (!d.notes.length) list.append(el("p", "muted", "No voice notes yet. Try: “Send Ansh a voice note saying I'll be late.”"));
+    if (!d.notes.length) list.append(empty("note", "No voice notes yet", "Type something above and press Make and play, or ask in chat: “Send Ansh a voice note saying I'll be late.”"));
     d.notes.forEach((n) => list.append(voiceNoteRow(n, reload)));
   };
   card.append(text,

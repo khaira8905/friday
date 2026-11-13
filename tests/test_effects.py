@@ -78,7 +78,7 @@ def test_panel_effects_and_reduce_motion(core):
             assert "lit" in card.get_attribute("class") and card.evaluate("e => e.style.getPropertyValue('--mx')")
             btn = pg.locator("#focus-body button.primary").first
             bb = btn.bounding_box()
-            pg.mouse.move(bb["x"] + bb["width"] - 2, bb["y"] + 2)
+            pg.mouse.move(bb["x"] + bb["width"] - 14, bb["y"] + bb["height"] / 2 - 3)   # inside the pill, off-centre
             pg.wait_for_timeout(150)
             assert "translate" in (btn.evaluate("e => e.style.transform") or "")    # magnetic lean
             btn.evaluate("e => e.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: 5, clientY: 5}))")

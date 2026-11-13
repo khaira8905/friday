@@ -148,11 +148,11 @@ def test_home_widgets_render_edit_and_drag(core):
             pg.wait_for_selector("#tabs button")
             pg.locator("#tabs button", has_text="Home").click()
             pg.wait_for_selector("#widgets .widget")
-            assert pg.locator("#widgets .widget").count() == 5
+            assert pg.locator("#widgets .widget").count() == 3      # Round 9b defaults
             pg.locator("#widgets button", has_text="Edit widgets").click()
             pg.locator("#widgets .widget").first.locator("button", has_text="×").click()
             pg.wait_for_timeout(600)
-            assert len(core.settings.get("home.widgets")) == 4
+            assert len(core.settings.get("home.widgets")) == 2
             assert not errors, errors
             b.close()
     finally:

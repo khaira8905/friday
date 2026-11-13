@@ -129,7 +129,7 @@ async function loadDesign() {
     pickSetting("density", "Spacing", ["compact", "comfortable", "roomy"]), rangeSetting("shadow", "Shadow strength", 0, 1, 0.05),
     boolSetting("glass", "Glass blur"), rangeSetting("motion_speed", "Animation speed", 0.25, 2, 0.05),
     rangeSetting("motion_intensity", "Animation intensity", 0, 2, 0.1), boolSetting("reduce_motion", "Reduce motion"),
-    boolSetting("effects", "Cursor and interaction effects"), pickSetting("background", "Background", ["plain", "grid", "dots", "noise", "gradient"]),
+    boolSetting("effects", "Cursor and interaction effects"), pickSetting("background", "Background", ["aurora", "plain", "grid", "dots", "noise", "gradient"]),
     btn("Reset design settings", async () => { await setPref("design.settings", D.defaults); loadDesign(); }),
     btn("Undo last change (Ctrl+Z)", () => undoSetting()));
   box.append(gal, ed, ty, sh);

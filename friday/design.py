@@ -38,6 +38,8 @@ FULL = {
     "linen":    _t("Linen", "light", "#eff1f4", "#f9fafb", "#d6dae1", "#14213d", "#4f5b70", "#1f3c88", "#2b6d3f",
                    "#835200", "#ab2b2b", "#9db3e8", ("#eef3ff", "#3d5fb5", "#0f1d45"), "snow"),
     # ---- dark ----
+    "neon":     _t("Neon", "dark", "#0a0818", "#15122b", "#2c2750", "#f3f0ff", "#a9a3c9", "#ff2e93", "#3fe0a8",
+                   "#ffb02e", "#ff6b81", "#8b4dff", ("#ffe3f3", "#ff2e93", "#2a0f4d"), "shards"),
     "midnight": _t("Midnight", "dark", "#0a1020", "#111a2e", "#22304d", "#e6eefc", "#93a3bf", "#3ad3ff", "#45d88f",
                    "#ffb84d", "#ff6b6b", "#3ad3ff", ("#dff8ff", "#3ad3ff", "#06304a"), "dust"),
     "graphite": _t("Graphite", "dark", "#161718", "#1f2022", "#323438", "#f2f2f2", "#a2a5aa", "#ff8a3d", "#4fd08a",
@@ -53,17 +55,19 @@ FULL = {
     "nord":     _t("Nord-style", "dark", "#232831", "#2b313c", "#3d4554", "#eceff4", "#a3adbf", "#88c0d0", "#a3d4a0",
                    "#ebcb8b", "#e5848e", "#88c0d0", ("#eaf6fb", "#88c0d0", "#1f3b47"), "snow"),
 }
+FULL["neon"]["accent3"] = "#2ee6d6"      # the third stop of the Neon Glass gradient (pink, violet, aqua)
 
+# Round 9b, "Neon Glass": round glass panels over an aurora background, Onest for text (bundled with the panel).
 DEFAULT_SETTINGS = {
-    "font_text": "Segoe UI Variable Text", "font_mono": "Cascadia Code", "base_size": 13.5, "line_height": 1.45,
-    "letter_spacing": 0.0, "heading_weight": 600, "mono_readouts": True, "radius": 0, "border": 1,
+    "font_text": "Onest", "font_mono": "Cascadia Code", "base_size": 14.0, "line_height": 1.5,
+    "letter_spacing": 0.0, "heading_weight": 600, "mono_readouts": True, "radius": 20, "border": 1,
     "density": "comfortable", "shadow": 0.3, "glass": True, "motion_speed": 1.0, "motion_intensity": 1.0,
-    "reduce_motion": False, "background": "grid", "effects": True,
+    "reduce_motion": False, "background": "aurora", "effects": True,
 }
 RANGES = {"base_size": (11.0, 18.0), "line_height": (1.1, 1.9), "letter_spacing": (-0.5, 2.0),
           "heading_weight": (300, 900), "radius": (0, 24), "border": (0, 3), "shadow": (0.0, 1.0),
           "motion_speed": (0.25, 2.0), "motion_intensity": (0.0, 2.0)}
-CHOICES = {"density": ("compact", "comfortable", "roomy"), "background": ("plain", "grid", "dots", "noise", "gradient")}
+CHOICES = {"density": ("compact", "comfortable", "roomy"), "background": ("aurora", "plain", "grid", "dots", "noise", "gradient")}
 FONT_RX = re.compile(r"^[A-Za-z0-9 .\-]{1,60}$")
 
 

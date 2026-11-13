@@ -115,6 +115,8 @@ def main() -> int:
     core.services["panel"] = panel
     from friday import soul
     soul.ensure(core)                          # FridayData/SOUL.md exists for the user to edit
+    from friday import screenmem
+    screenmem.get(core)                        # Phase 45: screen memory (off unless the user turns it on)
     from friday import heartbeat
     heartbeat.start(core)                      # Phase 42: every 30 min, notify or suggest only (text-only brain call)
     try:
@@ -159,6 +161,7 @@ def main() -> int:
     core.on("tick", refresh_orb)
     core.on("step", refresh_orb)          # browser vs thinking can change with each tool call
     core.on("voice_level", lambda level: orb.set_level(level))
+    core.on("screenmem", lambda on: orb.set_recording_dot(on))       # Phase 45: red dot while screen memory records
     core.on("speech_word", lambda **_: orb.kick())
     core.on("task_error", lambda **_: orb.flash_error())
     core.services["orb"] = orb

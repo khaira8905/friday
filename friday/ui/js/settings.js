@@ -77,7 +77,7 @@ async function loadSettings() {
     const r = await api("/api/gmail/add", { label: lab.value.trim() });
     toast(r.ok ? "The setup window opened: sign in there, then restart Friday" : r.error, !r.ok);
   }, "primary"));
-  box.append(look, orbc, voice, await personaCard(), await skillsCard(), await heartbeatCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
+  box.append(look, orbc, voice, await personaCard(), await skillsCard(), await heartbeatCard(), await screenMemoryCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
 }
 addTab("settings", "Settings", "⚙️", loadSettings);
 
@@ -103,6 +103,30 @@ async function skillsCard() {
     row.append(body, btn("Remove", async () => { const r = await api("/api/skill/delete", { name: s.name }); toast(r.ok ? "Moved to the Recycle Bin" : r.error, !r.ok); if (r.ok) loadSettings(); }, "danger"));
     card.append(row);
   }
+  return card;
+}
+
+/* Phase 45: screen memory (opt-in). */
+async function screenMemoryCard() {
+  const s = await api("/api/screenmem"), card = el("div", "card");
+  card.append(el("h3", "", "Screen memory"), el("p", "muted", "Off unless you turn it on. When on, Friday notes which app " +
+    "and window you're in, and reads the active window's text every few minutes on this PC, so you can ask " +
+    "“what was that link I saw in class yesterday?”. Encrypted, deleted after the days below, never sent to Gemini; " +
+    "only matching snippets go to Claude. Password managers, banking, payment and private windows are never recorded."));
+  const t = s.today || {};
+  card.append(field("Record my screen", checkbox(s.enabled, async (v) => { await setPref("screenmem.enabled", v); loadSettings(); })),
+    field("Read the window every (minutes)", select([1, 2, 5, 10].map((m) => [String(m), String(m)]), String(Math.round(s.ocr_minutes)),
+      (v) => setPref("screenmem.ocr_minutes", +v))),
+    field("Keep for (days)", select([1, 3, 7, 14, 30].map((d) => [String(d), String(d)]), String(Math.round(s.keep_days)),
+      (v) => setPref("screenmem.keep_days", +v))));
+  const ex = el("input"); ex.value = (s.exclude || []).join(", "); ex.placeholder = "apps or words in window titles, comma separated";
+  ex.onchange = () => setPref("screenmem.exclude", ex.value);
+  card.append(field("Never record", ex), el("p", "muted", `${s.recording ? "Recording now" : s.paused ? "Paused" : "Not recording"} · ` +
+    `${s.rows} entries · ${s.disk_kb} KB on disk · today ${t.ocr || 0} snapshots, ${(t.cpu_s || 0).toFixed(1)} s CPU · pause with ${s.hotkey}`));
+  const row = el("div", "row");
+  row.append(btn(s.paused ? "Resume" : "Pause", async () => { await api("/api/screenmem/pause", {}); loadSettings(); }),
+    btn("Delete everything recorded", async () => { const r = await api("/api/screenmem/clear", {}); toast(r.ok ? "Screen memory cleared" : r.error, !r.ok); loadSettings(); }, "danger"));
+  card.append(row);
   return card;
 }
 

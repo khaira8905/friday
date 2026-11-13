@@ -79,6 +79,27 @@ class OrbBehaviour:
             self.play_once("shutdown")
             time.sleep(seconds)
 
+    # ---- Phase 45: a red dot while screen memory records -------------------------------------------------------
+    _rec_dot = False
+
+    def set_recording_dot(self, on: bool) -> None:
+        if bool(on) != self._rec_dot:
+            self._rec_dot = bool(on)
+            self._post()
+
+    def rec_overlay(self, img):
+        if not self._rec_dot:
+            return img
+        from PIL import Image, ImageDraw
+        s = img.size[0]
+        over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        r = max(3, s // 14)
+        x, y = s - 2 * r - max(1, s // 30), max(1, s // 30)
+        d = ImageDraw.Draw(over)
+        d.ellipse((x - 1, y - 1, x + 2 * r + 1, y + 2 * r + 1), fill=(255, 255, 255, 220))
+        d.ellipse((x, y, x + 2 * r, y + 2 * r), fill=(230, 30, 40, 255))
+        return Image.alpha_composite(img, over)
+
     # ---- Phase 29: a countdown arc on the outer ring while a quiet mode runs ------------------------------------
     _countdown: tuple | None = None
 

@@ -49,6 +49,12 @@ ALLOWED: dict[str, Any] = {
     "hotkeys.push_to_talk": lambda v: _match(str(v).lower(), HOTKEY),
     "hotkeys.screen_question": lambda v: _match(str(v).lower(), HOTKEY),
     "hotkeys.panel": lambda v: _match(str(v).lower(), HOTKEY),
+    "hotkeys.screen_memory_pause": lambda v: _match(str(v).lower(), HOTKEY),       # Phase 45
+    "screenmem.enabled": lambda v: bool(v),
+    "screenmem.ocr_minutes": lambda v: _num(v, 1, 30),
+    "screenmem.keep_days": lambda v: _num(v, 1, 30),
+    "screenmem.exclude": lambda v: [str(x).strip()[:60] for x in (v if isinstance(v, list) else str(v).split(","))
+                                    if str(x).strip()][:50],
     "orb.position": lambda v: [int(v[0]), int(v[1])],
     # Phase 28: up to three custom colours and the orb editor
     "ui.accent2": lambda v: _match(v, HEX),

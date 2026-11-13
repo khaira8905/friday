@@ -153,7 +153,7 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
             elif self._morph_from.size == img.size:
                 img = Image.blend(self._morph_from, img, max(0.0, k))
         self._last_img = img
-        return self.countdown_overlay(self.cursor_overlay(img))
+        return self.rec_overlay(self.countdown_overlay(self.cursor_overlay(img)))
 
     def _begin_morph(self) -> None:
         if self._last_img is not None:

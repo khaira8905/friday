@@ -126,7 +126,8 @@ class UIABackend:
         for e in els:
             if e.ref == ref:
                 return e
-        raise LookupError(f"no element [{ref}] in that window; read it again")
+        raise LookupError(f"no element [{ref}] in that window; read it again (if what you need isn't listed, "
+                          "vision_look can find it by sight; the user approves it)")
 
     def click(self, w: Win, el: El) -> None:
         """Exactly one action per click, chosen by control type. Never falls back after an action that may

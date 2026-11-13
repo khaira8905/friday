@@ -55,7 +55,8 @@ def _describe(core: "Friday", ref) -> dict:
     b = browser(core)
     d = b.run(lambda: b.js("describe", int(ref)))
     if not d:
-        raise ToolError(f"there is no element [{ref}] on the page now; call browser_read again")
+        raise ToolError(f"there is no element [{ref}] on the page now; call browser_read again (if it never appears, "
+                        "vision_look on the browser window can find it by sight; the user approves it)")
     return d
 
 

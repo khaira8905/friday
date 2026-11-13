@@ -48,6 +48,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "file_to_phone": ("Send a file to your phone", "ask"),
     "vault_save": ("Save a secret from a page into the vault", "ask"),
     "backup_restore": ("Restore Friday's data from a backup", "ask"),
+    "vision": ("Look at a window and click or type by sight (vision fallback, Claude only)", "ask"),   # Phase 44
 }
 MESSAGE_TOOLS = {"send_whatsapp", "telegram_send", "gmail_send", "send_voice_note"}
 TOOL_ACTION = {
@@ -58,6 +59,7 @@ TOOL_ACTION = {
     "schedule_remove": "schedules", "gmail_trash": "email_trash", "add_contact": "contact_add",
     "forget": "memory_forget", "send_file_to_phone": "file_to_phone",
     "vault_store_from_page": "vault_save", "backup_restore": "backup_restore",
+    "vision_look": "vision", "vision_click": "vision", "vision_type": "vision",
 }
 # These tools only map to an action when their own check raised the call to confirm (the risky kind of call).
 RAISED_ONLY = {"read_file": "file_to_brain", "browser_click": "form_submit", "browser_type": "type_personal", "desktop_click": "desktop_risky_click",

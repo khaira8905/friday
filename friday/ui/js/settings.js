@@ -77,9 +77,31 @@ async function loadSettings() {
     const r = await api("/api/gmail/add", { label: lab.value.trim() });
     toast(r.ok ? "The setup window opened: sign in there, then restart Friday" : r.error, !r.ok);
   }, "primary"));
-  box.append(look, orbc, voice, keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
+  box.append(look, orbc, voice, await heartbeatCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
 }
 addTab("settings", "Settings", "⚙️", loadSettings);
+
+/* Phase 42: the heartbeat. HEARTBEAT.md is the user's own instructions; Friday can only notify or suggest. */
+async function heartbeatCard() {
+  const h = await api("/api/heartbeat"), card = el("div", "card");
+  card.append(el("h3", "", "Heartbeat"), el("p", "muted", `Every ${h.minutes} minutes Friday reads what you write here and ` +
+    "decides whether to tell you anything. It can only notify or suggest; it never acts. Paused in Do Not Disturb, Focus and Sleep."));
+  const ta = el("textarea"); ta.rows = 7; ta.maxLength = h.max; ta.value = h.text;
+  const st = el("p", "muted", (h.paused ? "Not running now: " + h.paused + ". " : "") + `Checks today: ${h.today} of ${h.cap}.` +
+    (h.last.message ? ` Last message (${h.last.at}): ${h.last.message}` : ""));
+  if (h.problems.length) st.textContent = "This file is being ignored because it looks like hidden instructions. Rewrite it in plain words.";
+  card.append(field("On", checkbox(h.enabled, (v) => setPref("heartbeat.enabled", v))),
+    field("Every (minutes)", select([10, 15, 30, 60, 120].map((m) => [String(m), String(m)]), String(Math.round(h.minutes)),
+      (v) => setPref("heartbeat.minutes", +v))), ta, st);
+  const row = el("div", "row");
+  row.append(btn("Save", async () => { const r = await api("/api/heartbeat", { text: ta.value }); toast(r.ok ? "Saved" : r.error, !r.ok); }, "primary"),
+    btn("Run now", async (e) => {
+      e.target.disabled = true; const r = await api("/api/heartbeat/run", {}); e.target.disabled = false;
+      toast(r.ok ? (r.said || "Checked: nothing to tell you right now.") : r.error, !r.ok);
+    }));
+  card.append(row);
+  return card;
+}
 
 /* ---- Permissions ----------------------------------------------------------------------------------- */
 async function loadPolicy() {

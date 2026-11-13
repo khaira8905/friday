@@ -38,6 +38,9 @@ ALLOWED: dict[str, Any] = {
     "ui.mini": lambda v: bool(v),
     "voice.whisper_model": lambda v: _choice(v, ("tiny", "base")),
     "voice.speak_replies": lambda v: bool(v),
+    "heartbeat.enabled": lambda v: bool(v),                                       # Phase 42
+    "heartbeat.minutes": lambda v: _num(v, 10, 240),
+    "heartbeat.max_per_day": lambda v: int(_num(v, 1, 48)),
     "dictation.enabled": lambda v: bool(v),                                       # Phase 41
     "dictation.key": lambda v: _choice(str(v).lower(), ("right ctrl", "left ctrl", "right alt", "right shift",
                                                         "caps lock", "scroll lock", "pause", "insert")),

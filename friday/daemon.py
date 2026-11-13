@@ -115,6 +115,8 @@ def main() -> int:
     core.services["panel"] = panel
     from friday import soul
     soul.ensure(core)                          # FridayData/SOUL.md exists for the user to edit
+    from friday import heartbeat
+    heartbeat.start(core)                      # Phase 42: every 30 min, notify or suggest only (text-only brain call)
     try:
         from friday.voice import Voice
         core.services["voice"] = Voice(core)   # registers Ctrl+Alt+F via the "hotkeys" event below

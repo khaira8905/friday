@@ -60,6 +60,12 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
     text is quarantined and only the user releases it (panel, Memory tab). No code path may pass `reviewed=True`
     except the user's own approval route.
 
+13. Text-only brain calls (Round 9b): the heartbeat (`friday/heartbeat.py`) and dictation cleanup run the brain with
+    `Task.flags["no_tools"]`: Claude gets an empty MCP config and `--tools ""`, the local model gets no tools and its
+    tool calls are ignored. The heartbeat may only notify or suggest, never act, and never uses Gemini. Dictation
+    (`friday/dictation.py`) is the user's own typing by voice: no tool exists for it, and it refuses password fields,
+    the never-list apps/titles, Windows' lock and security screens (`SECURE_APPS`) and a focus change.
+
 ## Policy summary (`config/policy.yaml`)
 
 - Read zones: Documents, Downloads, Desktop. Write zones: `Downloads\Friday`, `{FridayData}` (`%USERPROFILE%\FridayData`:

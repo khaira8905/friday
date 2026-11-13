@@ -26,7 +26,7 @@ def test_claude_stream_json_partials_and_result(core, tmp_path, monkeypatch):
     script = tmp_path / "fake_claude.py"
     script.write_text(FAKE, encoding="utf-8")
     brain = core.brains["claude"]
-    monkeypatch.setattr(brain, "command", lambda model, session: [sys.executable, str(script)])
+    monkeypatch.setattr(brain, "command", lambda model, session, no_tools=False: [sys.executable, str(script)])
     monkeypatch.setattr("friday.brain.claude_cli.time.time", iter(range(0, 10_000, 1)).__next__)
     core.port = 1
     parts = []
@@ -40,7 +40,7 @@ def test_claude_failure_without_result_line(core, tmp_path, monkeypatch):
     script = tmp_path / "broken.py"
     script.write_text("import sys; sys.stdin.read(); print('usage limit reached', file=sys.stderr); sys.exit(1)",
                       encoding="utf-8")
-    monkeypatch.setattr(core.brains["claude"], "command", lambda m, s: [sys.executable, str(script)])
+    monkeypatch.setattr(core.brains["claude"], "command", lambda m, s, no_tools=False: [sys.executable, str(script)])
     core.port = 1
     res = core.brains["claude"].run(Task(text="hi"))
     assert not res.ok and res.limit_hit and "usage limit" in res.error

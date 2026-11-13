@@ -55,6 +55,8 @@ _CONTROL = [
     ("undo", re.compile(r"undo(?: that| it| the last(?: one| action| change)?)?|undo(?: the)? last (\d+)(?: actions?| changes?| steps?)?|"
                         r"(?:pichla |pichhla |last )?(?:kaam |wala )?(?:wapas|undo) karo|undo kar do|wapas kar do|"
                         r"(?:pichle|pichhle|last) (\d+)(?: kaam| changes?)? (?:wapas|undo) karo")),
+    ("skill", re.compile(r"(?:please )?save (?:that|this|it)(?: task)? as (?:a )?skill(?: called ([a-z0-9 -]{2,40}))?|"
+                         r"(?:isko|ise|ye) skill (?:bana|save kar)(?: do|o| lo)?")),
     ("usage", re.compile(r"/usage|usage|how many (?:calls|requests)(?: today)?|aaj kitni calls")),
     ("status", re.compile(r"/status|status")),
 ]

@@ -252,6 +252,9 @@ class OllamaBrain:
                     text = msg["content"].strip()
                     self.histories[task.channel] = ([m for m in messages[1:] if m["role"] != "tool"][-16:],
                                                     time.time())
+                    if not no_tools:
+                        from friday import convo
+                        convo.after_turn(core, self, task.channel)   # Phase 43: compress long conversations
                     return BrainResult(bool(text), text=text, error="" if text else "empty reply", model=self.model,
                                        refused=bool(REFUSAL_RX.search(text[:200])))
                 for call in msg["tool_calls"]:

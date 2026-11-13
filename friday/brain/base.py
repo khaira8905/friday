@@ -82,6 +82,10 @@ def build_prompt(core: "Friday", task: "Task", brain: str) -> str:
                      "FridayData asks the user first): " + "; ".join(task.flags["files"]))
     if task.flags.get("routine_prompt"):
         lines.append(task.flags["routine_prompt"])
+    if brain in ("claude", "local"):   # Phase 43: the user's approved skills that fit (never sent to Gemini)
+        from friday import convo, learn
+        lines += learn.prompt_lines(core, task)
+        lines += convo.prompt_lines(core, task.channel)          # Phase 43: summary of compressed older turns
     lines.append(language.hint(task.text))
     persona = soul.text(core)
     if persona:

@@ -77,9 +77,34 @@ async function loadSettings() {
     const r = await api("/api/gmail/add", { label: lab.value.trim() });
     toast(r.ok ? "The setup window opened: sign in there, then restart Friday" : r.error, !r.ok);
   }, "primary"));
-  box.append(look, orbc, voice, await heartbeatCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
+  box.append(look, orbc, voice, await personaCard(), await skillsCard(), await heartbeatCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
 }
 addTab("settings", "Settings", "⚙️", loadSettings);
+
+/* Phase 43: the persona (SOUL.md) and the skills Friday learned (each one was approved on a card). */
+async function personaCard() {
+  const s = await api("/api/soul"), card = el("div", "card");
+  card.append(el("h3", "", "Persona (SOUL.md)"), el("p", "muted", "Name, tone, chattiness, language and words to avoid. " +
+    "Added to every brain prompt as style only; it can't change the rules or make replies Devanagari."));
+  const ta = el("textarea"); ta.rows = 8; ta.maxLength = s.max; ta.value = s.text;
+  if (s.problems.length) card.append(el("p", "warn", "This file is being ignored: it looks like hidden instructions. Rewrite it in plain words."));
+  card.append(ta, btn("Save persona", async () => { const r = await api("/api/soul", { text: ta.value }); toast(r.ok ? "Saved" : r.error, !r.ok); }, "primary"));
+  return card;
+}
+async function skillsCard() {
+  const d = await api("/api/skills"), card = el("div", "card");
+  card.append(el("h3", "", "Skills"));
+  if (!d.skills.length) card.append(empty("spark", "No skills yet", "After a task that takes several steps, say “save that as a skill”. " +
+    "You'll see the steps and approve them first."));
+  for (const s of d.skills) {
+    const row = el("div", "list-item"), body = el("div");
+    body.append(el("b", "", s.name), el("div", "muted", (s.ok ? "" : "Held: failed the safety scan. ") + s.when),
+      el("small", "muted", (s.tools.join(", ") || "no tools") + " · " + s.steps.length + " steps"));
+    row.append(body, btn("Remove", async () => { const r = await api("/api/skill/delete", { name: s.name }); toast(r.ok ? "Moved to the Recycle Bin" : r.error, !r.ok); if (r.ok) loadSettings(); }, "danger"));
+    card.append(row);
+  }
+  return card;
+}
 
 /* Phase 42: the heartbeat. HEARTBEAT.md is the user's own instructions; Friday can only notify or suggest. */
 async function heartbeatCard() {

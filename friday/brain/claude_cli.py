@@ -139,6 +139,8 @@ class ClaudeBrain:
             return BrainResult(False, error=msg[-600:], limit_hit=bool(LIMIT_RX.search(msg)), model=model)
         if data.get("session_id"):
             self.sessions[task.channel] = (data["session_id"], time.time())
+            from friday import convo
+            convo.after_turn(core, self, task.channel)            # Phase 43: compress long conversations
         return BrainResult(True, text=text.strip(), model=model, refused=bool(REFUSAL_RX.search(text[:200])))
 
     def _read_stream(self, proc: subprocess.Popen, prompt: str, task: "Task") -> tuple[dict, str, str]:

@@ -13,9 +13,20 @@ def _fmt(rows: list[dict]) -> str:
     return "\n".join(f"#{r['id']} ({r['created']}{', ' + r['tags'] if r['tags'] else ''}): {r['text']}" for r in rows)
 
 
+def _assess_remember(args: dict, core: "Friday") -> Assessment:
+    """Phase 43: a correction Friday noticed ("don't do X", "I prefer Y") is only *proposed*: proposed=true raises this
+    call to an approval card, so the user saves it with one click (or rejects it). Raising a tier, never lowering."""
+    if args.get("proposed"):
+        return Assessment(tier="confirm", title="Remember this preference?",
+                          payload={"Memory": str(args.get("text") or ""), "Why": "You said this as a correction or "
+                                   "a preference. Approve to keep it for every future conversation."})
+    return Assessment()
+
+
 @tool("remember", "Save a short note to Friday's memory (facts about the user, preferences, deadlines...). "
       "Never store passwords, OTPs or keys. private=true encrypts it and keeps it out of future answers "
-      "(only the panel shows it).", {"text": S, "tags": S, "private": {"type": "boolean"}}, ["text"])
+      "(only the panel shows it).", {"text": S, "tags": S, "private": {"type": "boolean"}, "proposed": {"type": "boolean"}},
+      ["text"], assess=_assess_remember)
 def remember(args: dict, core: "Friday"):
     channel = core.current.channel if core.current else ""
     if core.current is not None and core.current.flags.get("tainted"):

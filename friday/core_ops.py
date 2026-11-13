@@ -25,6 +25,9 @@ class CoreOps:
             return self.recorder.stop()
         if cmd == "routine":
             return self.run_routine_command(arg, text)
+        if cmd == "skill":                          # Phase 43: "save that as a skill [called X]"
+            from friday import learn
+            return learn.save_from_last(self, arg)
         if cmd in ("brain", "mode"):
             return self.switch_mode(arg)
         if cmd == "kill":

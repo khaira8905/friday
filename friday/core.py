@@ -224,6 +224,8 @@ class Friday(CoreOps):
                                  reply, important=failed,
                                  kind="schedule")
             elif reply:
+                from friday import learn                       # Phase 43: skill offer, proposed memories/skills
+                reply = learn.after_task(self, task, reply, self.steps)
                 self.say(reply, task.channel, voice=task.voice, note=task.flags.get("voice_note"))
 
     def cancel_task(self, task_id: str) -> str:

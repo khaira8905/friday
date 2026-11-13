@@ -89,8 +89,11 @@ def switch(core: "Friday", name: str) -> str:
         return "The Gemini brain needs an API key in the vault first (ask me: 'get me a Gemini API key')."
     if key in ("local", "offline"):
         from friday.brain import ollama_server
-        ollama_server.get(core).ensure()                 # Phase 37: Ollama runs only while a local mode is used
-        ok, why = core.brains["local"].status()
+        started = ollama_server.get(core).ensure()       # Phase 37: Ollama runs only while a local mode is used
+        if started in ("running", "started", "external"):
+            ok, why = core.brains["local"].status()
+        else:                                            # known to be down: don't wait on a second refused connect
+            ok, why = False, started
         if not ok and key == "local":
             return f"Local mode isn't ready: {why}"
         if not ok:

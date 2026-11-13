@@ -117,7 +117,7 @@ def test_system_monitor_warns_once_naming_heavy_apps(core, monkeypatch):
     VM = namedtuple("VM", "available total percent")
     monkeypatch.setattr(psutil, "virtual_memory", lambda: VM(1 * 2 ** 30, 16 * 2 ** 30, 94.0))
     monkeypatch.setattr(psutil, "sensors_battery", lambda: None)
-    monkeypatch.setattr(desk, "heavy_processes", lambda n=3: [{"name": "chrome.exe", "mb": 3000}])
+    monkeypatch.setattr(desk, "_heavy_now", lambda n=3: [{"name": "chrome.exe", "mb": 3000}])
     state: dict = {}
     first = desk.system_warnings(core, state)
     assert first and "chrome.exe 2.9 GB" in first[0]                 # round 7 format: GB above 1 GB

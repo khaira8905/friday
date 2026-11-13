@@ -92,7 +92,7 @@ class Gate:
         except ToolError as e:
             return finish("error", tier, f"Error: {e}", False)
         except Exception as e:  # noqa: BLE001 — bad arguments etc.: refuse, and still log it
-            return finish("error", tier, f"Error: {type(e).__name__}: {e}", False)
+            return finish("error", tier, f"Error: {_crash(core, name, e)}", False)
 
         tier = tier_max(tier, a.tier)
         if gemini and name in (gem.get("confirm_tools") or ()):
@@ -162,7 +162,7 @@ class Gate:
                 breaker.get(core, svc).record(False, str(e))
             return finish("error", tier, f"Error: {e}", False)
         except Exception as e:  # noqa: BLE001 — report any tool crash back to the brain
-            return finish("error", tier, f"Error: {type(e).__name__}: {e}", False)
+            return finish("error", tier, f"Error: {_crash(core, name, e)}", False)
         return finish(decision, tier, result, True)
 
     def _trusted(self, name: str, a: Assessment) -> bool:
@@ -217,6 +217,17 @@ def run_tool(core: "Friday", tool, name: str, args: dict):
             _time.sleep((1, 3)[attempt])
             continue
         raise err
+
+
+def _crash(core: "Friday", name: str, e: BaseException) -> str:
+    """A tool crashed (not a ToolError written for the user): the raw error goes to the audit log for the guardian, the
+    brain and the user get a plain sentence."""
+    from friday import errors
+    try:
+        core.audit.log(f"crash:{name}", {}, "-", "error", f"{type(e).__name__}: {e}"[:500], origin="system")
+    except Exception:  # noqa: BLE001
+        pass
+    return errors.explain(e, f"running {name}")
 
 
 def _perf(core: "Friday", name: str, ms: float, ok: bool) -> None:

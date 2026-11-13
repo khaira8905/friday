@@ -189,7 +189,8 @@ class PhoneRemote:
         try:
             out = fn(arg, msg)
         except Exception as e:  # noqa: BLE001
-            out = f"Something went wrong: {type(e).__name__}: {e}"
+            from friday import errors
+            out = errors.explain(e, "running that command")
         if out:
             self.reply(out)
 

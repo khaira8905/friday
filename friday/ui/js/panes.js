@@ -5,7 +5,14 @@
 const MODES = [["claude", "Online: Claude", "Your Claude Pro plan"], ["gemini", "Online: Gemini", "Free tier; no personal data"],
                ["local", "Local", "On this laptop (Ollama)"], ["offline", "Offline", "No internet at all"]];
 function renderModes(current) {
-  const box = clear($("modes"));
+  const box = $("modes");
+  if (box.children.length === MODES.length) {        /* update in place: a rebuild every 2 s ate clicks mid-press */
+    [...box.children].forEach((b, i) => b.setAttribute("aria-checked", String(MODES[i][0] === current)));
+    const h = MODES.find((m) => m[0] === current);
+    $("mode-note").textContent = h ? h[2] + ". Only you can switch modes." : "";
+    return;
+  }
+  clear(box);
   for (const [key, label, hint] of MODES) {
     const b = btn(label, () => setMode(key));
     b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(current === key)); b.title = hint;

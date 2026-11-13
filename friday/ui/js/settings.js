@@ -21,6 +21,15 @@ async function loadSettings() {
   voice.append(field("Speech model", select([["base", "Whisper base (better)"], ["tiny", "Whisper tiny (lighter)"]],
     p["voice.whisper_model"] || "base", (v) => setPref("voice.whisper_model", v))));
   voice.append(field("Speak replies to voice requests", checkbox(p["voice.speak_replies"] !== false, (v) => setPref("voice.speak_replies", v))));
+  /* Phase 41: dictation (hold the key, speak, release: typed into the app you're in; never in password fields) */
+  voice.append(el("h3", "", "Dictation"),
+    field("Hold a key to dictate into any app", checkbox(p["dictation.enabled"] !== false, (v) => setPref("dictation.enabled", v))),
+    field("Key (restart Friday to apply)", select(["right ctrl", "left ctrl", "right alt", "right shift", "caps lock", "scroll lock", "pause", "insert"]
+      .map((k) => [k, k]), p["dictation.key"] || "right ctrl", (v) => setPref("dictation.key", v))),
+    field("Clean up", select([["off", "Off: type exactly what was heard"], ["rules", "Remove filler words, fix capitals"],
+      ["brain", "Ask the brain to tidy it (never Gemini)"]], p["dictation.cleanup"] || "off", (v) => setPref("dictation.cleanup", v))),
+    field("Hindi words", select([["roman", "Roman Hinglish"], ["devanagari", "Devanagari"]], p["dictation.script"] || "roman",
+      (v) => setPref("dictation.script", v))));
 
   const keys = el("div", "card"); keys.append(el("h3", "", "Hotkeys (restart Friday to apply)"));
   keys.append(field("Kill switch (fixed)", el("code", "", s.hotkeys.kill || "ctrl+shift+f12")));

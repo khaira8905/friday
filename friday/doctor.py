@@ -3,6 +3,7 @@
 Prints one PASS / WARN / FAIL line per part: brain, vault, browsers, Gmail per account, Telegram, Ollama, disk space,
 OneDrive (no write zone may sync to the cloud), policy integrity, settings, listeners (FAIL if anything Friday
 runs listens on a non-local address) and the memory quarantine.
+`--full` then runs the smoke test (python -m friday.smoke): every feature end to end in a sandbox with fakes.
 Read-only: it sends nothing, reads no mail bodies and changes nothing (the vault test uses
 a throwaway entry it deletes again).
 """
@@ -158,12 +159,18 @@ def run(core) -> list[tuple[str, str, str]]:
     return list(RESULTS)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    """`--full` also runs the sandboxed smoke test (friday.smoke) after the health checks."""
     from friday.core import Friday
+    argv = list(sys.argv[1:] if argv is None else argv)
     print("Friday health check\n")
     results = run(Friday(start_worker=False))
     fails = sum(1 for s, _, _ in results if s == "FAIL")
     print(f"\n{len(results) - fails} of {len(results)} checks passed or warned; {fails} failed.")
+    if "--full" in argv:
+        from friday import smoke
+        print()
+        fails += smoke.main([a for a in argv if a != "--full"])
     return 1 if fails else 0
 
 

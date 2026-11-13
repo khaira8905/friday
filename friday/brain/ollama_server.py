@@ -29,6 +29,19 @@ START_WAIT_S = 20
 CREATE_NO_WINDOW = 0x08000000
 
 
+def port_open(host: str, timeout: float = 0.3) -> bool:
+    """Is anything listening on Ollama's port? On Windows a refused connection to a closed local port takes ~1.8 s
+    (SYN retries); this answers in at most `timeout`."""
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(host)
+    try:
+        socket.create_connection((u.hostname or "127.0.0.1", u.port or 11434), timeout=timeout).close()
+        return True
+    except OSError:
+        return False
+
+
 def ollama_exe() -> str | None:
     if "FRIDAY_OLLAMA_EXE" in os.environ:              # tests set it empty: they never start the real Ollama
         return os.environ["FRIDAY_OLLAMA_EXE"] or None
@@ -68,6 +81,10 @@ class OllamaServer:
         return (urlparse(self.host).port or 11434) == 11434
 
     def up(self, timeout: float = 1.5) -> bool:
+        # Round 9b: on Windows a refused connection to a closed local port takes ~1.8 s (SYN retries), which made
+        # every switch to Offline take 3.6 s. A 0.3 s port probe answers "not running" at once.
+        if not port_open(self.host):
+            return False
         try:
             with urllib.request.urlopen(self.host + "/api/version", timeout=timeout) as r:
                 return r.status == 200

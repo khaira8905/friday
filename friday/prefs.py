@@ -38,6 +38,11 @@ ALLOWED: dict[str, Any] = {
     "ui.mini": lambda v: bool(v),
     "voice.whisper_model": lambda v: _choice(v, ("tiny", "base")),
     "voice.speak_replies": lambda v: bool(v),
+    "dictation.enabled": lambda v: bool(v),                                       # Phase 41
+    "dictation.key": lambda v: _choice(str(v).lower(), ("right ctrl", "left ctrl", "right alt", "right shift",
+                                                        "caps lock", "scroll lock", "pause", "insert")),
+    "dictation.cleanup": lambda v: _choice(v, ("off", "rules", "brain")),
+    "dictation.script": lambda v: _choice(v, ("roman", "devanagari")),
     "hotkeys.push_to_talk": lambda v: _match(str(v).lower(), HOTKEY),
     "hotkeys.screen_question": lambda v: _match(str(v).lower(), HOTKEY),
     "hotkeys.panel": lambda v: _match(str(v).lower(), HOTKEY),

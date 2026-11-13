@@ -120,6 +120,8 @@ def main() -> int:
         core.services["voice"] = Voice(core)   # registers Ctrl+Alt+F via the "hotkeys" event below
         from friday.voicenotes import notes
         notes(core)                            # Phase 40: so old voice notes are cleaned up on the tick
+        from friday import dictation
+        dictation.start(core, core.services["voice"])   # Phase 41: hold Right Ctrl to dictate into any app
     except ImportError as e:
         print(f"voice disabled: {e}", file=sys.stderr)
     try:

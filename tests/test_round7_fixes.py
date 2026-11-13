@@ -48,7 +48,7 @@ class FakeVM:
 def test_low_ram_warning_hysteresis_rate_limit_and_one_message(core, monkeypatch):
     shown = []
     core.on("notify", lambda title, text: shown.append(text))
-    monkeypatch.setattr(desk, "heavy_processes", lambda n=3: [
+    monkeypatch.setattr(desk, "_heavy_now", lambda n=3: [
         {"name": "svchost.exe (AppXSvc, the Store-app installer service)", "mb": 15000},
         {"name": "chrome.exe", "mb": 2000}, {"name": "brave.exe", "mb": 1500}])
     monkeypatch.setattr(desk.psutil, "sensors_battery", lambda: None)
@@ -75,6 +75,6 @@ def test_heavy_processes_names_the_appx_svchost(monkeypatch):
              SimpleNamespace(info={"name": "chrome.exe", "pid": 13, "memory_info": SimpleNamespace(private=2 ** 30, rss=1)})]
     monkeypatch.setattr(desk.psutil, "process_iter", lambda attrs: procs)
     monkeypatch.setattr(desk, "_service_pids", lambda: {10: "AppXSvc, the Store-app installer service"})
-    top = desk.heavy_processes(3)
+    top = desk._heavy_now(3)                 # heavy_processes() is its cached, background version (Round 9b)
     assert top[0]["name"].startswith("svchost.exe (AppXSvc") and top[1] == {"name": "chrome.exe", "mb": 2048}
     assert top[2]["name"] == "svchost.exe"

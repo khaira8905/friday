@@ -91,7 +91,8 @@ def install(core: "Friday", body: dict) -> dict:
             if sp:
                 sp.broken = ""
         except Exception as e:  # noqa: BLE001 — network or checksum failure: reported in the panel
-            _job.update(error=f"{type(e).__name__}: {e}"[:200])
+            from friday import errors
+            _job.update(error=errors.explain(e, "downloading the voice"))
         finally:
             _job.update(running=False)
     core.audit.log("voice_install", {"files": list(tts.FILES)}, "-", "user", "clicked in the panel", origin="user")

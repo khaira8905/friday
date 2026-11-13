@@ -28,9 +28,9 @@ def test_prompt_forbids_personal_data_in_web_queries():
 
 def test_bad_arguments_are_refused_and_logged(core):
     r = call(core, "rename_file", path="x")             # missing new_name -> KeyError inside assess
-    assert not r["ok"] and "KeyError" in text(r)
+    assert not r["ok"] and "missing: 'new_name'" in text(r) and "KeyError" not in text(r)   # plain, but useful
     log = (core.paths.logs / "actions.jsonl").read_text(encoding="utf-8")
-    assert '"tool": "rename_file"' in log
+    assert '"tool": "rename_file"' in log and "KeyError" in log                             # raw detail for the guardian
 
 
 def test_unknown_brain_origin_denied(core):

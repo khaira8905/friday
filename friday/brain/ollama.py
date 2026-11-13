@@ -48,10 +48,10 @@ class OllamaError(Exception):
 def local_ram_mb() -> float:
     """RAM used by Ollama's processes (server + model runner), for the orb and panel."""
     total = 0
-    for p in psutil.process_iter(["name", "memory_info"]):
-        try:
+    for p in psutil.process_iter(["name"]):          # Round 9b: names first; memory only for Ollama's own processes
+        try:                                          # (reading every process's memory took ~5 s on this laptop)
             if (p.info["name"] or "").lower().startswith(("ollama", "llama")):
-                total += p.info["memory_info"].rss
+                total += p.memory_info().rss
         except (psutil.Error, AttributeError):
             continue
     return round(total / 1024 / 1024, 1)
@@ -82,11 +82,14 @@ class OllamaBrain:
 
     # ---- HTTP ---------------------------------------------------------------------------------------
     def _get(self, path: str, timeout: float = 3) -> dict:
+        from friday.brain.ollama_server import port_open
+        if not port_open(self.host):           # Round 9b: a closed port answers in 0.3 s, not ~1.8 s per call
+            raise OllamaError("Ollama isn't running or isn't installed")
         try:
             with urllib.request.urlopen(self.host + path, timeout=timeout) as r:
                 return json.loads(r.read().decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
-            raise OllamaError(f"Ollama isn't running or isn't installed ({e})") from None
+            raise OllamaError("Ollama isn't running or isn't installed") from None   # plain words, no raw error
 
     def _model_entry(self) -> dict | None:
         want = self.model if ":" in self.model else self.model + ":latest"
@@ -231,16 +234,19 @@ class OllamaBrain:
         messages.append({"role": "user", "content": build_prompt(core, task, "local")})
         task.tried.append(f"local {self.model} (num_ctx {ctx})")
         from friday.brain.local_tools import select
-        every, used = self.tools(), set()
+        no_tools = bool(task.flags.get("no_tools"))           # Round 9b: text-only calls (heartbeat, dictation)
+        every, used = ([] if no_tools else self.tools()), set()
         try:
             for _ in range(MAX_ROUNDS):
-                tools = select(every, task.text, keep=used)    # Phase 37: a short list fits the 4096 context
+                tools = select(every, task.text, keep=used) if every else []   # Phase 37: short list for 4096 ctx
                 srv.touch()
                 core.count_usage("local")
                 msg = self._stream({"model": self.model, "messages": messages, "tools": tools, "stream": True,
                                     "keep_alive": KEEP_ALIVE, "options": {"num_ctx": ctx}}, task)
                 messages.append({"role": "assistant", "content": msg["content"], "tool_calls": msg["tool_calls"]}
                                 if msg["tool_calls"] else {"role": "assistant", "content": msg["content"]})
+                if no_tools:
+                    msg["tool_calls"] = []                     # a tool call it made up anyway is never run
                 if not msg["tool_calls"]:
                     self.remember_loaded_size()
                     text = msg["content"].strip()

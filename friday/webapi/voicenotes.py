@@ -22,7 +22,8 @@ def _wrap(fn) -> dict:
     except VoiceNoteError as e:
         return {"ok": False, "error": str(e)}
     except Exception as e:  # noqa: BLE001 - synthesis or audio device failure: shown in the panel
-        return {"ok": False, "error": f"{type(e).__name__}: {e}"[:200]}
+        from friday import errors
+        return {"ok": False, "error": errors.explain(e, "making the voice note")}
 
 
 @get("/api/voicenotes")

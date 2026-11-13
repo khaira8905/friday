@@ -206,18 +206,22 @@ class Friday(CoreOps):
             self.emit("state")
             try:
                 reply = self.handle(task)
-            except Exception as e:  # noqa: BLE001
-                reply = f"Something went wrong: {type(e).__name__}: {e}"
+            except Exception as e:  # noqa: BLE001 — the user gets a plain sentence; the raw error goes to the audit log
+                from friday import errors
+                self.audit.log("task_crash", {"text": task.text[:200]}, "-", "error", f"{type(e).__name__}: {e}"[:500],
+                               origin="system", channel=task.channel)
+                reply = errors.explain(e, "doing that")
             finally:
                 self.current = None
                 self.partial = None
                 self.emit("state")
             self.journal.mark(task, "done")
-            if reply and reply.startswith(("I couldn't", "Something went wrong")):
+            failed = bool(reply) and reply.startswith(("I couldn't", "Something went wrong", "The voice note was not sent"))
+            if failed:
                 self.emit("task_error")   # the orb flashes red
             if reply and task.channel in ("schedule", "routine"):     # round 7: not in the chat thread
                 self.system_note(f"Scheduled: {task.flags.get('schedule') or task.flags.get('routine') or 'task'}",
-                                 reply, important=reply.startswith(("I couldn't", "Something went wrong")),
+                                 reply, important=failed,
                                  kind="schedule")
             elif reply:
                 self.say(reply, task.channel, voice=task.voice, note=task.flags.get("voice_note"))
@@ -270,8 +274,10 @@ class Friday(CoreOps):
         intent = fastpath.match(text, self)
         if intent:
             res = self.gate.call(intent.tool, intent.args, origin="user", channel=task.channel)
-            return language.roman(intent.reply(res, fastpath.is_hinglish(text) or language.wants_hinglish(text)))
-        return language.roman(self.think(task))
+            from friday.errors import clean_reply
+            return clean_reply(language.roman(intent.reply(res, fastpath.is_hinglish(text) or language.wants_hinglish(text))))
+        from friday.errors import clean_reply
+        return clean_reply(language.roman(self.think(task)))
 
     def think(self, task: Task) -> str:
         brain = self.brains[self.brain_name]
@@ -303,7 +309,8 @@ class Friday(CoreOps):
                          if other else "Try")
                 return f"{what} looks used up for now. {offer} again later."
         self.escalations.write(task.text, "Friday failed this task twice", task.tried, task.channel, key=task.id)
-        msg = f"I couldn't do that (tried twice). I wrote an escalation note for the guardian. Last error: {res.error[:300]}"
+        from friday import errors
+        msg = f"I couldn't do that (tried twice). {errors.brain_error(res.error)} I wrote an escalation note for the guardian."
         if mode == "local":
             msg += "\n\nThe local model may be too small for this one. If you want, say 'switch to Claude' and ask again."
         return msg

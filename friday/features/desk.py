@@ -172,7 +172,27 @@ def _service_pids() -> dict[int, str]:
     return out
 
 
-def heavy_processes(n: int = 3) -> list[dict]:
+_HEAVY = {"t": 0.0, "rows": [], "busy": False}
+
+
+def heavy_processes(n: int = 3, max_age: float = 60.0) -> list[dict]:
+    """Cached for the panel (Round 9b): reading every process's memory takes ~5 s on this laptop (protected processes
+    need a slow fallback), so the Home tab gets the last list at once and a refresh runs in the background."""
+    import threading
+    import time as _t
+    if _t.time() - _HEAVY["t"] > max_age and not _HEAVY["busy"]:
+        _HEAVY["busy"] = True
+
+        def work():
+            try:
+                _HEAVY["rows"], _HEAVY["t"] = _heavy_now(10), _t.time()
+            finally:
+                _HEAVY["busy"] = False
+        threading.Thread(target=work, daemon=True, name="friday-heavy").start()
+    return _HEAVY["rows"][:n]
+
+
+def _heavy_now(n: int = 3) -> list[dict]:
     """Heaviest apps by private memory, one line per app (all Chrome processes together, etc.). A svchost.exe that
     hosts a named service (AppXSvc) is listed on its own as 'svchost.exe (AppXSvc ...)'."""
     named = _service_pids()
@@ -210,7 +230,7 @@ def system_warnings(core: "Friday", state: dict, now: float | None = None) -> li
         state["ram"] = True                          # in an episode until it recovers above 13 %
         if now - float(core.state.get("ram_warned_at") or 0) >= RAM_GAP:
             core.state.set("ram_warned_at", now)
-            heavy = heavy_processes()
+            heavy = _heavy_now(3)                    # the warning runs on the tick: fresh numbers
             top = ", ".join(f"{p['name']} {p['mb'] / 1024:.1f} GB" if p["mb"] >= 1024 else f"{p['name']} {p['mb']} MB"
                             for p in heavy)
             cause = next((p["name"] for p in heavy if "AppXSvc" in p["name"]), "")

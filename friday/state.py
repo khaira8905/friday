@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,18 @@ class State:
         with self._lock:
             self._refresh()
             self._data[key] = value
-            tmp = self.path.with_suffix(".tmp")
+            # Round 9b: the daemon and a command-line tool (doctor, telegram unlock...) can write at the same moment.
+            # Each writer uses its own temporary file, and Windows' rename is retried while another process has
+            # state.json open (WinError 5 / 32), instead of failing the action that wanted to save.
+            tmp = self.path.with_name(f"{self.path.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
             tmp.write_text(json.dumps(self._data, indent=1), encoding="utf-8")
-            tmp.replace(self.path)
+            for attempt in range(20):
+                try:
+                    tmp.replace(self.path)
+                    break
+                except PermissionError:
+                    if attempt == 19:
+                        tmp.unlink(missing_ok=True)
+                        raise
+                    time.sleep(0.025 * (attempt + 1))
             self._mtime = os.path.getmtime(self.path)

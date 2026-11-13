@@ -83,13 +83,17 @@ class ClaudeBrain:
         idle = float(self.core.settings.get("brain.session_idle_minutes", 30)) * 60
         return sid if sid and time.time() - last < idle else None
 
-    def command(self, model: str, session: str | None) -> list[str]:
+    def command(self, model: str, session: str | None, no_tools: bool = False) -> list[str]:
         mcp, system = self._write_run_files()
+        if no_tools:          # Round 9b: heartbeat and dictation cleanup only write text: no Friday server, no tools
+            mcp = mcp.with_name("mcp_none.json")
+            mcp.write_text('{"mcpServers": {}}', encoding="utf-8")
+        tools = (["--tools", ""] if no_tools else
+                 ["--tools", BUILTIN_TOOLS, "--allowedTools", "mcp__friday", "WebSearch", "WebFetch"])
         cmd = [find_claude(), "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                "--model", model,
                "--mcp-config", str(mcp), "--strict-mcp-config",
-               "--tools", BUILTIN_TOOLS,
-               "--allowedTools", "mcp__friday", "WebSearch", "WebFetch",
+               *tools,
                "--disallowedTools", DISALLOWED,
                "--setting-sources", "local",
                "--permission-prompts", "none",
@@ -106,7 +110,7 @@ class ClaudeBrain:
         prompt = build_prompt(core, task, "claude")
         session = self._session(task.channel)
         try:
-            cmd = self.command(model, session)
+            cmd = self.command(model, session, no_tools=bool(task.flags.get("no_tools")))
         except FileNotFoundError as e:
             return BrainResult(False, error=str(e))
         core.count_usage(model)

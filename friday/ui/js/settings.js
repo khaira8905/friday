@@ -77,9 +77,10 @@ async function loadSettings() {
     const r = await api("/api/gmail/add", { label: lab.value.trim() });
     toast(r.ok ? "The setup window opened: sign in there, then restart Friday" : r.error, !r.ok);
   }, "primary"));
-  box.append(look, orbc, voice, await personaCard(), await skillsCard(), await heartbeatCard(), await screenMemoryCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
+  box.append(look, orbc, voice, await skillsCard(), await heartbeatCard(), await screenMemoryCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
 }
-addTab("settings", "Settings", "⚙️", loadSettings);
+addTab("general", "General", "", loadSettings);
+addTab("settings", "Settings", "");
 
 /* Phase 43: the persona (SOUL.md) and the skills Friday learned (each one was approved on a card). */
 async function personaCard() {
@@ -190,6 +191,7 @@ $("guardian-go").onclick = async () => {
 addTab("guardian", "Ask guardian", "🛠️");
 addCommand("Ask guardian (change Friday's code)", () => show("guardian"));
 addCommand("Settings", () => show("settings"));
+addCommand("Search settings", () => { show("settings"); $("settings-q").focus(); });
 
 /* ---- start ------------------------------------------------------------------------------------------- */
 renderTabs();

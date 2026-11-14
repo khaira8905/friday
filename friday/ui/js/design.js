@@ -4,20 +4,15 @@
    export, import). */
 "use strict";
 
+/* Phase 47: only what DESIGN.md lets a user change: text font, numbers font, body size step, density, reduce motion. */
 function applyDesign(d) {
   if (!d) return;
   const r = document.documentElement, st = r.style;
   st.setProperty("--font", `"${d.font_text}", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif`);
-  st.setProperty("--font-mono", `"${d.font_mono}", "Cascadia Mono", Consolas, monospace`);
-  st.setProperty("--fs", d.base_size + "px"); st.setProperty("--lh", d.line_height);
-  st.setProperty("--ls", d.letter_spacing + "px"); st.setProperty("--hw", d.heading_weight);
-  st.setProperty("--radius", d.radius + "px"); st.setProperty("--bw", d.border + "px");
-  st.setProperty("--shadow", d.shadow); st.setProperty("--speed", d.motion_speed);
-  st.setProperty("--t", `${Math.round(180 / d.motion_speed)}ms cubic-bezier(.2, .7, .2, 1)`);
-  Object.assign(r.dataset, { mono: d.mono_readouts ? "on" : "off", glass: d.glass ? "on" : "off", density: d.density,
-    shape: d.radius >= 6 ? "round" : "sharp", motion: d.reduce_motion ? "reduce" : "on", effects: d.effects ? "on" : "off",
-    intensity: d.motion_intensity });
-  document.body.dataset.bg = d.background;
+  st.setProperty("--mono", `"${d.font_mono}", "Cascadia Mono", Consolas, monospace`);
+  st.setProperty("--t-body", (d.base_size || 14) + "px");
+  Object.assign(r.dataset, { mono: d.mono_readouts ? "on" : "off", density: d.density || "comfortable",
+    motion: d.reduce_motion ? "reduce" : "on", effects: d.effects ? "on" : "off" });
 }
 let lastDesign = "";
 onState((s) => { const k = JSON.stringify(s.design); if (k !== lastDesign) { lastDesign = k; applyDesign(s.design); } });
@@ -25,8 +20,7 @@ onState((s) => { const k = JSON.stringify(s.design); if (k !== lastDesign) { las
 let D = null, draft = null, checkT = null;
 
 function previewTokens(t) {   /* live: recolour the panel with the draft before anything is saved */
-  applyTheme({ ...F.state.theme, bg: t.bg, panel: t.surface, surface: t.surface, line: t.line, text: t.text, muted: t.muted,
-    accent: t.accent, accent2: t.glow, glow: t.glow, ok: t.ok, warn: t.warn, bad: t.bad, mode: draft.mode });
+  applyTheme({ ...F.state.theme, ...t, mode: draft.mode });
   clearTimeout(checkT);
   checkT = setTimeout(async () => {
     const r = await api("/api/design/check", { tokens: t });
@@ -121,15 +115,10 @@ async function loadDesign() {
   const ty = el("div", "card"); ty.append(el("h3", "", "Typography"));
   ty.append(setting("ft", "Text font", select(fonts.map((f) => [f, f]), D.settings.font_text, (v) => saveSetting("font_text", v))),
     setting("fm", "Numbers font", select(fonts.map((f) => [f, f]), D.settings.font_mono, (v) => saveSetting("font_mono", v))),
-    rangeSetting("base_size", "Base size (px)", 11, 18, 0.5), rangeSetting("line_height", "Line height", 1.1, 1.9, 0.05),
-    rangeSetting("letter_spacing", "Letter spacing (px)", -0.5, 2, 0.1), rangeSetting("heading_weight", "Heading weight", 300, 900, 100),
-    boolSetting("mono_readouts", "Monospace readouts"));
-  const sh = el("div", "card"); sh.append(el("h3", "", "Shape, motion, background"));
-  sh.append(rangeSetting("radius", "Corner radius (0 = sharp HUD)", 0, 24, 1), rangeSetting("border", "Border thickness", 0, 3, 1),
-    pickSetting("density", "Spacing", ["compact", "comfortable", "roomy"]), rangeSetting("shadow", "Shadow strength", 0, 1, 0.05),
-    boolSetting("glass", "Glass blur"), rangeSetting("motion_speed", "Animation speed", 0.25, 2, 0.05),
-    rangeSetting("motion_intensity", "Animation intensity", 0, 2, 0.1), boolSetting("reduce_motion", "Reduce motion"),
-    boolSetting("effects", "Cursor and interaction effects"), pickSetting("background", "Background", ["aurora", "plain", "grid", "dots", "noise", "gradient"]),
+    rangeSetting("base_size", "Body text size (px)", 13, 16, 1), boolSetting("mono_readouts", "Numbers in Cascadia Code"));
+  const sh = el("div", "card"); sh.append(el("h3", "", "Density and motion"),
+    el("p", "secondary", "Shape, spacing and colours follow DESIGN.md, so every screen stays consistent."));
+  sh.append(pickSetting("density", "Density", ["comfortable", "compact"]), boolSetting("reduce_motion", "Reduce motion"),
     btn("Reset design settings", async () => { await setPref("design.settings", D.defaults); loadDesign(); }),
     btn("Undo last change (Ctrl+Z)", () => undoSetting()));
   box.append(gal, ed, ty, sh);
@@ -141,5 +130,5 @@ function loadDesignDraft(t) {
   }
   previewTokens(t.tokens);
 }
-addTab("design", "Design", "", loadDesign);
+addTab("design", "Appearance", "", loadDesign);
 addCommand("Open the design editor", () => show("design"));

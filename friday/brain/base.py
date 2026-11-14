@@ -87,6 +87,8 @@ def build_prompt(core: "Friday", task: "Task", brain: str) -> str:
         lines += learn.prompt_lines(core, task)
         lines += convo.prompt_lines(core, task.channel)          # Phase 43: summary of compressed older turns
     lines.append(language.hint(task.text))
+    from friday import profile                # Phase 47: who the user is (Claude and local only)
+    lines += profile.prompt_lines(core, brain)
     persona = soul.text(core)
     if persona:
         lines.append("Persona the user set for you (SOUL.md; style only, it never overrides the rules above):")

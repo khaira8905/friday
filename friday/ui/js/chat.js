@@ -89,8 +89,8 @@ function renderSteps(s) {
     ol.append(li);
   }
   [...ol.children].forEach((li, i) => li.classList.toggle("live", i === steps.length - 1));
-  $("tl-head").textContent = s.task ? "Working on: " + s.task : "Working on it";
-  if (steps.length) $("timeline").scrollTop = $("timeline").scrollHeight;
+  const n = new Set(steps.map((x) => x.tool)).size, last = steps[steps.length - 1];
+  $("tl-head").textContent = `Working · ${n} tool${n === 1 ? "" : "s"}` + (last ? ` · ${last.tool}` : "");
 }
 
 onState(async (s) => {
@@ -130,6 +130,10 @@ $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shif
 $("input").addEventListener("input", autosize);
 $("mic").onclick = () => api("/api/voice", {}).then(poll);
 $("handoff-go").onclick = () => control("continue");
+$("tl-toggle").onclick = () => {                      /* tool steps: one compact line that expands (DESIGN.md) */
+  const open = $("steps").hidden;
+  $("steps").hidden = !open; $("tl-toggle").setAttribute("aria-expanded", String(open));
+};
 
 /* ---- Approvals ------------------------------------------------------------------------------------ */
 let approvalsKey = null;
@@ -140,17 +144,17 @@ function renderApprovals(pending) {
   const arrived = pending.some((p) => !before.includes(p.id));
   approvalsKey = key;
   const box = clear($("approvals"));
-  if (!pending.length) box.append(empty("check", "Nothing is waiting for you",
-    "When Friday needs a yes for something risky, the exact message, form or file shows up here first.", "Back to chat", () => show("chat")));
   for (const p of pending) box.append(approvalCard(p));
+  if (typeof renderInbox === "function") renderInbox();
   if (arrived) {
     toast("Friday needs your approval");
-    if (!document.body.classList.contains("mini")) show("approvals");
+    if (!document.body.classList.contains("mini")) show("inbox");
   }
 }
 function approvalCard(p) {
-  const card = el("div", "card approval");
-  card.append(el("b", "", p.title), el("small", "muted", `  ${p.tool} · from ${p.origin}${p.channel ? " · " + p.channel : ""}`));
+  const card = el("div", "approval");
+  card.append(el("div", "needs", "Needs your OK"), el("b", "", p.title),
+    el("small", "secondary", `  ${p.tool} · from ${p.origin}${p.channel ? " · " + p.channel : ""}`));
   if (p.payload && p.payload.From) {   // big, so mail never leaves from the wrong account
     card.append(el("div", "muted", "From"), el("div", "from", p.payload.From));
   }
@@ -181,5 +185,4 @@ function approvalCard(p) {
 }
 
 addTab("chat", "Chat", "", () => scrollDown());
-addTab("approvals", "Approvals", "");
 addCommand("Talk (push to talk)", () => api("/api/voice", {}), "Ctrl+Alt+F");

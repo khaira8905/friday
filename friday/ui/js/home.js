@@ -1,83 +1,111 @@
-/* Home: the hero (orb, time, briefing), anything waiting for approval, vitals with meters, and the day's cards;
-   plus the extra Ctrl+K sources: notes, clipboard, apps, media. */
+/* Home (Phase 47): one priority at the top, the next thing you need to know (an approval, an attendance danger, a
+   deadline, a reminder soon, an attendance warning; otherwise a calm line), then quiet sections. The last data is cached
+   in this browser so reopening paints at once; fresh data replaces it as it arrives. Plus the extra Ctrl+K sources. */
 "use strict";
 let homeTimer = null;
-const HOME_PREV = {};
+const HOME = { home: null, amizone: null };
+try { Object.assign(HOME, JSON.parse(localStorage.getItem("friday.home") || "{}")); } catch (e) { /* no cache */ }
 
-/* a vital: the number counts up from its last value and the meter (0-100, optional) draws to its new width */
-function tile(label, value, sub, pct) {
-  const t = el("div", "card tile"), v = el("div", "readout");
-  const m = /^(-?\d+(?:\.\d+)?)(.*)$/.exec(String(value));
-  if (m) { v.dataset.v = HOME_PREV[label] ?? 0; tick(v, m[1], m[2]); HOME_PREV[label] = +m[1]; } else v.textContent = value;
-  t.append(el("h3", "", label), v);
-  if (pct !== undefined && pct !== null) {
-    const bar = el("div", "bar"), fill = el("i"), from = HOME_PREV[label + "%"] ?? 0;
-    fill.style.width = from + "%"; bar.append(fill); t.append(bar);
-    requestAnimationFrame(() => { fill.style.width = Math.max(0, Math.min(100, pct)) + "%"; });
-    HOME_PREV[label + "%"] = pct;
-  }
-  if (sub) t.append(el("div", "muted", sub));
-  return t;
+function when(t) {
+  const d = new Date(t * 1000), now = new Date(), tm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return "today " + tm;
+  const tm1 = new Date(now); tm1.setDate(now.getDate() + 1);
+  if (d.toDateString() === tm1.toDateString()) return "tomorrow " + tm;
+  return d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }) + " " + tm;
 }
-
-async function loadHome() {
-  const h = await api("/api/home");
-  const w = h.weather, warm = w && w.temp != null;
-  $("hero-now").textContent = h.now;
-  $("hero-sub").textContent = [h.date, warm ? `${Math.round(w.temp)}° in ${w.place}` : "", F.state.mode_label || ""].filter(Boolean).join("  /  ");
-  $("home-briefing").textContent = h.briefing || "No briefing yet today. Press “Brief me now” for mail, classes, deadlines and reminders in one go.";
-  const tiles = clear($("home-tiles"));
-  tiles.append(
-    tile("RAM", Math.round(h.ram.used_pct) + "%", h.ram.free_gb + " GB free", h.ram.used_pct),
-    tile("CPU", Math.round(h.cpu) + "%", h.cpu > 70 ? "busy" : "calm", h.cpu),
-    tile("Battery", h.battery.percent == null ? "n/a" : h.battery.percent + "%", h.battery.charging ? "charging" : "on battery", h.battery.percent),
-    tile("Weather", warm ? `${Math.round(w.temp)}°` : "n/a",
-      warm ? `${w.place}, feels ${Math.round(w.feels)}°, ${Math.round(w.min)} to ${Math.round(w.max)}°` : "offline or unavailable"),
-    tile("Network", h.network.online ? "online" : "offline", `down ${h.network.down_kbps} KB/s, up ${h.network.up_kbps} KB/s`));
-  for (const m of h.mail) tiles.append(tile("Mail: " + m.label, m.backend.toUpperCase(), m.email));
+/* the single most important thing right now */
+function priority(h, a) {
+  const now = Date.now() / 1000, pending = F.state.pending || [];
+  const courses = (a && a.courses) || [], due = ((a && a.upcoming) || []).filter((x) => x.due_t - now < 48 * 3600);
+  const soon = ((h && h.reminders) || []).filter((r) => r.due - now < 3 * 3600);
+  if (pending.length) return { tone: "warn", kicker: "Needs your OK", title: pending[0].title,
+    text: pending.length > 1 ? `And ${pending.length - 1} more waiting.` : "Friday is waiting for your yes or no.", action: ["Review", () => show("inbox")] };
+  const danger = courses.filter((c) => c.level === "danger").sort((x, y) => x.percent - y.percent)[0];
+  if (danger) return { tone: "bad", kicker: "Attendance", title: `${danger.code} is at ${danger.percent}%`,
+    text: `Below ${Math.round(danger.threshold * 100)}%. Attend the next ${danger.must_attend} class${danger.must_attend === 1 ? "" : "es"} to get back above it.`, action: ["Open Amizone", () => show("amizone")] };
+  if (due.length) return { tone: "", kicker: "Due " + when(due[0].due_t), title: `${due[0].code} ${due[0].title}`.trim(),
+    text: due.length > 1 ? `${due.length - 1} more due in the next two days.` : "", action: ["Open Amizone", () => show("amizone")] };
+  if (soon.length) return { tone: "", kicker: "Reminder " + when(soon[0].due), title: soon[0].text, text: "", action: null };
+  const warn = courses.filter((c) => c.level === "warning").sort((x, y) => x.percent - y.percent)[0];
+  if (warn) return { tone: "warn", kicker: "Attendance", title: `${warn.code} is at ${warn.percent}%`,
+    text: `You can miss ${warn.can_miss} more before it drops below ${Math.round(warn.threshold * 100)}%.`, action: ["Open Amizone", () => show("amizone")] };
+  const next = ((a && a.today) || [])[0];
+  return { tone: "", kicker: h ? `${h.date}` : "", title: "Nothing needs you right now",
+    text: next ? `Next class: ${next.start} ${next.code}${next.room ? " in " + next.room : ""}.` : "Ask Friday anything, or press Ctrl+Alt+F to talk.",
+    action: ["Ask Friday", () => show("chat")] };
+}
+function renderHero() {
+  const box = clear($("home-hero"));
+  box.classList.remove("skeleton-block");
+  if (!HOME.home) { box.append(el("span", "skel w40"), el("span", "skel big"), el("span", "skel w60")); return; }
+  const p = priority(HOME.home, HOME.amizone);
+  box.append(el("div", "kicker " + p.tone, p.kicker), el("h2", "", p.title));
+  if (p.text) box.append(el("p", "", p.text));
+  if (p.action) { const r = el("div", "row"); r.append(btn(p.action[0], p.action[1], "primary")); box.append(r); }
+}
+function line(title, sub, meta, onclick) {
+  const r = el("div", "item"), body = el("span", "body");
+  body.append(el("span", "title", title)); if (sub) body.append(el("span", "sub", sub));
+  r.append(body); if (meta) r.append(el("span", "meta", meta));
+  if (onclick) { r.style.cursor = "pointer"; r.onclick = onclick; }
+  return r;
+}
+function renderHome() {
+  renderHero();
+  const h = HOME.home, a = HOME.amizone || {};
+  if (!h) return;
+  const today = clear($("home-today"));
+  for (const c of a.today || []) today.append(line(`${c.code} ${c.title || ""}`.trim(), c.room || "", c.start));
+  for (const s of h.schedules || []) today.append(line(s.name, "", s.when));
+  if (!today.children.length) today.append(el("p", "secondary", "No classes or schedules today."));
+  const dl = clear($("home-deadlines"));
+  for (const x of (a.upcoming || []).slice(0, 5)) dl.append(line(`${x.code} ${x.title}`.trim(), x.kind || "", when(x.due_t), () => show("amizone")));
+  if (!dl.children.length) dl.append(el("p", "secondary", a.courses && a.courses.length ? "Nothing due soon." : "Amizone isn't synced yet. Open Amizone to connect it."));
+  const at = clear($("home-attendance"));
+  for (const c of (a.courses || []).slice().sort((x, y) => x.percent - y.percent).slice(0, 5)) {
+    const r = line(c.code, c.level === "ok" ? `can miss ${c.can_miss}` : `attend next ${c.must_attend}`, c.percent + "%", () => show("amizone"));
+    r.querySelector(".meta").classList.add("num", c.level === "danger" ? "bad" : c.level === "warning" ? "warn" : "x");
+    at.append(r);
+  }
+  if (!at.children.length) at.append(el("p", "secondary", "No attendance yet."));
+  $("home-briefing").textContent = h.briefing || "No briefing yet today. Brief me now gives mail, classes, deadlines and reminders in one go.";
   const rem = clear($("home-reminders"));
-  if (!h.reminders.length) rem.append(el("p", "muted", "No reminders. Add one below, or say “remind me to call Mum at 6”."));
-  for (const r of h.reminders) {
-    const row = el("div", "list-item");
-    row.append(el("div", "", `${new Date(r.due * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${r.kind} · ${r.text}`),
-      btn("Cancel", async () => { await tool("reminder_cancel", { id: r.id }); loadHome(); }));
+  for (const r of h.reminders || []) {
+    const row = line(r.text, r.kind, when(r.due));
+    row.append(btn("Cancel", async () => { await tool("reminder_cancel", { id: r.id }); loadHome(); }, "quiet"));
     rem.append(row);
   }
-  const sch = clear($("home-schedules"));
-  if (!h.schedules.length) { sch.append(el("p", "muted", "Nothing is scheduled. Routines can run on a schedule."), btn("Open Routines", () => show("routines"))); }
-  for (const s of h.schedules) sch.append(el("div", "list-item", `${s.name} · ${s.when}`));
-  const acts = clear($("home-actions"));
-  if (!h.actions.length) acts.append(el("p", "muted", "Nothing yet. Everything Friday does is listed here and in Logs."));
-  for (const a of h.actions) { const r = el("div", "rec"); r.append(el("span", "", a.time), el("b", "", a.tool), el("span", "tag", a.decision), el("span", "")); acts.append(r); }
+  if (!rem.children.length) rem.append(el("p", "secondary", "No reminders. Add one below or say “remind me to call Mum at 6”."));
+  const v = clear($("home-vitals"));
+  const vital = (label, value) => { const s = el("span", "", label + " "); s.append(el("b", "", value)); v.append(s); };
+  vital("CPU", Math.round(h.cpu) + "%"); vital("RAM", Math.round(h.ram.used_pct) + "%");
+  vital("free", h.ram.free_gb + " GB");
+  if (h.battery.percent != null) vital("Battery", h.battery.percent + "%" + (h.battery.charging ? " charging" : ""));
+  vital("Network", h.network.online ? "online" : "offline");
+  if (h.weather && h.weather.temp != null) vital(h.weather.place, Math.round(h.weather.temp) + "°");
   const heavy = clear($("home-heavy"));
-  for (const p of h.heavy) {
-    const row = el("div", "list-item"); row.append(el("div", "", `${p.name} · ${p.mb} MB`),
-      btn("Close…", async () => { const r = await tool("close_app", { name: p.name.replace(/\.exe$/i, "") }); toast(r.text || r.error, !r.ok); }, "danger"));
+  for (const p of h.heavy || []) {
+    const row = line(p.name, "", p.mb + " MB");
+    row.append(btn("Close…", async () => { const r = await tool("close_app", { name: p.name.replace(/\.exe$/i, "") }); toast(r.text || r.error, !r.ok); }, "quiet"));
     heavy.append(row);
   }
+  const acts = clear($("home-actions"));
+  for (const x of h.actions || []) acts.append(line(x.tool, "", `${x.time} · ${x.decision}`));
+  if (!acts.children.length) acts.append(el("p", "secondary", "Nothing yet. Everything Friday does is listed here and in Logs."));
   const prefs = F.state.prefs || {};
-  $("focus-on").checked = !!prefs["focus.enabled"];
+  if (document.activeElement !== $("home-brief-time")) $("home-brief-time").value = prefs["briefing.time"] || "";
   if (document.activeElement !== $("focus-hours")) $("focus-hours").value = prefs["focus.hours"] || "09:00-17:00";
   if (document.activeElement !== $("focus-sites")) $("focus-sites").value = (prefs["focus.sites"] || []).join(", ");
-  if (document.activeElement !== $("home-brief-time")) $("home-brief-time").value = prefs["briefing.time"] || "";
+  $("focus-on").checked = !!prefs["focus.enabled"];
 }
-/* whatever waits for a yes is on Home too, with the decision right there */
-let askKey = null;
-onState((s) => {
-  const key = (s.pending || []).map((p) => p.id).join(",");
-  if (key === askKey) return;
-  askKey = key;
-  const box = clear($("home-ask"));
-  for (const p of s.pending || []) {
-    const c = el("div", "card ask"), pl = p.payload || {};
-    const line = [pl.Subject || pl.Message || pl.path || "", pl.To ? "to " + pl.To : ""].filter(Boolean).join(", ");
-    const decide = (decision) => api("/api/confirm", { id: p.id, decision }).then(poll);
-    const row = el("div", "row");
-    row.append(btn("Approve", () => decide("approve"), "primary"), btn("Reject", () => decide("reject")), btn("See details", () => show("approvals")));
-    c.append(el("h3", "", "Waiting for you"), el("b", "", p.title), el("p", "muted", String(line).slice(0, 160)), row);
-    box.append(c);
-  }
-});
+async function loadHome() {
+  const [h, a] = await Promise.all([api("/api/home"), api("/api/amizone").catch(() => null)]);
+  HOME.home = h; HOME.amizone = a;
+  try { localStorage.setItem("friday.home", JSON.stringify({ home: h, amizone: a, t: Date.now() / 1000 })); } catch (e) { /* full or blocked */ }
+  renderHome();
+}
+let heroKey = "";
+onState((s) => { const k = (s.pending || []).map((p) => p.id).join(","); if (k !== heroKey) { heroKey = k; if (F.current === "home") renderHero(); } });
 $("home-brief").onclick = async () => { const r = await tool("briefing", {}); $("home-briefing").textContent = r.text; };
 $("home-brief-time").onchange = () => setPref("briefing.time", $("home-brief-time").value.trim());
 $("rem-add").onclick = async () => {
@@ -91,10 +119,9 @@ $("focus-save").onclick = async () => {
   if (r.ok) toast("Focus mode saved");
 };
 addTab("home", "Home", "", () => {
-  loadHome(); clearInterval(homeTimer);
-  homeTimer = setInterval(() => { if (F.current === "home" && !document.hidden) loadHome(); else clearInterval(homeTimer); }, 5000);
+  renderHome(); loadHome(); clearInterval(homeTimer);
+  homeTimer = setInterval(() => { if (F.current === "home" && !document.hidden) loadHome(); else clearInterval(homeTimer); }, 15000);
 });
-F.tabs.unshift(F.tabs.pop());   // Home is the first tab
 
 /* ---- Ctrl+K extras: media keys, notes, clipboard, apps ------------------------------------------------ */
 for (const [a, label] of [["play_pause", "Play / pause"], ["next", "Next track"], ["previous", "Previous track"],
@@ -124,21 +151,3 @@ $("palette-input").addEventListener("input", () => {
   }, 150);
 });
 
-/* ---- Phase 31: service health (circuit breakers) and the offline queue, on the Home tab ---- */
-async function loadServices() {
-  const d = await api("/api/services");
-  let box = $("home-services");
-  if (!box) { box = el("div", "card"); box.id = "home-services"; $("v-home").append(box); }
-  clear(box).append(el("h3", "", "Services"));
-  const row = el("div", "tiles");
-  for (const s of d.services) {
-    const t = el("div", "tile");
-    t.append(el("span", "muted", s.service), el("b", s.state === "closed" ? "" : "warn",
-      s.state === "closed" ? "ok" : s.state === "open" ? `paused ${Math.ceil(s.retry_in / 60)} min` : "trying again"));
-    if (s.last_error) t.title = s.last_error;
-    row.append(t);
-  }
-  box.append(row);
-  if (d.queue.length) box.append(el("p", "warn", `${d.queue.length} message(s)/alert(s) waiting to be sent when Friday is back online.`));
-}
-onState(() => { if (F.current === "home" && !loadServices._t) { loadServices._t = setTimeout(() => { loadServices._t = 0; loadServices(); }, 5000); } });

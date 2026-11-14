@@ -93,7 +93,8 @@ ALLOWED: dict[str, Any] = {
     "home.scratch": lambda v: str(v)[:4000],
     "memory.budget_mb": lambda v: _num(v, 150, 1000),
     "ui.compact": lambda v: bool(v),
-    "ui.onboarded": lambda v: bool(v),          # the first-run welcome was finished or skipped
+    "ui.onboarded": lambda v: bool(v),
+    "profile": lambda v: __import__("friday.profile", fromlist=["clean"]).clean(v),    # Phase 47: Settings > Profile          # the first-run welcome was finished or skipped
     "ui.tab": lambda v: _match(v, re.compile(r"^[a-z]{0,20}$")),
     "orb.state_colors": lambda v: _state_colors(v),
     "orb.presets": lambda v: _presets(v),

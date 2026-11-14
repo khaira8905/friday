@@ -91,15 +91,12 @@ def derive(accent: str) -> dict:
 
 
 def full_palette(t: dict) -> dict:
-    """Palette for a Phase 33 full theme (every token set; light or dark)."""
-    tk = t["tokens"]
-    on = max(("#06080b", "#ffffff"), key=lambda c: contrast(c, tk["accent"]))
-    return {"bg": tk["bg"], "panel": tk["surface"], "surface": tk["surface"], "line": tk["line"], "text": tk["text"],
-            "muted": tk["muted"], "ok": tk["ok"], "warn": tk["warn"], "bad": tk["bad"], "accent": tk["accent"],
-            "accent2": tk["glow"], "glow": tk["glow"], "accent3": t.get("accent3") or tk["glow"], "mode": t.get("mode", "dark"), "core": list(t["orb"]["core"]),
-            "style": {**DEFAULT_STYLE, "particles": t["orb"].get("particles", "dust"), "tendril": t["orb"]["core"][0]},
-            "accent_dim": _shift(tk["accent"], light=-0.2 if t.get("mode") != "light" else 0.25, sat=0.7),
-            "on_accent": on}
+    """Palette for a full theme (Phase 47: DESIGN.md tokens; one accent; older saved themes converted)."""
+    from friday import tokens
+    mode = t.get("mode", "dark")
+    tk = tokens.migrate(t["tokens"], mode)
+    return {**tokens.legacy(tk, mode), "core": list(t["orb"]["core"]),
+            "style": {**DEFAULT_STYLE, "particles": t["orb"].get("particles", "dust"), "tendril": t["orb"]["core"][0]}}
 
 
 def palette(name: str, custom_accent: str = "", accent2: str = "", accent3: str = "", custom: dict | None = None) -> dict:
@@ -118,17 +115,13 @@ def palette(name: str, custom_accent: str = "", accent2: str = "", accent3: str 
         t["style"] = {"particles": "sparks", "glow": 1.1, "tendril": t["core"][0], "extra": extra}
     else:
         t = THEMES.get(name, THEMES[DEFAULT])
-    p = dict(BASE)
+    # Phase 47: an orb theme gives the panel a neutral dark base plus its one accent (DESIGN.md tokens); the orb keeps
+    # its own core colours, particles and second colour for its art.
+    from friday import tokens
+    p = tokens.legacy(tokens.build("dark", t["accent"]), "dark")
     style = {**DEFAULT_STYLE, **(t.get("style") or {})}
-    p.update({"name": name if (name in THEMES or name == "custom") else DEFAULT, "accent": t["accent"],
-              "style": style,
-              "accent2": t["accent2"], "core": list(t["core"]),
-              "accent_dim": _shift(t["accent"], light=-0.25, sat=0.7),
-              "on_accent": max(("#06080b", "#ffffff"), key=lambda c: contrast(c, t["accent"]))})
-    p.setdefault("surface", p["panel"])
-    p.setdefault("glow", p["accent"])
-    p.setdefault("accent3", p["accent2"])
-    p.setdefault("mode", "dark")
+    p.update({"name": name if (name in THEMES or name == "custom") else DEFAULT, "style": style,
+              "orb_accent2": t["accent2"], "core": list(t["core"])})
     return p
 
 

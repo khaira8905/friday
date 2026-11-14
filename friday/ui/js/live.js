@@ -32,10 +32,9 @@ async function sampleLevel() {
 
 onState((s) => {
   const st = panelState(s), live = st === "speaking" || st === "listening";
-  if (document.body.dataset.state !== st) {
-    document.body.dataset.state = st;
-    $("hero-orb").setAttribute("aria-label", "Friday is " + STATE_WORDS[st]);
-  }
+  if (document.body.dataset.state !== st) document.body.dataset.state = st;
+  $("status").textContent = s.paused ? "Paused" : s.busy ? "Working: " + (s.task || "") :
+    st === "attention" ? "Waiting for your OK" : st === "idle" ? "Ready" : "Friday is " + STATE_WORDS[st];
   $("wave").hidden = !live;
   if (live && !LIVE.timer) LIVE.timer = setInterval(sampleLevel, 125);
   if (!live && LIVE.timer) {
@@ -43,6 +42,6 @@ onState((s) => {
     LIVE.bars.forEach((b) => b.style.removeProperty("--h"));
     document.body.style.removeProperty("--lvl");
   }
-  const tab = $("tab-approvals");
+  const tab = $("tab-inbox");
   if (tab) tab.classList.toggle("waiting", (s.pending || []).length > 0);
 });

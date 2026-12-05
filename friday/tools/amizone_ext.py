@@ -10,6 +10,7 @@ There is no tool that uploads or submits anything on Amizone (tests/test_phase50
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from friday.tools.base import Assessment, S, ToolError, tool
@@ -33,7 +34,7 @@ def _vault_login(core: "Friday") -> tuple[str, str] | None:
     vp = core.policy.section("vault_passwords", {}) or {}
     if not vp.get("enabled"):
         return None
-    site = next((s for s in vp.get("sites") or [] if isinstance(s, dict) and s.get("host") == AMIZONE_HOST), None)
+    site = next((s for s in vp.get("sites") or [] if isinstance(s, Mapping) and s.get("host") == AMIZONE_HOST), None)
     if not site:
         return None
     vault = core.services["vault"]

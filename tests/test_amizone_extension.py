@@ -25,9 +25,10 @@ EXT_ID = extension_setup.extension_id()
 
 # ---- the manifest asks for nothing extra -------------------------------------------------------------------------
 def test_manifest_permissions_are_exactly_the_four_allowed():
+    # Round 10 (user, 2026-12-05): "alarms" is the only permission added, for the automatic sync times.
     m = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
     assert m["manifest_version"] == 3 and m["name"] == "Friday for Amizone"
-    assert sorted(m["permissions"]) == ["activeTab", "nativeMessaging", "scripting"]
+    assert sorted(m["permissions"]) == ["activeTab", "alarms", "nativeMessaging", "scripting"]
     assert m["host_permissions"] == ["https://s.amizone.net/*"]
     for k in ("optional_permissions", "optional_host_permissions", "content_scripts", "externally_connectable",
               "web_accessible_resources", "update_url", "sandbox"):
@@ -42,8 +43,11 @@ def test_extension_code_makes_no_network_calls_and_reads_no_secrets():
     for name, src in code.items():
         for bad in ("fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "eval(", "new Function",
                     "importScripts", "document.cookie", "localStorage", "sessionStorage", "indexedDB",
-                    "chrome.cookies", "chrome.storage", "chrome.tabs.create", "chrome.windows"):
+                    "chrome.cookies", "chrome.storage", "chrome.windows"):
             assert bad not in src, f"{name} uses {bad}"
+        # Phase 50: tabs are opened only by sync.js, and only on an Amizone URL built by amizoneUrl()
+        opens = re.findall(r"chrome\.tabs\.create\(([^)]*)\)", src)
+        assert not opens or (name == "sync.js" and all("amizoneUrl(" in o for o in opens)), (name, opens)
         urls = re.findall(r"https?://[^\s\"'`)]+", src)
         assert all(u.startswith("https://s.amizone.net") for u in urls), (name, urls)
     assert "<script src=\"popup.js\"></script>" in html and "http" not in html

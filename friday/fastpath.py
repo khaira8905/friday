@@ -130,6 +130,22 @@ _AMZ_ASK = re.compile(r".*\b(attendance|bunk|(?:skip|miss) (?:class(?:es)? )?(?:
 _AMZ_ACTION = re.compile(r"\b(open|fill|submit|start|run|do|attempt|give|kholo|bhar)\b")
 
 
+# Phase 52: routines by voice. "every friday at 6 pm, check amizone" -> schedule_add, whose approval card is the preview.
+_DAYWORDS = r"(?:day|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|evening)"
+_EVERY = re.compile(rf"(?:every|har) ({_DAYWORDS}|\d+ (?:minutes?|hours?))(?: ko)?(?: at| @)? ?(\d{{1,2}}(?::\d{{2}})?"
+                    rf"(?: ?(?:am|pm))?)?(?: baje)?\s*,?\s*(?:then |do |please |karo )?(.{{3,200}})")
+
+
+def routine(t: str) -> dict | None:
+    m = _EVERY.fullmatch(t)
+    if not m:
+        return None
+    when = f"every {m.group(1)}" + (f" at {m.group(2)}" if m.group(2) else "")
+    task = m.group(3).strip(" ,.")
+    name = "voice_" + "_".join(re.findall(r"[a-z0-9]+", task)[:4])[:34]
+    return {"name": name, "when": when, "task": task}
+
+
 def _amizone_text(res: dict, hinglish: bool) -> str:
     out = _text(res)
     return re.sub(r"</?untrusted_data[^>]*>\n?", "", out).strip()   # the user's own data, shown to the user
@@ -141,6 +157,8 @@ def match(text: str, core: "Friday | None" = None) -> Intent | None:
         from friday.fastpath_send import voice_note
         if args := voice_note(text):                        # original text: the message keeps its capitals
             return Intent("send_voice_note", args, _echo)
+    if args := routine(t):                              # Phase 52: a schedule, previewed on its approval card
+        return Intent("schedule_add", args, _echo)
     if _AMZ_LOGIN.fullmatch(t):                         # Phase 50: open the login page, fill the vault login
         return Intent("amizone_login_fill", {}, _echo)
     if _AMZ_CHECK.fullmatch(t):

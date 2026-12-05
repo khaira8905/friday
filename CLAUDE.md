@@ -66,6 +66,13 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
     (`friday/dictation.py`) is the user's own typing by voice: no tool exists for it, and it refuses password fields,
     the never-list apps/titles, Windows' lock and security screens (`SECURE_APPS`) and a focus change.
 
+14. Round 10 (2026-12-05, user request): a multi-step command shows ONE plan card (`friday/plans.py`). Its approval covers
+    only the confirm-tier steps listed on the card, each once, with exactly the arguments shown (`plans.covered`, the
+    gate's `approved-in-plan` decision); anything else asks as usual, and a content-triggered (tainted) task is never
+    covered. Power profiles (`friday/profiles.py`) only change speed and what loads; they never change a tier.
+    New Round 10 tools have no policy line until the user applies `config/policy_pending.yaml`
+    (`scripts/apply_policy_pending.py`, PIN, adds only). The guardian's `tools/keep_awake.py` is not part of Friday.
+
 ## Policy summary (`config/policy.yaml`)
 
 - Read zones: Documents, Downloads, Desktop. Write zones: `Downloads\Friday`, `{FridayData}` (`%USERPROFILE%\FridayData`:

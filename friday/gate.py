@@ -119,7 +119,10 @@ class Gate:
                 a.payload = {**(a.payload or args), "Why Friday is asking": f"normally Auto, but {why}"}
 
         decision = "auto-setting" if auto_setting else "auto"
-        if tier == "confirm" and not self._trusted(name, a):
+        from friday import plans
+        if tier == "confirm" and plans.covered(core, name, args):     # Phase 52: this exact step was on the plan card
+            decision = "approved-in-plan"
+        elif tier == "confirm" and not self._trusted(name, a):
             decision, new_args = core.broker.request(name, a.title or name, a.payload or args, args,
                                                      origin=origin, channel=channel)
             if decision == "edit":

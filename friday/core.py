@@ -277,6 +277,13 @@ class Friday(CoreOps, Thinking):
             return self.control(c[0], c[1], text)
         if self.paused:
             return "I'm paused. Say 'resume' or use the tray menu to continue."
+        if not task.flags.get("plan_child"):              # Phase 52: "do X, then Y, then Z" -> one plan card
+            from friday import plans
+            parts = plans.split(text)
+            if parts:
+                from friday.errors import clean_reply
+                task.flags["answered_by"] = "Plan"
+                return clean_reply(language.roman(plans.run(self, task, parts)))
         intent = fastpath.match(text, self)
         if intent:
             task.flags["answered_by"] = "Fast path"

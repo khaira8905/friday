@@ -19,3 +19,5 @@ pytest==9.2.0
 pywinauto==0.6.9
 mss==10.2.0
 truststore==0.10.5
+openvino-genai==2026.5.0.0
+openwakeword==0.6.0

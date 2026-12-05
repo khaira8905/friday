@@ -142,6 +142,9 @@ class Heartbeat:
         core = self.core
         if core.settings.get("heartbeat.enabled", True) is False:
             return "the heartbeat is turned off"
+        from friday import profiles
+        if not profiles.allows(core, "heartbeat"):         # Phase 48: background jobs pause in Eco
+            return "the Eco power profile pauses it"
         if core.paused:
             return "Friday is paused"
         q = quiet.current(core)

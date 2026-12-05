@@ -68,12 +68,13 @@ def main() -> int:
     log_file = open(core.paths.logs / "daemon.log", "a", encoding="utf-8", buffering=1)
     sys.stderr = console.Tee(sys.__stderr__, log_file) if console.enabled() else log_file  # pythonw has no console
     print(f"--- start {time.ctime()}", file=sys.stderr)
-    try:   # panels / WebView2 left from earlier runs (Friday's own only, matched by command line)
-        n = instance.cleanup_strays(paths.root, paths.runtime / "panel-webview")
-        if n:
-            print(f"removed {n} stray panel process(es) from an earlier run", file=sys.stderr)
+    try:   # Phase 48: panels, WebView2, Ollama and helpers left from earlier runs (Friday's own only)
+        from friday import cleanup
+        n = cleanup.run(paths.root, paths.run_dir, paths.runtime / "panel-webview")
+        if any(n.values()):
+            print(f"removed leftovers from an earlier run: {n}", file=sys.stderr)
     except Exception as e:  # noqa: BLE001
-        print(f"stray panel check failed: {e}", file=sys.stderr)
+        print(f"leftover check failed: {e}", file=sys.stderr)
     server.start(core)
     (core.paths.run_dir / "friday.pid").write_text(str(os.getpid()), encoding="utf-8")
     core.state.set("clean_exit", False)
@@ -102,7 +103,18 @@ def main() -> int:
     theme, accent, osize, olook, acc2, acc3 = orb_control.look(core)
     orb_art.set_theme(theme, accent, acc2, acc3)
     orb_art.set_look(olook)
-    orb = Orb(on_click=lambda: panel and panel.open(user=True), position=tuple(pos) if pos else None, logical_size=osize,
+    from friday.quickask import QuickAsk         # Phase 48: the default way to ask (Alt+Space or an orb click)
+    quick = QuickAsk(core, open_chat=lambda: panel.open(user=True, tab="chat"))
+    quick.start()
+    core.services["quickask"] = quick
+
+    def orb_click() -> None:
+        if str(core.settings.get("orb.click", "quick")) == "quick":
+            quick.show()
+        elif panel:
+            panel.open(user=True)
+
+    orb = Orb(on_click=orb_click, position=tuple(pos) if pos else None, logical_size=osize,
               on_double_click=lambda: core.services.get("voice") and core.services["voice"].toggle(),
               on_drop=on_drop, on_moved=on_moved, menu=lambda: orb_control.menu(core),
               on_menu=lambda action: orb_control.run_menu(core, action, open_panel=lambda mini=False: panel.open(mini, user=True),
@@ -113,6 +125,14 @@ def main() -> int:
                                                            hide_orb=lambda: orb.set_hidden(True), quit_all=quit_all)
     panel = console.BrowserPanel(core) if console.enabled() else PanelLauncher(core, orb)   # start.bat: browser
     core.services["panel"] = panel
+    from friday import power, profiles
+    profiles.install(core)                     # Phase 48: Eco / Balanced / Performance (auto by power source)
+    from friday import heat
+    heat.install(core)                         # Phase 48: sustained high CPU (or 90 °C) -> Eco for 15 min, notify once
+    try:
+        power.install(core)                    # Phase 48: Efficiency mode except the Friday window being typed into
+    except Exception as e:  # noqa: BLE001 — never stop Friday over a priority hint
+        print(f"efficiency mode unavailable: {e}", file=sys.stderr)
     from friday import soul
     soul.ensure(core)                          # FridayData/SOUL.md exists for the user to edit
     from friday import screenmem
@@ -153,11 +173,13 @@ def main() -> int:
             current_look["v"] = new_look
             orb.set_look(*new_look)
             threading.Thread(target=orb_art.warm, args=(orb.size,), daemon=True).start()
+        orb.set_limits(profiles.orb_fps(core), bool(core.settings.get("orb.still", False)))   # Phase 48
         orb.set_state(*orb_control.orb_state(core))
         from friday import quiet
         orb.set_countdown(quiet.progress(core))          # Phase 29: quiet-mode countdown on the orb ring
 
     core.on("state", refresh_orb)
+    core.on("profile", refresh_orb)
     core.on("tick", refresh_orb)
     core.on("step", refresh_orb)          # browser vs thinking can change with each tool call
     core.on("voice_level", lambda level: orb.set_level(level))
@@ -177,6 +199,11 @@ def main() -> int:
         panel.close()
         if core.services.get("ollama_server"):    # Phase 37: never leave Friday's ollama serve behind
             core.services["ollama_server"].stop()
+        try:                                      # Phase 48: and nothing else of Friday's either
+            from friday import cleanup
+            cleanup.run(core.paths.root, core.paths.run_dir, core.paths.runtime / "panel-webview")
+        except Exception:  # noqa: BLE001
+            pass
         try:                                      # Phase 38: this session's MCP token doesn't outlive it
             (core.paths.run_dir / "mcp.json").unlink(missing_ok=True)
         except OSError:
@@ -197,10 +224,23 @@ def main() -> int:
     refresh_orb()
     bindings = {core.settings.get("hotkeys.kill", "ctrl+shift+f12"): lambda: core.say(core.kill()),
                 core.settings.get("hotkeys.panel", "ctrl+alt+k"): lambda: panel.open(user=True, tab="palette")}
+    quick_key = str(core.settings.get("hotkeys.quick_ask", "alt+space"))
+    bindings.setdefault(quick_key, quick.toggle)
     core.emit("hotkeys", bindings=bindings)   # voice and screen-question add theirs here
     hotkeys = Hotkeys(bindings)
     hotkeys.start()
     failed = hotkeys.wait_ready()
+    if quick_key in failed:                   # Phase 48: Alt+Space is often PowerToys Run's: fall back, and say so
+        spare = Hotkeys({"ctrl+alt+space": quick.toggle})
+        spare.start()
+        ok = not spare.wait_ready()
+        core.state.set("quick_ask_key", "ctrl+alt+space" if ok else "")
+        core.notify("Friday Quick Ask", f"{quick_key.title()} is used by another app (the ChatGPT app or PowerToys Run use it). "
+                    + ("Quick Ask is on Ctrl+Alt+Space; " if ok else "Click the orb to ask; ")
+                    + "change the key in Settings > General > Hotkeys.")
+        failed = [f for f in failed if f != quick_key]
+    else:
+        core.state.set("quick_ask_key", quick_key)
     if failed:
         core.notify("Friday", "These hotkeys are taken by another app: " + ", ".join(failed))
     threading.Thread(target=lambda: core.audit.catch_up(core.usage.day), daemon=True).start()
@@ -214,6 +254,9 @@ def main() -> int:
     from friday.amizone import inbox as amizone_inbox
     amizone_inbox.listen(core, quit_event)       # Phase 36: pages from the Friday for Amizone extension
     core.emit("started")
+    from friday import perf                       # Phase 48: thread names for `friday.doctor --perf`
+    perf.write_threads(core.paths.run_dir)
+    core.on("tick", lambda **_: perf.write_threads(core.paths.run_dir))
     if console.enabled():
         console.announce(core)
     try:

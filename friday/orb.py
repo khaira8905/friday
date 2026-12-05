@@ -89,7 +89,8 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
         self._apply()
         user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
         self.start_check_timer()
-        user32.SetTimer(self.hwnd, CURSOR_TIMER, 100, None)            # 10 checks a second; GetCursorPos is cheap
+        self._cursor_ms = 0
+        self._sync_cursor_timer()                                      # Phase 48: 10x/s only near the orb
         self._ready.set()
         self.play_once("boot")
         msg = wintypes.MSG()
@@ -121,6 +122,7 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
             r = self.rect()
             user32.SetWindowPos(self.hwnd, 0, r[0], r[1], self.size, self.size, 0x0004 | 0x0010)
         self.apply_window_flags()
+        self._sync_cursor_timer()
         fps = self.effective_fps(st) if (self._motion and not self.hidden and not self._fs_hidden) else 0
         if self._morph_from is not None and not fps and self._motion and not self.hidden:
             fps = 30                                                  # keep ticking until the morph ends
@@ -176,6 +178,7 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
         if msg == WM_TIMER and wparam == CURSOR_TIMER:                  # Phase 34: notice the pointer
             was = self._attn
             self.cursor_tick()
+            self._sync_cursor_timer()
             if (was > 0.01) != (self._attn > 0.01):
                 self._apply()                                          # speed the animation up / back down
             elif self._attn > 0.01 and not self._fps:
@@ -242,6 +245,14 @@ class Orb(OrbPopups, OrbBehaviour, threading.Thread):
 
     def _render(self) -> None:
         blit(self.hwnd, self._image(), self.size, int(255 * self.opacity))
+
+    def _sync_cursor_timer(self) -> None:
+        ms = self.cursor_interval() if self.hwnd else 0
+        if ms != self._cursor_ms and self.hwnd:
+            user32.KillTimer(self.hwnd, CURSOR_TIMER)
+            if ms:
+                user32.SetTimer(self.hwnd, CURSOR_TIMER, ms, None)
+            self._cursor_ms = ms
 
     # ---- called from any thread -------------------------------------------------------------------
     def set_state(self, state: str, pending: int = 0, badge: str = "") -> None:

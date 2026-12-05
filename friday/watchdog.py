@@ -28,6 +28,11 @@ def main() -> int:
     ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\FridayWatchdog")
     if ctypes.windll.kernel32.GetLastError() == 183:      # another watchdog already runs
         return 0
+    try:                                                  # Phase 48: Efficiency mode, below-normal priority
+        from friday import power
+        power.set_efficiency(None, True)
+    except Exception:  # noqa: BLE001
+        pass
     from friday.brain.claude_cli import pythonw
     from friday.paths import Paths
     from friday.state import State

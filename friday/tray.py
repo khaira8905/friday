@@ -19,6 +19,16 @@ def icon_image(color: str = "#6c8cff") -> Image.Image:
     return img
 
 
+def tooltip(core: "Friday") -> str:
+    """Tray tooltip (max 127 chars): profile, mode, Claude calls today."""
+    from friday import modes, profiles
+    try:
+        calls = sum(v for k, v in (core.usage.today() or {}).items() if k in ("haiku", "sonnet", "opus", "claude"))
+    except Exception:  # noqa: BLE001
+        calls = 0
+    return f"Friday · {profiles.label(core)} · {modes.mode_label(core)} · Claude calls today: {calls}"[:127]
+
+
 class Tray:
     def __init__(self, core: "Friday", on_open: Callable[[], None], on_quit: Callable[[], None]):
         self.core = core
@@ -33,6 +43,11 @@ class Tray:
                                  checked=(lambda key: lambda _: core.mode == key)(key), radio=True)
                 for key, label in (("claude", "Online: Claude"), ("gemini", "Online: Gemini"),
                                    ("local", "Local"), ("offline", "Offline"))])),
+            pystray.MenuItem("Power profile", pystray.Menu(*[                       # Phase 48
+                pystray.MenuItem(label, (lambda key: lambda: self._profile(key))(key),
+                                 checked=(lambda key: lambda _: self._chosen() == key)(key), radio=True)
+                for key, label in (("auto", "Auto (Eco on battery)"), ("eco", "Eco"), ("balanced", "Balanced"),
+                                   ("performance", "Performance"))])),
             pystray.MenuItem("Logs", lambda: os.startfile(core.paths.logs)),
             pystray.MenuItem(lambda _: "Show orb" if getattr(core.services.get("orb"), "hidden", False)
                              else "Hide orb", self._toggle_orb),
@@ -51,6 +66,15 @@ class Tray:
     def _brain(self, name: str) -> None:
         msg = self.core.switch_brain(name)
         self.core.say(msg)
+        self._notify("Friday", msg)
+
+    def _chosen(self) -> str:
+        from friday import profiles
+        return profiles.chosen(self.core)
+
+    def _profile(self, name: str) -> None:
+        from friday import profiles
+        msg = profiles.switch(self.core, name)
         self._notify("Friday", msg)
 
     def _toggle_orb(self) -> None:
@@ -73,6 +97,7 @@ class Tray:
     def _refresh(self, **_) -> None:
         color = "#9aa0a6" if self.core.paused else "#f5a623" if self.core.current else "#6c8cff"
         try:
+            self.icon.title = tooltip(self.core)
             self.icon.icon = icon_image(color)
             self.icon.update_menu()
         except Exception:  # noqa: BLE001

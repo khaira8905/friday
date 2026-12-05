@@ -220,3 +220,8 @@ def set_pref(core: "Friday", key: str, value: Any) -> Any:
     core.audit.log("set_pref", {"key": key, "value": clean}, "-", "user", "", origin="user")
     core.emit("state")
     return clean
+
+
+from friday.prefs_r10 import EXTRA as _ROUND10  # noqa: E402  (Round 10 keys live in their own file)
+
+ALLOWED.update(_ROUND10)

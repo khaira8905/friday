@@ -39,10 +39,13 @@ _CONTROL = [
     ("routine", re.compile(r"(?:run|start|do)(?: the| my)? routine ([a-z][a-z0-9_]{1,40})(?:\s.*)?|"
                            r"routine ([a-z][a-z0-9_]{1,40}) chalao(?:\s.*)?")),
     ("brain", re.compile(r"(?:/brain\s+|/mode\s+|(?:switch|change)(?: the)?(?: brain| model| mode)?(?: to| over to)?\s+"
-                         r"|use\s+|go\s+)(gemini|claude|local strong|local light|local|offline|online)"
+                         r"|use\s+|go\s+)(gemini|claude|local strong|local light|local eco|local tiny|local|offline|online)"
                          r"(?: brain| mode| model| instead| now)?|"
                          r"(gemini|claude|local|offline)(?: mode)?(?: pe| par)?(?: switch karo| use karo| chalao| karo)|"
                          r"(local|offline) mode")),
+    ("profile", re.compile(r"(?:(?:switch|change|go|set)(?: the)?(?: power)?(?: profile)?(?: to| into)? )?"
+                           r"(eco|balanced|performance|battery saver)(?: power)?(?: mode| profile)?(?: on| karo| kar do)?|"
+                           r"power profile (auto|eco|balanced|performance)|/profile (auto|eco|balanced|performance)")),
     ("quiet", re.compile(r"((?:start |turn on |enable |go into |begin )?(?:do not disturb|dnd|focus|study|sleep)"
                          r"(?: mode| session)?(?: for \d+(?:\.\d+)? ?(?:m|min|mins|minutes?|h|hr|hrs|hours?))?|"
                          r"(?:stop|end|turn off|disable|exit|cancel) (?:do not disturb|dnd|focus|study|sleep|quiet)"

@@ -112,7 +112,9 @@ class ScreenMemory:
 
     # ---- on/off -------------------------------------------------------------------------------
     def wanted(self) -> bool:
-        return bool(self.core.settings.get("screenmem.enabled", False)) and not self.core.state.get("screenmem_paused")
+        from friday import profiles                         # Phase 48: paused in Eco and by the heat guard
+        on = bool(self.core.settings.get("screenmem.enabled", False)) and not self.core.state.get("screenmem_paused")
+        return on and profiles.allows(self.core, "screenmem")
 
     def sync(self) -> None:
         """Called on every tick: follow the setting, and clean up old rows."""

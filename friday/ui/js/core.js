@@ -94,7 +94,7 @@ const SECTIONS = [   /* id, label, group, extra search words */
   ["general", "General", "You", "theme orb voice dictation heartbeat screen memory skills hotkeys browser startup trusted telegram gmail accounts"],
   ["design", "Appearance", "You", "theme colours light dark font density motion"],
   ["permissions", "Permissions", "Safety", "auto ask off pin policy rules"],
-  ["mode", "Models & usage", "Brain", "claude gemini local offline ollama ram usage calls"],
+  ["mode", "Models & usage", "Brain", "claude gemini local offline ollama ram usage calls power profile eco balanced performance heat battery orb still"],
   ["messages", "Contacts", "People", "whatsapp telegram email contacts recent sends"],
   ["mail", "Mail", "People", "gmail search draft compose reply"],
   ["memory", "Memory", "Data", "memories quarantine notes"],

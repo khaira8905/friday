@@ -89,12 +89,25 @@ class KeyWatch:
     def _other_down(self) -> bool:
         return any(self._is_down(vk) for vk in range(0x01, 0xFF) if vk not in self.ignore)
 
+    IDLE_INTERVAL = 0.15         # Phase 48: 6-7 wake-ups a second while nothing happens (was 25)
+
     def _run(self) -> None:
-        while not self._stop.wait(self.interval):
+        wait = self.IDLE_INTERVAL
+        while not self._stop.wait(wait):
             try:
-                down = self._is_down(self.vk)
-                if not down and not self.machine.down and self.machine.last_tap is None:
-                    continue                             # idle: one call per tick, nothing else
+                state = self._get(self.vk)
+                down = bool(state & 0x8000)
+                idle = not down and not self.machine.down and self.machine.last_tap is None
+                if not down and not self.machine.down and state & 1:   # a tap shorter than the poll: down + up
+                    t = time.monotonic()
+                    for ev in self.machine.feed(t - 0.05, True) + self.machine.feed(t, False):
+                        self.core.emit(ev)
+                    wait = self.interval
+                    continue
+                if idle:
+                    wait = self.IDLE_INTERVAL            # one call per tick, nothing else
+                    continue
+                wait = self.interval                     # key down or a tap pending: 40 ms for exact timing
                 other = self._other_down() if down else False
                 for ev in self.machine.feed(time.monotonic(), down, other):
                     self.core.emit(ev)

@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 GB = 1024 ** 3
 DEFAULT_MODEL = "granite4.1:3b"     # = modes.LOCAL_MODELS["light"] (Phase 37 benchmark)
 HEADROOM_GB = 1.5
-KEEP_ALIVE = "2m"
+KEEP_ALIVE = "60s"          # Phase 49: unload after 60 idle seconds
 HEAVY_MIN_FREE_GB = 7.5
 MAX_ROUNDS = 12
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -63,6 +63,7 @@ class OllamaBrain:
     def __init__(self, core: "Friday"):
         self.core = core
         self.histories: dict[str, tuple[list[dict], float]] = {}
+        self._tl = threading.local()
 
     # ---- settings ----------------------------------------------------------------------------------
     @property
@@ -74,6 +75,17 @@ class OllamaBrain:
 
     @property
     def model(self) -> str:
+        over = getattr(self._tl, "model", None)          # Phase 49: this task's model (routing, battery)
+        return over or str(self.core.settings.get("local.model", DEFAULT_MODEL))
+
+    def model_for(self, task: "Task") -> str:
+        """Routed requests and anything on battery use Local: eco (~1B, context 2048) unless the user turned that
+        off (`local.eco_on_battery`); otherwise the model the user picked."""
+        from friday import modes, profiles
+        if task.flags.get("routed"):
+            return modes.eco_model(self.core)
+        if profiles.on_battery() and self.core.settings.get("local.eco_on_battery", True):
+            return modes.eco_model(self.core)
         return str(self.core.settings.get("local.model", DEFAULT_MODEL))
 
     @property
@@ -159,47 +171,14 @@ class OllamaBrain:
         left = self.budget_gb - size_bytes / GB - 0.5           # 0.5 GB runtime overhead
         ctx = int(max(0.0, left) / per_1k) * 1024
         cap = int(self.core.settings.get("local.ctx", 4096) or 4096)          # Phase 37: 4096 unless edited
+        from friday import modes
+        if self.model == modes.eco_model(self.core):
+            cap = min(cap, modes.ECO_CTX)                                     # Phase 49: Local: eco runs at 2048
         return max(2048, min(ctx - ctx % 1024, cap, int(self.core.settings.get("local.max_ctx", 32768))))
 
     def _stream(self, body: dict, task: "Task") -> dict:
-        """POST /api/chat with stream=True; returns the final assistant message. Watches the kill switch."""
-        out: dict = {"content": "", "tool_calls": []}
-        err: list = []
-
-        def go():
-            req = urllib.request.Request(self.host + "/api/chat", data=json.dumps(body).encode("utf-8"),
-                                         headers={"Content-Type": "application/json"}, method="POST")
-            try:
-                with urllib.request.urlopen(req, timeout=300) as r:
-                    last = 0.0
-                    for raw in r:
-                        if self.core.cancel_event.is_set():
-                            return
-                        chunk = json.loads(raw.decode("utf-8") or "{}")
-                        if chunk.get("error"):
-                            raise OllamaError(chunk["error"])
-                        msg = chunk.get("message") or {}
-                        out["content"] += msg.get("content") or ""
-                        out["tool_calls"] += msg.get("tool_calls") or []
-                        if out["content"] and time.time() - last > 0.15:
-                            last = time.time()
-                            self.core.emit("partial", task=task.id, text=out["content"])
-                    if out["content"]:
-                        self.core.emit("partial", task=task.id, text=out["content"])   # final, unthrottled
-            except urllib.error.HTTPError as e:
-                err.append(OllamaError(f"Ollama error {e.code}: {e.read().decode('utf-8', 'replace')[:300]}"))
-            except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, OllamaError) as e:
-                err.append(e if isinstance(e, OllamaError) else OllamaError(f"Ollama not reachable: {e}"))
-
-        t = threading.Thread(target=go, daemon=True, name="friday-ollama")
-        t.start()
-        while t.is_alive():
-            t.join(0.2)
-            if self.core.cancel_event.is_set():
-                raise InterruptedError
-        if err:
-            raise err[0]
-        return out
+        from friday.brain.ollama_stream import stream
+        return stream(self, body, task)
 
     # ---- conversation -------------------------------------------------------------------------------
     def tools(self) -> list[dict]:
@@ -209,6 +188,13 @@ class OllamaBrain:
                 for t in tool_list(self.core, brain="local")]
 
     def run(self, task: "Task") -> BrainResult:
+        self._tl.model = self.model_for(task)
+        try:
+            return self._run(task)
+        finally:
+            self._tl.model = None
+
+    def _run(self, task: "Task") -> BrainResult:
         core = self.core
         from friday.brain import ollama_server
         srv = ollama_server.get(core)
@@ -241,8 +227,10 @@ class OllamaBrain:
                 tools = select(every, task.text, keep=used) if every else []   # Phase 37: short list for 4096 ctx
                 srv.touch()
                 core.count_usage("local")
+                from friday import profiles                   # Phase 48: 2 / 4 / 8 threads by power profile
                 msg = self._stream({"model": self.model, "messages": messages, "tools": tools, "stream": True,
-                                    "keep_alive": KEEP_ALIVE, "options": {"num_ctx": ctx}}, task)
+                                    "keep_alive": KEEP_ALIVE,
+                                    "options": {"num_ctx": ctx, "num_thread": profiles.threads(core)}}, task)
                 messages.append({"role": "assistant", "content": msg["content"], "tool_calls": msg["tool_calls"]}
                                 if msg["tool_calls"] else {"role": "assistant", "content": msg["content"]})
                 if no_tools:

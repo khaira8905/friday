@@ -49,6 +49,11 @@ class Voice:
     # ---- speech to text ----------------------------------------------------------------------
     def load(self):
         with self._lock:
+            from friday import profiles                    # Phase 48: tiny in Eco, the user's choice otherwise
+            size = profiles.whisper_size(self.core)
+            if self.model is not None and size != self.model_size and not self.recording:
+                self.model = None
+            self.model_size = size
             if self.model is None:
                 from faster_whisper import WhisperModel
                 root = self.core.paths.runtime / "models"

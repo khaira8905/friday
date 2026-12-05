@@ -176,8 +176,8 @@ class Speaker:
 
     # ---- text -> audio -----------------------------------------------------------------------
     def kokoro_ok(self) -> bool:
-        return not self.broken and self.core.settings.get("voice.engine", "kokoro") != "sapi" \
-            and self.engine.available()
+        from friday import profiles                   # Phase 48: Eco uses the Windows voice (no model in RAM)
+        return not self.broken and profiles.voice_engine(self.core) != "sapi" and self.engine.available()
 
     def voice_for(self, text: str, opts: dict | None = None) -> dict:
         return voice_args(self.core, text, opts)

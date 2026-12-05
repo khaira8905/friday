@@ -17,6 +17,7 @@ from friday.audit import Audit
 from friday.brain import make_brains
 from friday.confirm import Broker
 from friday.core_ops import CoreOps
+from friday.thinking import Thinking
 from friday.escalation import Escalations
 from friday.gate import Gate
 from friday.memory import Memory
@@ -42,7 +43,7 @@ class Task:
     tried: list[str] = field(default_factory=list)
 
 
-class Friday(CoreOps):
+class Friday(CoreOps, Thinking):
     def __init__(self, paths: Paths | None = None, start_worker: bool = True):
         self.paths = paths or Paths()
         self.paths.ensure()
@@ -112,7 +113,7 @@ class Friday(CoreOps):
         self.bus.publish(event, **data)
 
     def say(self, text: str, channel: str = "desktop", role: str = "friday", voice: bool = False,
-            note: dict | None = None) -> dict:
+            note: dict | None = None, brain: str = "") -> dict:
         if voice:
             from friday import quiet
             voice = not quiet.silences_voice(self)          # quiet modes: text only, no speech
@@ -123,6 +124,8 @@ class Friday(CoreOps):
             msg = {"id": self._msg_id, "role": role, "text": text, "channel": channel, "time": time.time()}
             if note:
                 msg["voice_note"] = note                    # the panel shows it as a playable bubble
+            if brain and role == "friday":
+                msg["brain"] = brain                        # Phase 49: which brain answered (shown under the reply)
             self.messages = (self.messages + [msg])[-300:]
         self.emit("message", msg=msg, voice=voice)
         return msg
@@ -226,7 +229,8 @@ class Friday(CoreOps):
             elif reply:
                 from friday import learn                       # Phase 43: skill offer, proposed memories/skills
                 reply = learn.after_task(self, task, reply, self.steps)
-                self.say(reply, task.channel, voice=task.voice, note=task.flags.get("voice_note"))
+                self.say(reply, task.channel, voice=task.voice, note=task.flags.get("voice_note"),
+                         brain=task.flags.get("answered_by", ""))
 
     def cancel_task(self, task_id: str) -> str:
         """Cancel one task: a queued one is dropped; the running one is stopped (like the kill switch, for it only)."""
@@ -275,44 +279,9 @@ class Friday(CoreOps):
             return "I'm paused. Say 'resume' or use the tray menu to continue."
         intent = fastpath.match(text, self)
         if intent:
+            task.flags["answered_by"] = "Fast path"
             res = self.gate.call(intent.tool, intent.args, origin="user", channel=task.channel)
             from friday.errors import clean_reply
             return clean_reply(language.roman(intent.reply(res, fastpath.is_hinglish(text) or language.wants_hinglish(text))))
         from friday.errors import clean_reply
         return clean_reply(language.roman(self.think(task)))
-
-    def think(self, task: Task) -> str:
-        brain = self.brains[self.brain_name]
-        mode = self.mode
-        # Friday may suggest another mode, never switch on its own.
-        other = {"claude": "gemini" if "gemini" in self.brains else "", "gemini": "claude", "local": "claude",
-                 "offline": ""}.get(mode, "")
-        res = None
-        from friday import breaker
-        circuit = breaker.get(self, "ollama" if brain.name == "local" else brain.name)   # Phase 31
-        if not circuit.allow():
-            return circuit.message() + (f" Say 'switch to {other.title()}' to carry on now." if other else "")
-        for _ in range(2):
-            res = brain.run(task)
-            if self.cancel_event.is_set():
-                return "Stopped."
-            if not res.limit_hit:
-                circuit.record(res.ok or bool(res.refused), res.error or "")
-            if res.ok:
-                text = res.text or "Done."
-                if res.refused and other:
-                    text += (f"\n\n({brain.name.title()} declined this one. If you want, say "
-                             f"'switch to {other.title()}' and ask again.)")
-                return text
-            task.tried.append(f"{brain.name} error: {res.error[:300]}")
-            if res.limit_hit:
-                what = "Claude's allowance" if brain.name == "claude" else "Gemini's free-tier limit"
-                offer = (f"Say 'switch to {other.title()}' if you want to continue on {other.title()}, or try"
-                         if other else "Try")
-                return f"{what} looks used up for now. {offer} again later."
-        self.escalations.write(task.text, "Friday failed this task twice", task.tried, task.channel, key=task.id)
-        from friday import errors
-        msg = f"I couldn't do that (tried twice). {errors.brain_error(res.error)} I wrote an escalation note for the guardian."
-        if mode == "local":
-            msg += "\n\nThe local model may be too small for this one. If you want, say 'switch to Claude' and ask again."
-        return msg

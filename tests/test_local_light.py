@@ -48,7 +48,7 @@ def approve_or_reject(core, decision: str, tool: str, **args) -> dict:
 def test_server_settings_are_the_low_ram_ones():
     env = ollama_server.server_env(4096)
     assert env == {"OLLAMA_HOST": "127.0.0.1:11434", "OLLAMA_MAX_LOADED_MODELS": "1", "OLLAMA_NUM_PARALLEL": "1",
-                   "OLLAMA_KEEP_ALIVE": "2m", "OLLAMA_CONTEXT_LENGTH": "4096", "OLLAMA_FLASH_ATTENTION": "1",
+                   "OLLAMA_KEEP_ALIVE": "60s", "OLLAMA_CONTEXT_LENGTH": "4096", "OLLAMA_FLASH_ATTENTION": "1",
                    "OLLAMA_KV_CACHE_TYPE": "q8_0", "OLLAMA_NO_CLOUD": "1"}
 
 
@@ -68,18 +68,19 @@ def test_never_starts_ollama_without_an_install_or_on_another_port(core, sandbox
     assert srv.exe is None and "isn't installed" in srv.ensure()     # FRIDAY_OLLAMA_EXE="" in tests
 
 
-def test_our_server_stops_after_five_idle_minutes(core):
+def test_our_server_stops_after_two_idle_minutes(core):
+    # Phase 49: a model unloads 60 s after its last reply; the server itself follows after 2 idle minutes.
     now = {"t": 1000.0}
     srv = ollama_server.OllamaServer(core, host="http://127.0.0.1:9", clock=lambda: now["t"])
     srv.proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])   # stands in for ollama serve
     core.state.set("mode", "local")
     srv.touch()
-    now["t"] += 240
+    now["t"] += 90
     srv.tick()
-    assert srv.ours()                                                # 4 minutes: still running
-    now["t"] += 70
+    assert srv.ours()                                                # 1.5 minutes: still running
+    now["t"] += 40
     srv.tick()
-    assert not srv.ours() and srv.proc is None                       # 5+ minutes idle: stopped
+    assert not srv.ours() and srv.proc is None                       # 2+ minutes idle: stopped
 
 
 def test_our_server_stops_soon_after_leaving_local_mode(core):
@@ -120,7 +121,7 @@ def test_tools_the_model_used_stay_in_the_list(core):
 def test_three_local_choices_with_light_as_default(core):
     from friday.brain.ollama import DEFAULT_MODEL
     assert modes.LOCAL_MODELS["light"] == DEFAULT_MODEL and modes.local_kind(core) == "light"
-    assert set(modes.LOCAL_LABELS.values()) == {"Local: light", "Local: tiny", "Local: Qwen"}
+    assert set(modes.LOCAL_LABELS.values()) == {"Local: light", "Local: tiny", "Local: Qwen", "Local: eco", "Local: NPU"}
     assert modes.HEAVY == {"qwen"} and modes.LOCAL_MODELS["qwen"] == "qwen3:8b"
 
 

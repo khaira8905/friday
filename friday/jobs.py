@@ -41,8 +41,9 @@ class Jobs:
         now = now or time.time()
         last = self._last()
         out = []
+        from friday.heat import paused_job
         for name, job in self.jobs.items():
-            if name in self.running or not job.enabled():
+            if name in self.running or not job.enabled() or paused_job(self.core, name):   # Phase 48: cooling down
                 continue
             t = last.get(name)
             if t is None:                     # first time: start counting now, don't run immediately

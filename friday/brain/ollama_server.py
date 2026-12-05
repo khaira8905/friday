@@ -8,7 +8,7 @@
     OLLAMA_HOST=127.0.0.1:11434   on this laptop only
     OLLAMA_MAX_LOADED_MODELS=1    one model in RAM at a time
     OLLAMA_NUM_PARALLEL=1         one request at a time (each parallel slot needs its own context memory)
-    OLLAMA_KEEP_ALIVE=2m          a model unloads 2 minutes after its last reply
+    OLLAMA_KEEP_ALIVE=60s         a model unloads 60 seconds after its last reply (Phase 49)
     OLLAMA_CONTEXT_LENGTH=4096    default context (local.ctx, editable); each request also caps num_ctx
     OLLAMA_FLASH_ATTENTION=1      less memory for attention (supported by this Ollama)
     OLLAMA_KV_CACHE_TYPE=q8_0     quantised KV cache, about half of f16 (needs flash attention)
@@ -24,7 +24,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-IDLE_STOP_S = 300
+IDLE_STOP_S = 120          # Phase 49: models unload after 60 s; the server follows after 2 min
 START_WAIT_S = 20
 CREATE_NO_WINDOW = 0x08000000
 
@@ -52,7 +52,7 @@ def ollama_exe() -> str | None:
     return str(p) if p.exists() else None
 
 
-def server_env(ctx: int = 4096, keep_alive: str = "2m") -> dict:
+def server_env(ctx: int = 4096, keep_alive: str = "60s") -> dict:
     return {"OLLAMA_HOST": "127.0.0.1:11434", "OLLAMA_MAX_LOADED_MODELS": "1", "OLLAMA_NUM_PARALLEL": "1",
             "OLLAMA_KEEP_ALIVE": keep_alive, "OLLAMA_CONTEXT_LENGTH": str(int(ctx)), "OLLAMA_FLASH_ATTENTION": "1",
             "OLLAMA_KV_CACHE_TYPE": "q8_0", "OLLAMA_NO_CLOUD": "1"}
@@ -122,6 +122,9 @@ class OllamaServer:
                 if self.up(0.5):
                     self.core.audit.log("ollama_serve", {"ctx": ctx}, "-", "auto", "started for local mode",
                                         origin="system")
+                    self.core.emit("ollama_started")      # Phase 48: Efficiency mode for the server and runners
+                    from friday import cleanup
+                    cleanup.record_ollama(self.core.paths.run_dir, self.proc.pid)   # removed at the next start
                     return "started"
                 if self.proc.poll() is not None:
                     break
@@ -150,7 +153,9 @@ class OllamaServer:
             except OSError:
                 pass
         self.proc = None
-        self.core.audit.log("ollama_serve", {}, "-", "auto", "stopped after 5 idle minutes", origin="system")
+        from friday import cleanup
+        cleanup.record_ollama(self.core.paths.run_dir, None)
+        self.core.audit.log("ollama_serve", {}, "-", "auto", "stopped (idle, quit or cooling down)", origin="system")
         return True
 
     def tick(self) -> None:

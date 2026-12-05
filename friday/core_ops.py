@@ -30,6 +30,9 @@ class CoreOps:
             return learn.save_from_last(self, arg)
         if cmd in ("brain", "mode"):
             return self.switch_mode(arg)
+        if cmd == "profile":                                     # Phase 48: power profiles (the user only)
+            from friday import profiles
+            return profiles.switch(self, arg)
         if cmd == "kill":
             return self.kill()
         if cmd == "pause":

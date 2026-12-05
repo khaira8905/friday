@@ -96,7 +96,8 @@ def test_speed_fps_cap_and_fullscreen_hide(monkeypatch):
     o = FakeOrb()
     assert o.effective_fps("thinking") == 30 and o.effective_fps("paused") == 0
     o.look = Look(speed=0.5, fps=10)
-    assert o.effective_fps("thinking") == 10 and o.effective_fps("idle") == 6
+    assert o.effective_fps("thinking") == 10 and o.effective_fps("idle") == 0     # Phase 48: idle is still
+    assert o.effective_fps("approval") == 10                                       # (unless hovered)
     shown = []
     monkeypatch.setattr(orb_behave.user32, "ShowWindow", lambda h, cmd: shown.append(cmd))
     monkeypatch.setattr(orb_behave, "fullscreen_app_running", lambda: True)

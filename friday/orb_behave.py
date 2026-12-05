@@ -23,11 +23,35 @@ class OrbBehaviour:
     def opacity(self) -> float:
         return self.look.opacity
 
+    # Phase 48 (calmer orb): "still" never animates; idle animates only while hovered; the profile caps the frame rate
+    # (15 fps on battery or in Eco, 30 max).
+    still = False
+    fps_cap = 30
+    _near = False
+    _cursor_ms = 0
+
     def effective_fps(self, state: str) -> int:
+        if self.still:
+            return 0
         base = orb_art.FPS.get(state, 0)
+        if state == "idle" and self._attn <= 0.01:   # nothing to show and nobody looking: a still frame
+            base = 0
         if self._oneshot or self._attn > 0.01:       # one-shots and the cursor reaction run smoothly
             base = 30
-        return int(min(self.look.fps, max(1, round(base * self.look.speed)))) if base else 0
+        cap = max(1, min(self.look.fps, self.fps_cap))
+        return int(min(cap, max(1, round(base * self.look.speed)))) if base else 0
+
+    def cursor_interval(self) -> int:
+        """How often to look at the pointer (ms): never when still or turned off, 10x a second while it is near the
+        orb, twice a second otherwise (a far pointer only needs noticing when it comes close)."""
+        if self.still or not getattr(self.look, "cursor_react", True):
+            return 0
+        return 100 if self._attn > 0.01 or self._near else 500
+
+    def set_limits(self, fps_cap: int, still: bool) -> None:
+        if (int(fps_cap), bool(still)) != (self.fps_cap, self.still):
+            self.fps_cap, self.still = int(fps_cap), bool(still)
+            self._post()
 
     def apply_window_flags(self) -> None:
         flags = (self.look.on_top, self.look.click_through)
@@ -71,7 +95,7 @@ class OrbBehaviour:
         return False
 
     def _motion_ok(self) -> bool:
-        return bool(getattr(self, "_motion", True)) and not self.hidden and not self._fs_hidden
+        return bool(getattr(self, "_motion", True)) and not self.hidden and not self._fs_hidden and not self.still
 
     def close_animated(self, seconds: float = 0.6) -> None:
         """Quick power-down before the window closes (skipped with reduce-motion or while hidden)."""
@@ -143,6 +167,7 @@ class OrbBehaviour:
         cx, cy, size = (l + r) / 2, (t + b) / 2, max(1, r - l)
         dx, dy = pt.x - cx, pt.y - cy
         dist = (dx * dx + dy * dy) ** 0.5
+        self._near = dist < size * 3.5                                            # Phase 48: look 10x/s only now
         near = max(0.0, min(1.0, 1 - (dist - size * 0.4) / (size * 2.2)))       # 1 on the orb, 0 at ~2.6 sizes
         self._attn += (near - self._attn) * 0.25                                  # ease in and settle back
         if dist > 1:

@@ -43,7 +43,8 @@ function addMessage(m) {
     d.append(p);
   }
   const when = m.time ? new Date(m.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-  const meta = [when, m.channel && m.channel !== "desktop" ? m.channel : "", m.voice_note ? m.voice_note.voice + " voice" : ""].filter(Boolean);
+  const meta = [when, m.channel && m.channel !== "desktop" ? m.channel : "", m.voice_note ? m.voice_note.voice + " voice" : "",
+    m.brain || ""].filter(Boolean);   /* Phase 49: which brain answered */
   if (meta.length) d.append(el("small", "", meta.join(" · ")));
   d.append(messageActions(m));
   $("messages").append(d);

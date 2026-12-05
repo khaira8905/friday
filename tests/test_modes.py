@@ -82,7 +82,8 @@ def test_local_brain_uses_tools_through_the_gate_with_full_access(core, ollama, 
     reply = core.think(Task(text="what day is it and what's my thesis about graph neural networks"))
     assert reply == "It is Sunday."
     first = ollama.chats[0]
-    assert first["keep_alive"] == "2m" and first["stream"] is True       # Phase 37: 2 minutes
+    assert first["keep_alive"] == "60s" and first["stream"] is True      # Phase 49: 60 s (was 2 min)
+    assert first["options"]["num_thread"] in (2, 4, 8)                  # Phase 48: thread cap by profile
     assert "graph neural networks" in first["messages"][-1]["content"]          # memories: full access
     names = {t["function"]["name"] for t in first["tools"]}
     every = {t["name"] for t in __import__("friday.server", fromlist=["x"]).tool_list(core, brain="local")}

@@ -43,7 +43,7 @@ def test_orb_leans_brightens_and_settles(monkeypatch):
     _cursor(monkeypatch, 3000, 100)                     # far away: eases back to rest
     for _ in range(60):
         o.cursor_tick()
-    assert o._attn == 0.0 and o.effective_fps("idle") == 12
+    assert o._attn == 0.0 and o.effective_fps("idle") == 0       # Phase 48: idle and not hovered: still
     assert o.cursor_overlay(base) is base
 
 

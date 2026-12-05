@@ -21,17 +21,25 @@ BADGE = {"claude": "", "gemini": "G", "local": "L", "offline": "O"}
 ALIASES = {"claude": "claude", "online": "claude", "online claude": "claude", "gemini": "gemini",
            "online gemini": "gemini", "local": "local", "ollama": "local", "offline": "offline",
            "local strong": "local", "local light": "local", "strong": "local", "local tiny": "local",
-           "local qwen": "local", "tiny": "local", "light": "local", "qwen": "local"}
+           "local qwen": "local", "tiny": "local", "light": "local", "qwen": "local", "local eco": "local"}
 # Phase 37 (benchmarked on this laptop, PROGRESS.md): light is the default; tiny is the smallest that still calls
 # tools; Qwen is heavy and only loads with 7.5 GB free. "strong" is the old name for Qwen.
-LOCAL_MODELS = {"light": "granite4.1:3b", "tiny": "lfm3:1.7b", "qwen": "qwen3:8b"}
-LOCAL_LABELS = {"light": "Local: light", "tiny": "Local: tiny", "qwen": "Local: Qwen"}
+# Phase 49: "eco" is the ~1B model with tool calling and Hindi (benchmarked, PROGRESS.md); context 2048; the default
+# on battery and the model smart routing uses. "npu" runs on the Intel NPU through OpenVINO (friday/brain/npu.py).
+LOCAL_MODELS = {"light": "granite4.1:3b", "tiny": "lfm3:1.7b", "qwen": "qwen3:8b", "eco": "llama3.2:1b"}
+LOCAL_LABELS = {"light": "Local: light", "tiny": "Local: tiny", "qwen": "Local: Qwen", "eco": "Local: eco",
+                "npu": "Local: NPU"}
 HEAVY = {"qwen"}
-KIND_WORDS = {"strong": "qwen", "qwen": "qwen", "tiny": "tiny", "light": "light"}
+KIND_WORDS = {"strong": "qwen", "qwen": "qwen", "tiny": "tiny", "light": "light", "eco": "eco"}
+ECO_CTX = 2048
 
 
 def local_models(core: "Friday") -> dict:
     return {**LOCAL_MODELS, **(core.settings.get("local.models") or {})}
+
+
+def eco_model(core: "Friday") -> str:
+    return local_models(core)["eco"]
 
 
 def local_kind(core: "Friday") -> str:
@@ -72,7 +80,7 @@ def switch(core: "Friday", name: str) -> str:
     words = " ".join(name.lower().replace(":", " ").split())
     key = ALIASES.get(words)
     if not key:
-        return f"I don't know a mode called '{name}'. Modes: Claude, Gemini, Local (light, tiny or Qwen), Offline."
+        return f"I don't know a mode called '{name}'. Modes: Claude, Gemini, Local (eco, light, tiny or Qwen), Offline."
     note = ""
     kind = next((k for w, k in KIND_WORDS.items() if w in words.split()), "")
     if kind in HEAVY:

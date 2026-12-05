@@ -163,6 +163,14 @@ def main(argv: list[str] | None = None) -> int:
     """`--full` also runs the sandboxed smoke test (friday.smoke) after the health checks."""
     from friday.core import Friday
     argv = list(sys.argv[1:] if argv is None else argv)
+    if "--perf" in argv:                       # Phase 48: CPU, RAM and wake-ups per component over 60 s
+        from friday import perf
+        from friday.paths import Paths
+        paths = Paths()
+        secs = next((float(a.split("=", 1)[1]) for a in argv if a.startswith("--seconds=")), 60.0)
+        print(f"Friday performance: measuring every Friday process for {secs:.0f} s...\n", flush=True)
+        print(perf.report(perf.sample(paths.root, paths.run_dir, secs)))
+        return 0
     print("Friday health check\n")
     results = run(Friday(start_worker=False))
     fails = sum(1 for s, _, _ in results if s == "FAIL")

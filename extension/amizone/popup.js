@@ -50,6 +50,8 @@ function showLink(r) {
   d.className = r.friday_running ? "ok" : "warn";
   d.textContent = r.friday_running ? "Connected. Friday is running."
     : "Helper works, but Friday isn't running. Pages will wait until you start Friday.";
+  if (r.next) d.textContent += ` Next automatic sync: ${new Date(r.next).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+    + (r.live ? " (live link on)." : " (live link off).");   /* Phase 50 */
 }
 
 async function refreshStatus() {

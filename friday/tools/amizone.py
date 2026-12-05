@@ -17,8 +17,19 @@ if TYPE_CHECKING:
 @tool("amizone_sync", "Check Amizone now (attendance, marks, timetable, assignments, quizzes, notices). Read-only.",
       gemini=False)
 def amizone_sync(args: dict, core: "Friday"):
+    from friday.amizone import bridge
     from friday.amizone.sync import get
     sync = get(core)
+    b = bridge.get(core)
+    if b.connected():                                   # Phase 50: the extension syncs in a background tab
+        r = b.send("sync", timeout=240, origin="user")
+        if r.get("handoff"):
+            return "Amizone is showing a human check in Chrome. Finish it there; Friday never tries to get past it."
+        if r.get("logged_out"):
+            return "Amizone logged you out. Say 'log in to Amizone' (you type the CAPTCHA), then 'check Amizone'."
+        if r.get("ok"):
+            return f"Amizone synced through the extension: {r.get('pages', 0)} pages read, {r.get('saved', 0)} saved."
+        return f"The extension couldn't sync: {r.get('error') or 'no answer'}."
     if sync.extension_only() or not core.services["vault"].has("amizone_username"):   # Phase 36
         return ("Amizone data comes from the 'Friday for Amizone' extension: open Amizone in Chrome, log in, and "
                 "click Send all in the extension's popup." + ("" if sync.extension_only() else

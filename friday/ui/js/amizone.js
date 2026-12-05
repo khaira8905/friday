@@ -83,6 +83,7 @@ async function loadAmizone() {
   if (!d.notices.length) nt.append(el("p", "muted", "No notices."));
   for (const n of d.notices) nt.append(el("p", "", `${n.date || ""} ${n.title}`));
   box.append(att, due, tt, mk, nt);
+  if (typeof amizoneExtras === "function") amizoneExtras(d, box);      /* Phase 50: amizone2.js */
 }
 addTab("amizone", "Amizone", "", loadAmizone);
 addCommand("Check Amizone now", async () => { await api("/api/amizone/sync", {}); toast("Checking Amizone…"); });

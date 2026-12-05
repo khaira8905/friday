@@ -92,6 +92,12 @@ def install(core: "Friday") -> Jobs:
 
     def amizone():
         """The one Amizone sync path (the old Phase 8 daily-check routine was merged into it in round 7)."""
+        from friday.amizone import goamizone                 # Phase 50: experimental backup, off by default
+        try:
+            if goamizone.maybe_sync(core):
+                return
+        except Exception as e:  # noqa: BLE001 — the backup failing is reported, the normal path still runs
+            core.audit.log("amizone_go_backup", {}, "-", "error", str(e)[:200], origin="system")
         if not core.services["vault"].has("amizone_username"):
             if not core.state.get("amizone_setup_noted"):          # one quiet line, never an error in chat
                 core.state.set("amizone_setup_noted", True)

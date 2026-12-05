@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -20,6 +21,7 @@ from friday.amizone import pages, schema
 
 EVENT = instance.OPEN_EVENT.replace("FridayOpen", "FridayAmizone")
 KEEP = 50
+PAGE_FILE = re.compile(r"^\d+-\d+\.json$")                 # pages; res-/evt- files are the live port's (Phase 50)
 
 
 def folder(runtime: Path) -> Path:
@@ -35,10 +37,20 @@ def put(runtime: Path, page: dict) -> str:
     tmp = d / f".{pid}.tmp"
     tmp.write_text(json.dumps(page), encoding="utf-8")
     os.replace(tmp, d / f"{pid}.json")
-    queued = sorted(p for p in d.glob("*.json") if p.name != "status.json")
+    queued = sorted(p for p in d.glob("*.json") if PAGE_FILE.match(p.name))
     for old in queued[:-KEEP]:
         old.unlink(missing_ok=True)
     return pid
+
+
+def put_message(runtime: Path, msg: dict) -> str:
+    """Phase 50: a command result or an event from the live port, for the daemon (validated again there)."""
+    d = folder(runtime)
+    name = f"res-{msg['id']}" if msg["kind"] == "result" else f"evt-{time.time_ns()}-{os.getpid()}"
+    tmp = d / f".{name}.tmp"
+    tmp.write_text(json.dumps(msg), encoding="utf-8")
+    os.replace(tmp, d / f"{name}.json")
+    return name
 
 
 def signal() -> bool:
@@ -80,7 +92,11 @@ def process(core) -> list[dict]:
     from friday.amizone.sync import get
     sync, runtime, done = get(core), core.paths.runtime, []
     for f in sorted(folder(runtime).glob("*.json")):
-        if f.name == "status.json":
+        if f.name.startswith(("res-", "evt-")):               # Phase 50: the live port's results and events
+            from friday.amizone import bridge
+            bridge.get(core).receive(f)
+            continue
+        if not PAGE_FILE.match(f.name):
             continue
         page: dict = {}
         try:

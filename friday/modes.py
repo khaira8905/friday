@@ -21,16 +21,18 @@ BADGE = {"claude": "", "gemini": "G", "local": "L", "offline": "O"}
 ALIASES = {"claude": "claude", "online": "claude", "online claude": "claude", "gemini": "gemini",
            "online gemini": "gemini", "local": "local", "ollama": "local", "offline": "offline",
            "local strong": "local", "local light": "local", "strong": "local", "local tiny": "local",
-           "local qwen": "local", "tiny": "local", "light": "local", "qwen": "local", "local eco": "local"}
+           "local qwen": "local", "tiny": "local", "light": "local", "qwen": "local", "local eco": "local",
+           "local npu": "local", "npu": "local"}
 # Phase 37 (benchmarked on this laptop, PROGRESS.md): light is the default; tiny is the smallest that still calls
 # tools; Qwen is heavy and only loads with 7.5 GB free. "strong" is the old name for Qwen.
 # Phase 49: "eco" is the ~1B model with tool calling and Hindi (benchmarked, PROGRESS.md); context 2048; the default
 # on battery and the model smart routing uses. "npu" runs on the Intel NPU through OpenVINO (friday/brain/npu.py).
-LOCAL_MODELS = {"light": "granite4.1:3b", "tiny": "lfm3:1.7b", "qwen": "qwen3:8b", "eco": "llama3.2:1b"}
+LOCAL_MODELS = {"light": "granite4.1:3b", "tiny": "lfm3:1.7b", "qwen": "qwen3:8b", "eco": "llama3.2:1b",
+                "npu": "npu:qwen2.5-1.5b"}
 LOCAL_LABELS = {"light": "Local: light", "tiny": "Local: tiny", "qwen": "Local: Qwen", "eco": "Local: eco",
                 "npu": "Local: NPU"}
 HEAVY = {"qwen"}
-KIND_WORDS = {"strong": "qwen", "qwen": "qwen", "tiny": "tiny", "light": "light", "eco": "eco"}
+KIND_WORDS = {"strong": "qwen", "qwen": "qwen", "tiny": "tiny", "light": "light", "eco": "eco", "npu": "npu"}
 ECO_CTX = 2048
 
 
@@ -95,7 +97,12 @@ def switch(core: "Friday", name: str) -> str:
         prefs.set_pref(core, "local.model", local_models(core)[kind])
     if key == "gemini" and not core.brains["gemini"].ready():
         return "The Gemini brain needs an API key in the vault first (ask me: 'get me a Gemini API key')."
-    if key in ("local", "offline"):
+    if key in ("local", "offline") and kind == "npu":        # Phase 49: the NPU needs no Ollama
+        from friday.brain import npu
+        ok, why = npu.status(core)
+        if not ok:
+            return f"Local: NPU isn't ready: {why}"
+    elif key in ("local", "offline"):
         from friday.brain import ollama_server
         started = ollama_server.get(core).ensure()       # Phase 37: Ollama runs only while a local mode is used
         if started in ("running", "started", "external"):

@@ -1,0 +1,14 @@
+# Policy changes Round 10 (2026-12-05) needs. NOT applied: policy.yaml changes need your PIN.
+# Apply all of them with ONE command (shows the exact lines first, then asks for your PIN):
+#     .venv\Scripts\python scripts\apply_policy_pending.py
+# Only additions: new tools get a tier, and the personal ones are kept away from Gemini. Nothing existing is loosened.
+add:
+  auto:
+    amizone_login_fill: "opens Amizone's login page in your Chrome and fills username+password from the vault (amizone is already on your per-site password list); never the CAPTCHA, never presses Log in; only when you press the button or say 'log in to Amizone'"
+    amizone_draft: "writes a draft .docx in FridayData/amizone/drafts, only for an assignment YOU marked ungraded; never uploads or submits"
+  confirm:
+    amizone_feedback_fill: "fills faculty feedback forms with the ratings you chose and stops before Submit (you press it); the approval card shows every rating"
+  gemini_blocked:
+    amizone_login_fill: "your Amizone login never goes near Gemini"
+    amizone_feedback_fill: "your feedback is personal"
+    amizone_draft: "assignment briefs are personal"

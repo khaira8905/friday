@@ -9,16 +9,26 @@ Protocol: each message is a 4-byte little-endian length and that many bytes of U
 bigger than schema.MAX_BYTES are refused without being read. Every message is validated (friday/amizone/schema.py)
 before anything else looks at it; a page is then queued for Friday's daemon (friday/amizone/inbox.py), which
 validates it again, stores it and sends alerts. The host never calls a brain and never opens a network connection.
+
+Phase 50, the live port: when the extension connects with chrome.runtime.connectNative and says "hello", this process
+stays up while Chrome runs. It then also relays Friday's commands: the daemon drops cmd-<id>.json into
+%LOCALAPPDATA%\\Friday\\amizone-outbox and sets Local\\FridayAmizoneCmd; the host claims the file (an atomic rename, so
+two browsers never both run it), validates it (schema.validate_cmd) and writes it to the extension. Results and events
+from the extension go back to the daemon's inbox as res-<id>.json / evt-<time>.json. Every command is logged here
+(names of the arguments only, never their values) and in Friday's audit log. A port-<pid>.json marker says the
+extension is connected; it is removed when Chrome closes the port.
 """
 from __future__ import annotations
 
 import json
+import os
 import struct
 import sys
+import threading
 import time
 from pathlib import Path
 
-from friday.amizone import inbox, pages, schema
+from friday.amizone import inbox, outbox, pages, schema
 
 HOST_NAME = "com.friday.amizone"
 
@@ -62,6 +72,22 @@ def handle(raw: bytes, runtime: Path, wait: float = 4.0) -> dict:
         msg = schema.validate(msg)
     except schema.Invalid as e:
         return {"ok": False, "error": str(e)}
+    out = _handle(msg, runtime, wait)
+    if out is not None and "rid" in msg:
+        out["rid"] = msg["rid"]
+    return out
+
+
+def _handle(msg: dict, runtime: Path, wait: float) -> dict | None:
+    if msg["kind"] == "hello":
+        return {"ok": True, "host": HOST_NAME, "friday_running": inbox.running(), "times": outbox.schedule(runtime),
+                "status": _public_status(inbox.status(runtime))}
+    if msg["kind"] in ("result", "event"):                 # from the live port: hand to Friday, no reply needed
+        inbox.put_message(runtime, msg)
+        inbox.signal()
+        _log(runtime, f"{msg['kind']} {msg.get('id') or msg.get('event')} " + ("ok" if msg.get("ok", True) else
+                                                                                 f"failed: {msg.get('error', '')}"))
+        return {"ok": True} if "rid" in msg else None
     if msg["kind"] == "ping":
         return {"ok": True, "host": HOST_NAME, "friday_running": inbox.running(),
                 "status": _public_status(inbox.status(runtime))}
@@ -114,19 +140,34 @@ def main(argv: list[str] | None = None, stdin=None, stdout=None, runtime: Path |
         _log(runtime, f"refused: caller {argv[:1]} is not the Friday for Amizone extension")
         write_msg(stdout, {"ok": False, "error": "this host only talks to the Friday for Amizone extension"})
         return 1
-    while True:
-        try:
-            raw = read_msg(stdin)
-        except (TooBig, schema.Invalid) as e:          # can't trust the rest of the stream: answer and stop
-            _log(runtime, f"refused: {e}")
-            write_msg(stdout, {"ok": False, "error": str(e)})
-            return 1
-        if raw is None:
-            return 0
-        reply = handle(raw, runtime)
-        if not reply.get("ok"):
-            _log(runtime, f"refused: {reply.get('error')}")
-        write_msg(stdout, reply)
+    lock, stop, relay = threading.Lock(), threading.Event(), None
+    try:
+        while True:
+            try:
+                raw = read_msg(stdin)
+            except (TooBig, schema.Invalid) as e:          # can't trust the rest of the stream: answer and stop
+                _log(runtime, f"refused: {e}")
+                with lock:
+                    write_msg(stdout, {"ok": False, "error": str(e)})
+                return 1
+            if raw is None:
+                return 0
+            reply = handle(raw, runtime)
+            if reply is not None and not reply.get("ok"):
+                _log(runtime, f"refused: {reply.get('error')}")
+            if reply is not None:
+                with lock:
+                    write_msg(stdout, reply)
+            if relay is None and reply is not None and "times" in reply:     # the live port said hello
+                outbox.mark_port(runtime, True)
+                relay = threading.Thread(target=outbox.relay, args=(runtime, stdout, lock, stop, _log), daemon=True)
+                relay.start()
+                _log(runtime, f"live port open (pid {os.getpid()})")
+    finally:
+        stop.set()
+        if relay is not None:
+            outbox.mark_port(runtime, False)
+            _log(runtime, "live port closed")
 
 
 if __name__ == "__main__":

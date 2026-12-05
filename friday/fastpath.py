@@ -121,6 +121,7 @@ _NOT_APP = re.compile(r"\b(and|then|aur|phir|website|site|page|file|tab|link|ema
                       r"folder|amizone|search|google|youtube)\b")
 
 
+_AMZ_LOGIN = re.compile(r"(?:log ?in|sign ?in)(?: to| into)? amizone|amizone (?:log ?in|login)(?: karo| kar do)?")
 _AMZ_CHECK = re.compile(r"(?:check|sync|refresh|update)(?: my)? amizone(?: now)?|amizone (?:check|sync)(?: karo| kar do)?")
 _AMZ_ASK = re.compile(r".*\b(attendance|bunk|(?:skip|miss) (?:class(?:es)? )?(?:tomorrow|today|kal|aaj)|can i skip\b.*|"
                       r"what'?s due|due this week|deadlines?|did my marks|marks (?:aaye|came|come)|my marks)\b.*")
@@ -139,6 +140,8 @@ def match(text: str, core: "Friday | None" = None) -> Intent | None:
         from friday.fastpath_send import voice_note
         if args := voice_note(text):                        # original text: the message keeps its capitals
             return Intent("send_voice_note", args, _echo)
+    if _AMZ_LOGIN.fullmatch(t):                         # Phase 50: open the login page, fill the vault login
+        return Intent("amizone_login_fill", {}, _echo)
     if _AMZ_CHECK.fullmatch(t):
         return Intent("amizone_sync", {}, _echo)
     if _AMZ_ASK.fullmatch(t) and not _AMZ_ACTION.search(t):

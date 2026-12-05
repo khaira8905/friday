@@ -253,6 +253,9 @@ def main() -> int:
     instance.listen(core.paths.run_dir, lambda tab: panel.open(user=True, tab=tab), quit_event)  # 2nd start
     from friday.amizone import inbox as amizone_inbox
     amizone_inbox.listen(core, quit_event)       # Phase 36: pages from the Friday for Amizone extension
+    from friday.amizone import autosync, weekly
+    autosync.install(core)                       # Phase 50: sync times, Chrome at a slot, "didn't sync" warning
+    core.on("tick", lambda **_: weekly.tick(core))   # Phase 50: Sunday 20:00 summary
     core.emit("started")
     from friday import perf                       # Phase 48: thread names for `friday.doctor --perf`
     perf.write_threads(core.paths.run_dir)

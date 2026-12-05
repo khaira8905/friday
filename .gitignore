@@ -14,3 +14,4 @@ trusted_domains.yaml
 
 # graphify knowledge-graph output (regenerated with /graphify)
 graphify-out/
+tools/go-amizone/

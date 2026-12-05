@@ -114,6 +114,9 @@ class OllamaBrain:
         return self.status()[0]
 
     def status(self) -> tuple[bool, str]:
+        if self.model.startswith("npu:"):
+            from friday.brain import npu
+            return npu.status(self.core)
         try:
             if self._model_entry() is None:
                 return False, f"the model {self.model} isn't downloaded yet (ollama pull {self.model})"
@@ -188,6 +191,9 @@ class OllamaBrain:
                 for t in tool_list(self.core, brain="local")]
 
     def run(self, task: "Task") -> BrainResult:
+        if self.model_for(task).startswith("npu:"):            # Phase 49: Local: NPU (OpenVINO, text only)
+            from friday.brain import npu
+            return npu.run(self.core, task)
         self._tl.model = self.model_for(task)
         try:
             return self._run(task)

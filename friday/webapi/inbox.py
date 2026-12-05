@@ -64,7 +64,7 @@ def inbox(core: "Friday", q: dict) -> dict:
         if (n.get("kind") or "") == "approval":
             continue                                     # live approvals come from the broker
         items.append({"kind": "alert", "t": n["t"], "title": n.get("title", ""), "text": n.get("text", ""),
-                      "sub": n.get("kind") or "", "held": bool(n.get("held"))})
+                      "sub": n.get("kind") or "", "held": bool(n.get("held")), "action": n.get("action") or None})
     for r in core.audit.records()[-400:]:
         if r.get("tool") in SENDS and r.get("decision") in ("approved", "auto", "auto-setting", "edited"):
             a = r.get("args") or {}

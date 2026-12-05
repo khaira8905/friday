@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><title>Amizone Login</title></head><body>
+<!-- Sample made for Friday's tests: an empty login form with a CAPTCHA box. -->
+<form id="loginform" method="post">
+ <input name="_UserName" id="_UserName" value="">
+ <input type="password" name="_Password" id="_Password" value="">
+ <img src="/captcha.png" alt="captcha"><input name="CaptchaCode" id="CaptchaCode" value="">
+ <button type="submit" id="login-btn">Login</button>
+</form>
+<script>window.__submits = 0; document.forms[0].addEventListener("submit", (e) => { window.__submits++; e.preventDefault(); });
+document.getElementById("login-btn").addEventListener("click", () => { window.__clicked = true; });</script>
+</body></html>

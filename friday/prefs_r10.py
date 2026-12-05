@@ -60,6 +60,7 @@ EXTRA = {
     "amizone.sync_times": lambda v: _times(v),
     "amizone.weekly": lambda v: _weekly(v),
     "amizone.weekly_on": lambda v: bool(v),
+    "amizone.go_backup": lambda v: bool(v),                  # experimental go-amizone backup sync, off by default
     # Phase 51: wake word, clap launcher, briefs, planner
     "wake.enabled": lambda v: bool(v),
     "clap.enabled": lambda v: bool(v),

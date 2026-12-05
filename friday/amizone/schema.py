@@ -12,6 +12,12 @@ instructions.
      "notices": [{"id": "07B1E3FD-...", "title": "...", "date": ""}],
      "events": [{"day": "Mon", "time": "09:15 - 10:10", "text": "IT414 E1-309"}]}
     {"v": 1, "kind": "status"}          {"v": 1, "kind": "ping"}
+
+Phase 50 (the live port): any message may carry "rid" (the extension's request id, echoed in the reply), and
+    {"v": 1, "kind": "hello", "version": "1.1.0"}
+    {"v": 1, "kind": "result", "id": "<command id>", "ok": true, "error": "", "data": {...small, bounded...}}
+    {"v": 1, "kind": "event", "event": "sync_done", "detail": "5 pages, 5 saved"}
+Commands Friday sends the other way are checked by validate_cmd(): only the listed commands, bounded arguments.
 """
 from __future__ import annotations
 
@@ -20,7 +26,11 @@ from urllib.parse import urlsplit
 
 MAX_BYTES = 512 * 1024
 HOSTS = ("s.amizone.net",)
-KINDS = ("page", "status", "ping")
+KINDS = ("page", "status", "ping", "hello", "result", "event")
+EVENTS = ("sync_started", "sync_done", "sync_failed", "logged_out", "challenge")
+COMMANDS = ("ping", "schedule", "sync", "open", "fill_login", "fill_feedback", "brief")
+ID_RX = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+KEY_RX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,39}$")
 PAGE_TYPES = ("attendance", "home", "courses", "results", "timetable", "assignments", "unknown")
 LIMITS = {"tables": 40, "rows": 400, "cells": 40, "cell": 500, "list": 200, "notices": 100, "events": 300, "title": 200}
 CTRL_RX = re.compile(r"[\x00-\x08\x0b-\x1f\x7f​-‏‪-‮⁦-⁩]")
@@ -63,19 +73,79 @@ def check_url(url: str) -> str:
     return f"https://{parts.hostname.lower()}{parts.path}"          # no query or fragment kept
 
 
+def _data(v, depth: int = 0, key: str = "", secrets: bool = True):
+    """Small, bounded JSON (command results and arguments): no deep nesting, capped strings and lists."""
+    if v is None or isinstance(v, bool) or (isinstance(v, (int, float)) and abs(v) < 1e15):
+        return v
+    if isinstance(v, str):
+        v = CTRL_RX.sub("", v)[:20000 if key in ("text", "brief") else 500]
+        return REMOVED if secrets and SECRETISH.search(v) else v
+    if depth >= 3:
+        raise Invalid("data nested too deep")
+    if isinstance(v, list):
+        return [_data(x, depth + 1, key, secrets) for x in _list(v, 60, "items")]
+    if isinstance(v, dict):
+        if len(v) > 40 or not all(isinstance(k, str) and KEY_RX.match(k) for k in v):
+            raise Invalid("bad data keys")
+        return {k: _data(x, depth + 1, k, secrets) for k, x in v.items()}
+    raise Invalid("data must be plain JSON")
+
+
+def _rid(msg: dict, out: dict) -> dict:
+    if "rid" in msg:
+        if not isinstance(msg["rid"], str) or not ID_RX.match(msg["rid"]):
+            raise Invalid("bad request id")
+        out["rid"] = msg["rid"]
+    return out
+
+
+def validate_cmd(cmd) -> dict:
+    """A command Friday sends to the extension (checked again by the host before it goes out)."""
+    _only(cmd, {"v", "kind", "id", "cmd", "args"}, "command")
+    if cmd.get("v") != 1 or cmd.get("kind") != "cmd" or cmd.get("cmd") not in COMMANDS:
+        raise Invalid("unknown command")
+    if not isinstance(cmd.get("id"), str) or not ID_RX.match(cmd["id"]):
+        raise Invalid("bad command id")
+    args = cmd.get("args") or {}
+    if not isinstance(args, dict):
+        raise Invalid("command arguments must be an object")
+    path = args.get("path")
+    if path is not None and (not isinstance(path, str) or not re.fullmatch(r"/[A-Za-z0-9/_\-.?=&%]{0,200}", path)
+                             or path.startswith("//")):
+        raise Invalid("a command may only name a path on Amizone")
+    return {"v": 1, "kind": "cmd", "id": cmd["id"], "cmd": cmd["cmd"], "args": _data(args, secrets=False)}
+
+
 def validate(msg) -> dict:
     """The cleaned message, or Invalid."""
-    _only(msg, {"v", "kind", "page_type", "url", "title", "captured_at", "tables", "lists", "notices", "events"},
-          "message")
+    _only(msg, {"v", "kind", "page_type", "url", "title", "captured_at", "tables", "lists", "notices", "events", "rid",
+                "version", "id", "ok", "error", "data", "event", "detail"}, "message")
     if msg.get("v") != 1:
         raise Invalid("unsupported message version")
     kind = msg.get("kind")
     if kind not in KINDS:
         raise Invalid("unknown message kind")
-    if kind != "page":
-        if set(msg) - {"v", "kind"}:
-            raise Invalid(f"a {kind} message carries no data")
-        return {"v": 1, "kind": kind}
+    fields = {"page": {"page_type", "url", "title", "captured_at", "tables", "lists", "notices", "events"},
+              "hello": {"version"}, "result": {"id", "ok", "error", "data"}, "event": {"event", "detail"}}
+    extra = set(msg) - {"v", "kind", "rid"} - fields.get(kind, set())
+    if extra:
+        raise Invalid(f"a {kind} message can't carry: {', '.join(sorted(extra))[:100]}")
+    if kind in ("status", "ping"):
+        return _rid(msg, {"v": 1, "kind": kind})
+    if kind == "hello":
+        return _rid(msg, {"v": 1, "kind": "hello", "version": _s(msg.get("version", ""), 20, "version")})
+    if kind == "result":
+        if not isinstance(msg.get("id"), str) or not ID_RX.match(msg["id"]) or not isinstance(msg.get("ok"), bool):
+            raise Invalid("a result needs its command id and ok")
+        data = msg.get("data") or {}
+        if not isinstance(data, dict):
+            raise Invalid("result data must be an object")
+        return _rid(msg, {"v": 1, "kind": "result", "id": msg["id"], "ok": msg["ok"],
+                          "error": _s(msg.get("error", ""), 300, "error"), "data": _data(data)})
+    if kind == "event":
+        if msg.get("event") not in EVENTS:
+            raise Invalid("unknown event")
+        return _rid(msg, {"v": 1, "kind": "event", "event": msg["event"], "detail": _s(msg.get("detail", ""), 300, "detail")})
     if msg.get("page_type") not in PAGE_TYPES:
         raise Invalid("unknown page type")
     url = msg.get("url")
@@ -107,4 +177,4 @@ def validate(msg) -> dict:
     for e in _list(msg.get("events", []), LIMITS["events"], "events"):
         _only(e, {"day", "time", "text"}, "event")
         out["events"].append({k: _s(e.get(k, ""), 200, f"event {k}") for k in ("day", "time", "text")})
-    return out
+    return _rid(msg, out)

@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><title>Faculty Feedback - Amizone</title></head><body>
+<!-- Sample made for Friday's tests (not a copy of the real page): two pending faculty feedback forms. -->
+<div id="Div_Partial">
+ <form class="feedback" id="fb1" data-faculty="Dr. Asha Verma">
+  <h4>Dr. Asha Verma (CSE207)</h4>
+  <p>Clarity of teaching</p>
+  <label><input type="radio" name="fb1_q1" value="5">Excellent</label><label><input type="radio" name="fb1_q1" value="4">Very Good</label>
+  <label><input type="radio" name="fb1_q1" value="3">Good</label><label><input type="radio" name="fb1_q1" value="2">Average</label>
+  <label><input type="radio" name="fb1_q1" value="1">Poor</label>
+  <p>Punctuality</p>
+  <label><input type="radio" name="fb1_q2" value="5">Excellent</label><label><input type="radio" name="fb1_q2" value="4">Very Good</label>
+  <label><input type="radio" name="fb1_q2" value="3">Good</label><label><input type="radio" name="fb1_q2" value="2">Average</label>
+  <label><input type="radio" name="fb1_q2" value="1">Poor</label>
+  <textarea name="fb1_comment"></textarea>
+  <button type="submit">Submit</button>
+ </form>
+ <form class="feedback" id="fb2">
+  <h4>Prof. Rohan Gupta (MATH242)</h4>
+  <select name="fb2_q1"><option value="">Choose</option><option value="5">Excellent</option><option value="4">Very Good</option>
+   <option value="3">Good</option><option value="2">Average</option><option value="1">Poor</option></select>
+  <textarea name="fb2_comment"></textarea>
+  <input type="submit" value="Submit">
+ </form>
+</div>
+<script>window.__submits = 0; for (const f of document.forms) f.addEventListener("submit", (e) => { window.__submits++; e.preventDefault(); });</script>
+</body></html>

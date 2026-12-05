@@ -60,6 +60,10 @@ def build(store: "Store", changes: list[dict], now: float | None = None, offsets
                              f"{c['code']} {c['item']}: {c.get('score')}/{c.get('max')}"))
         elif k == "new_notice":
             out.append(Alert(f"notice:{c['id']}", "info", "New Amizone notice", c.get("title", "")))
+        elif k == "attendance":                          # Phase 50: what changed in this course since the last sync
+            a = change_alert(store, c)
+            if a:
+                out.append(a)
     for a in store.assignments():
         due = parse_due(a.get("due", ""))
         if due is None or due <= now:
@@ -79,6 +83,25 @@ def build(store: "Store", changes: list[dict], now: float | None = None, offsets
         out.append(Alert(f"att:{c['code']}:{lv}", lv, f"Attendance {'danger' if lv == 'danger' else 'warning'}: "
                                                          f"{c['code']}", advice(c["code"], c["attended"], c["total"], thr)))
     return [a for a in out if store.once(a.key)]
+
+
+def change_alert(store: "Store", c: dict) -> Alert | None:
+    """'CSE207: marked absent in 1 class today. Now 26/37 = 70.3%. Attend the next 5 classes ...' (Phase 50)."""
+    a0, t0 = (int(x or 0) for x in c.get("before") or (0, 0))
+    a1, t1 = int(c.get("attended") or 0), int(c.get("total") or 0)
+    present, absent = max(0, a1 - a0), max(0, (t1 - t0) - (a1 - a0))
+    if not present and not absent:
+        return None
+    what = []
+    if absent:
+        what.append(f"marked absent in {absent} class{'es' if absent > 1 else ''}")
+    if present:
+        what.append(f"present in {present}")
+    row = store.course(c["code"]) or {}
+    thr = row.get("threshold") or 0.75
+    text = f"{c['code']}: {' and '.join(what)} since the last sync. Now " + advice(c["code"], a1, t1, thr).split(": ", 1)[1]
+    return Alert(f"attchg:{c['code']}:{a1}/{t1}", "warning" if absent else "info",
+                 f"{'Marked absent' if absent else 'Attendance'}: {c['code']}", text)
 
 
 def send(core: "Friday", alerts: list[Alert]) -> None:

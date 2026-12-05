@@ -21,6 +21,12 @@ function inboxRow(it) {
   const meta = el("span", "meta", (it.held ? "held · " : "") + (it.sub ? it.sub + " · " : "") +
     new Date(it.t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
   row.append(lead, body, meta);
+  const ACTIONS = { amizone_login: "/api/amizone/login" };             /* Phase 50: one button, a fixed list */
+  if (it.action && ACTIONS[it.action.do]) {
+    row.append(btn(it.action.label || "Open", async (e) => {
+      e.stopPropagation(); const r = await api(ACTIONS[it.action.do], {}); toast(r.text || r.error || "Done", !r.ok);
+    }, "quiet"));
+  }
   if (it.kind === "mail") { row.style.cursor = "pointer"; row.title = "Open in Mail"; row.onclick = () => show("mail"); }
   return row;
 }

@@ -30,6 +30,10 @@ class CoreOps:
             return learn.save_from_last(self, arg)
         if cmd in ("brain", "mode"):
             return self.switch_mode(arg)
+        if cmd == "demo":                                        # Phase 51: the narrated tour (dry run by voice)
+            from friday import demo
+            panel = self.services.get("panel")
+            return demo.start(self, send=False, open_panel=(lambda tab: panel.open(user=True, tab=tab)) if panel else None)
         if cmd == "profile":                                     # Phase 48: power profiles (the user only)
             from friday import profiles
             return profiles.switch(self, arg)
@@ -88,10 +92,6 @@ class CoreOps:
         if self.services["vault"].has("amizone_username"):     # Phase 27: due reminders + sync every few hours
             from friday.amizone.sync import get
             get(self).tick()
-
-    def _gmail_reminders(self) -> None:
-        from friday.gmail import reminders
-        reminders.check(self)
 
     def enqueue(self, task: Task) -> None:
         """Queue a task Friday started itself (schedules, daily routines); no user message echoed."""

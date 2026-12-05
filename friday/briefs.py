@@ -40,13 +40,13 @@ def amizone_part(core: "Friday", evening: bool, now: float | None = None) -> lis
     return out
 
 
-def build(core: "Friday", evening: bool = False) -> str:
+def build(core: "Friday", evening: bool = False, now: float | None = None) -> str:
     from friday.features import desk
     hello = "Good evening." if evening else "Good morning."
     base = desk.briefing(core).replace("Good morning.", hello)
     base = base.replace(" For Amizone, say 'check Amizone' (it also syncs by itself every few hours).", "")
     try:
-        extra = amizone_part(core, evening)
+        extra = amizone_part(core, evening, now)
     except Exception:  # noqa: BLE001 — Amizone not set up yet: the rest of the brief still goes out
         extra = []
     return " ".join([base] + extra)
@@ -65,7 +65,7 @@ def tick(core: "Friday", now: datetime | None = None) -> str:
             continue
         done[which] = today
         core.state.set("briefs_done", done)
-        text = build(core, evening=which == "evening")
+        text = build(core, evening=which == "evening", now=now.timestamp())
         core.state.set("briefing_text", text)
         core.system_note(f"Friday {which} brief", text, important=True, kind="briefing")
         voice = core.services.get("voice")

@@ -111,7 +111,29 @@ class OrbBehaviour:
             self._rec_dot = bool(on)
             self._post()
 
+    # ---- Phase 51: a mic dot (top left) while the wake word / clap listener has the microphone open ----------------
+    _mic_dot = False
+
+    def set_mic_dot(self, on: bool) -> None:
+        if bool(on) != self._mic_dot:
+            self._mic_dot = bool(on)
+            self._post()
+
+    def mic_overlay(self, img):
+        if not self._mic_dot:
+            return img
+        from PIL import Image, ImageDraw
+        s = img.size[0]
+        over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        r = max(3, s // 14)
+        x = y = max(1, s // 30)
+        d = ImageDraw.Draw(over)
+        d.ellipse((x - 1, y - 1, x + 2 * r + 1, y + 2 * r + 1), fill=(255, 255, 255, 220))
+        d.ellipse((x, y, x + 2 * r, y + 2 * r), fill=(40, 140, 255, 255))
+        return Image.alpha_composite(img, over)
+
     def rec_overlay(self, img):
+        img = self.mic_overlay(img)
         if not self._rec_dot:
             return img
         from PIL import Image, ImageDraw

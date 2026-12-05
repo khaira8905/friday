@@ -77,7 +77,7 @@ async function loadSettings() {
     const r = await api("/api/gmail/add", { label: lab.value.trim() });
     toast(r.ok ? "The setup window opened: sign in there, then restart Friday" : r.error, !r.ok);
   }, "primary"));
-  box.append(look, orbc, voice, await skillsCard(), await heartbeatCard(), await screenMemoryCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)));   // Phase 30
+  box.append(look, orbc, voice, await skillsCard(), await heartbeatCard(), await screenMemoryCard(), keys, br, start, trust, conn, mail, ...(await moreSettings(p)), ...(await r10Cards(p)));   // Phase 30, Phase 51
 }
 addTab("general", "General", "", loadSettings);
 addTab("settings", "Settings", "");

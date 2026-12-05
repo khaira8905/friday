@@ -52,7 +52,9 @@ class ClapDetector:
                 self.bg = 0.95 * self.bg + 0.05 * rms                       # follow the room's background level
             if onset:
                 self.onsets = [o for o in self.onsets if ft - o <= self.gap[1] + 0.3] + [ft]
-            if self.onsets and ft - self.onsets[-1] >= 0.3:                 # quiet long enough after the last clap
+            waited = ft - self.onsets[-1] if self.onsets else 0.0
+            settle = max(0.3, 1.2 * (self.onsets[-1] - self.onsets[-2])) if len(self.onsets) >= 2 else self.gap[1]
+            if self.onsets and waited > settle:          # a pair, then quiet for a bit longer than its own gap
                 if len(self.onsets) == 2 and self.gap[0] <= self.onsets[1] - self.onsets[0] <= self.gap[1] \
                         and ft - self.last_fire >= self.cooldown:
                     fired, self.last_fire = True, ft

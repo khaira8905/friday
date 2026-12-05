@@ -46,6 +46,7 @@ _CONTROL = [
     ("profile", re.compile(r"(?:(?:switch|change|go|set)(?: the)?(?: power)?(?: profile)?(?: to| into)? )?"
                            r"(eco|balanced|performance|battery saver)(?: power)?(?: mode| profile)?(?: on| karo| kar do)?|"
                            r"power profile (auto|eco|balanced|performance)|/profile (auto|eco|balanced|performance)")),
+    ("demo", re.compile(r"(?:start |run |begin )?(?:the )?demo(?: mode)?|demo (?:mode )?(?:chalao|start karo|dikhao)")),
     ("quiet", re.compile(r"((?:start |turn on |enable |go into |begin )?(?:do not disturb|dnd|focus|study|sleep)"
                          r"(?: mode| session)?(?: for \d+(?:\.\d+)? ?(?:m|min|mins|minutes?|h|hr|hrs|hours?))?|"
                          r"(?:stop|end|turn off|disable|exit|cancel) (?:do not disturb|dnd|focus|study|sleep|quiet)"

@@ -33,18 +33,23 @@ def page(core):
 
 
 def test_renders_all_tabs_without_errors(page):
+    # Phase 47: five screens in the sidebar; everything else is a searchable section inside Settings.
     labels = page.locator("#tabs button .lbl").all_inner_texts()
-    assert labels == ["Home", "Chat", "Approvals", "Mode", "Mail", "Messages", "Files", "Memory", "Routines", "Logs",
-                      "Amizone", "Focus", "History", "Notifications", "Design", "Settings", "Permissions", "Ask guardian"]
+    assert labels == ["Home", "Chat", "Inbox", "Amizone", "Settings"]
     for i in range(len(labels)):
         page.locator("#tabs button").nth(i).click()
         page.wait_for_timeout(120)
+    sections = page.locator("#settings-sections button")
+    assert sections.count() >= 15
+    for i in range(sections.count()):
+        page.locator("#settings-sections button").nth(i).click()
+        page.wait_for_timeout(80)
     assert not page.errors, page.errors
 
 
 def test_keyboard_tabs_and_command_palette(page):
     page.keyboard.press("Alt+4")
-    assert page.locator("#v-mode").is_visible()
+    assert page.locator("#v-amizone").is_visible()
     page.keyboard.press("Control+k")
     assert page.locator("#palette").is_visible()
     page.keyboard.type("memory")
@@ -75,7 +80,7 @@ def test_approval_card_approve_from_panel(page, core):
     target = core.paths.fridaydata / "from-panel.txt"
     t, out = call_async(core, "write_file", path=str(target), content="hi")
     page.wait_for_selector(".approval")
-    assert page.locator("#v-approvals").is_visible()             # jumps to Approvals when one arrives
+    assert page.locator("#v-inbox").is_visible()                 # jumps to the Inbox when one arrives
     assert "from-panel.txt" in page.locator(".approval").inner_text()
     page.locator(".approval button", has_text="Approve").click()
     t.join(5)
@@ -83,7 +88,7 @@ def test_approval_card_approve_from_panel(page, core):
 
 
 def test_mode_switch_and_budget_slider(page, core):
-    page.keyboard.press("Alt+4")
+    page.evaluate("show('mode')")                                 # Settings > Models & usage
     page.wait_for_selector("#modes button")
     page.locator("#modes button", has_text="Offline").click()
     end = time.time() + 5                     # poll: a fixed 400 ms wait failed when the PC was busy
@@ -97,7 +102,7 @@ def test_mode_switch_and_budget_slider(page, core):
 
 
 def test_contacts_editor_saves(page, core):
-    page.keyboard.press("Alt+6")
+    page.evaluate("show('messages')")                             # Settings > Contacts
     page.locator("#contact-add").click()
     page.locator("#contacts .grid-form input").nth(0).fill("Ansh Mehta")
     page.locator("#contacts .grid-form input").nth(4).fill("ansh@example.com")

@@ -22,9 +22,9 @@ def test_every_full_theme_sets_every_token_and_passes_aa():
 
 
 def test_contrast_warnings_and_validation():
-    bad = dict(design.FULL["paper"]["tokens"], text="#eeeeee", muted="#f0f0f0")
+    bad = dict(design.FULL["paper"]["tokens"], text="#eeeeee", text2="#f0f0f0")     # Phase 47 token names
     msgs = design.problems(bad)
-    assert any("text on bg" in m for m in msgs) and any("muted" in m for m in msgs)
+    assert any("text on bg" in m for m in msgs) and any("text2" in m for m in msgs)
     with pytest.raises(ValueError):
         design.clean_theme({"tokens": {"bg": "red"}})
     t = design.clean_theme({"label": "x" * 99, "mode": "light", "tokens": design.FULL["sage"]["tokens"]})
@@ -67,11 +67,14 @@ def test_saved_themes_save_duplicate_rename_delete(core):
 
 
 def test_design_settings_clamp_and_choices(core):
-    prefs.set_pref(core, "design.settings", {"radius": 99, "base_size": 5, "density": "roomy", "glass": 0,
-                                             "font_text": "Georgia"})
+    # Phase 47: DESIGN.md allows only font, size step (13-16), density (compact/comfortable) and motion; the older
+    # keys (radius, glass, background) are dropped, not errors, so saved settings from before still load.
+    prefs.set_pref(core, "design.settings", {"radius": 99, "base_size": 5, "density": "compact", "glass": 0,
+                                             "font_text": "Georgia", "reduce_motion": 1})
     s = design.settings(core.settings.get)
-    assert s["radius"] == 24 and s["base_size"] == 11.0 and s["density"] == "roomy" and s["glass"] is False
-    for bad in ({"density": "huge"}, {"font_text": "<script>"}, {"background": "video"}):
+    assert s["base_size"] == 13.0 and s["density"] == "compact" and s["font_text"] == "Georgia"
+    assert s["reduce_motion"] is True and "radius" not in s and "glass" not in s
+    for bad in ({"density": "roomy"}, {"font_text": "<script>"}):
         with pytest.raises(ValueError):
             prefs.set_pref(core, "design.settings", bad)
     assert "Segoe UI" in fonts(core, {})["fonts"]
@@ -81,7 +84,7 @@ def test_light_theme_and_design_tab_render(core):
     from playwright.sync_api import sync_playwright
     from friday import server
     prefs.set_pref(core, "ui.theme", "cream")
-    prefs.set_pref(core, "design.settings", {"radius": 12, "background": "dots"})
+    prefs.set_pref(core, "design.settings", {"density": "compact"})
     httpd = server.start(core)
     try:
         with sync_playwright() as p:
@@ -93,10 +96,9 @@ def test_light_theme_and_design_tab_render(core):
             pg.wait_for_selector("#tabs button")
             pg.wait_for_timeout(1500)
             css = pg.evaluate("[getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),"
-                              " document.documentElement.dataset.mode, document.documentElement.dataset.shape,"
-                              " document.body.dataset.bg]")
-            assert css == ["#f7f1e6", "light", "round", "dots"]
-            pg.locator("#tabs button", has_text="Design").click()
+                              " document.documentElement.dataset.mode, document.documentElement.dataset.density]")
+            assert css == [design.FULL["cream"]["tokens"]["bg"], "light", "compact"]
+            pg.evaluate("show('design')")                                 # Phase 47: a section inside Settings
             pg.wait_for_selector(".token-grid")
             assert pg.locator(".token").count() == len(design.TOKENS)
             pg.wait_for_timeout(600)

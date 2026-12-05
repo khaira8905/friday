@@ -58,6 +58,9 @@ def test_cursor_reaction_can_be_turned_off(monkeypatch):
 
 
 def test_panel_effects_and_reduce_motion(core):
+    # Phase 47 (DESIGN.md): the only panel motion left is a screen arriving (fade + 4 px rise); the Phase 34 hover
+    # tilt, magnetic buttons, spotlight and ripples were removed because they report nothing. Reduce motion (Windows
+    # or Appearance) turns the arrival off too.
     from playwright.sync_api import sync_playwright
     from friday import prefs, server
     httpd = server.start(core)
@@ -69,29 +72,19 @@ def test_panel_effects_and_reduce_motion(core):
             pg.on("pageerror", lambda e: errors.append(str(e)))
             open_panel(pg, core)
             pg.wait_for_selector("#tabs button")
-            pg.locator("#tabs button", has_text="Focus").click()
-            pg.wait_for_selector("#focus-body .card")
-            card = pg.locator("#focus-body .card").first
-            box = card.bounding_box()
-            pg.mouse.move(box["x"] + box["width"] * 0.8, box["y"] + 20)
-            pg.wait_for_timeout(200)
-            assert "lit" in card.get_attribute("class") and card.evaluate("e => e.style.getPropertyValue('--mx')")
-            btn = pg.locator("#focus-body button.primary").first
-            bb = btn.bounding_box()
-            pg.mouse.move(bb["x"] + bb["width"] - 14, bb["y"] + bb["height"] / 2 - 3)   # inside the pill, off-centre
-            pg.wait_for_timeout(150)
-            assert "translate" in (btn.evaluate("e => e.style.transform") or "")    # magnetic lean
-            btn.evaluate("e => e.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: 5, clientY: 5}))")
-            assert btn.locator(".ripple").count() == 1
-            assert pg.locator(".tab-glider").count() == 1
-            assert "translateY" in pg.locator(".tab-glider").evaluate("e => e.style.transform")
-            # reduce-motion from the design editor: no spotlight
+            pg.locator("#tabs button", has_text="Inbox").click()
+            pg.wait_for_timeout(100)
+            assert "enter" in (pg.locator("#v-inbox").get_attribute("class") or "")
+            assert pg.locator(".ripple, .tab-glider").count() == 0
             prefs.set_pref(core, "design.settings", {"reduce_motion": True})
-            pg.wait_for_timeout(1500)
-            card.evaluate("e => e.classList.remove('lit')")
-            pg.mouse.move(box["x"] + 10, box["y"] + 10)
-            pg.wait_for_timeout(200)
-            assert "lit" not in card.get_attribute("class")
+            for _ in range(30):
+                if pg.locator("html").get_attribute("data-motion") == "reduce":
+                    break
+                pg.wait_for_timeout(100)
+            pg.evaluate("document.getElementById('v-home').classList.remove('enter')")
+            pg.locator("#tabs button", has_text="Home").click()
+            pg.wait_for_timeout(100)
+            assert "enter" not in (pg.locator("#v-home").get_attribute("class") or "")
             assert not errors, errors
             b.close()
     finally:

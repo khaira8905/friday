@@ -134,7 +134,9 @@ def test_widget_layout_validates(core):
         prefs.set_pref(core, "home.widgets", "clock")
 
 
-def test_home_widgets_render_edit_and_drag(core):
+def test_home_shows_one_priority_then_quiet_sections(core):
+    # Phase 47 replaced the Phase 35 widget grid (DESIGN.md bans identical card grids): Home has one priority hero,
+    # then plain sections. The saved widget layout pref still validates so older state.json files load.
     from playwright.sync_api import sync_playwright
     from friday import server
     httpd = server.start(core)
@@ -147,13 +149,11 @@ def test_home_widgets_render_edit_and_drag(core):
             open_panel(pg, core)
             pg.wait_for_selector("#tabs button")
             pg.locator("#tabs button", has_text="Home").click()
-            pg.wait_for_selector("#widgets .widget")
-            assert pg.locator("#widgets .widget").count() == 3      # Round 9b defaults
-            pg.locator("#widgets button", has_text="Edit widgets").click()
-            pg.locator("#widgets .widget").first.locator("button", has_text="×").click()
-            pg.wait_for_timeout(600)
-            assert len(core.settings.get("home.widgets")) == 2
+            pg.wait_for_selector("#home-hero h2")
+            assert pg.locator("#home-hero h2").count() == 1 and pg.locator("#widgets").count() == 0
+            assert pg.locator("#v-home section.block").count() >= 5
             assert not errors, errors
             b.close()
     finally:
         httpd.shutdown()
+    assert prefs.ALLOWED["home.widgets"]([{"id": "clock", "w": 9}]) == [{"id": "clock", "w": 3, "h": 1}]

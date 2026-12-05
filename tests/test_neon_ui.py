@@ -54,11 +54,13 @@ def wait_attr(pg, sel, attr, value, ms=4000):
     return pg.locator(sel).get_attribute(attr) == value
 
 
-def test_neon_theme_is_aa_and_has_three_accents():
+def test_neon_theme_is_aa_and_has_one_accent():
+    # Phase 47 (DESIGN.md): every theme is neutral greys plus ONE accent; the old second and third accents and the
+    # aurora background are gone (accent2/accent3 stay as names for older code, equal to the accent).
     assert design.problems(design.FULL["neon"]["tokens"]) == []
     p = themes.palette("neon")
-    assert p["accent3"] == "#2ee6d6" and p["accent2"] == "#8b4dff" and p["mode"] == "dark"
-    assert design.DEFAULT_SETTINGS["background"] == "aurora" and "aurora" in design.CHOICES["background"]
+    assert p["accent2"] == p["accent3"] == p["accent"] and p["mode"] == "dark"
+    assert "background" not in design.DEFAULT_SETTINGS
 
 
 def test_live_route_reports_levels_only(core):
@@ -77,10 +79,12 @@ def test_read_aloud_route(core):
     assert live.say(core, {"text": "hello there"})["ok"] and v.said == ["hello there"]
 
 
-def test_fonts_are_bundled_and_served():
+def test_panel_uses_windows_system_fonts():
+    # Phase 47: Segoe UI Variable (text) and Cascadia Code (numbers) ship with Windows 11, so nothing is bundled.
     from friday import ui_assets
-    for name in ("fonts/bricolage.woff2", "fonts/onest.woff2"):
-        assert ui_assets.asset(name)[:4] == b"wOF2"
+    assert ui_assets.asset("fonts/onest.woff2") is None
+    css = ui_assets.asset("style.css").decode("utf-8")
+    assert '"Segoe UI Variable Text"' in css and "@font-face" not in css
 
 
 def test_state_motion_and_approvals_pulse(page, core):
@@ -89,7 +93,7 @@ def test_state_motion_and_approvals_pulse(page, core):
     assert wait_attr(page, "body", "data-state", "idle")
     core.current = Task(text="find papers")
     assert wait_attr(page, "body", "data-state", "thinking")
-    assert page.evaluate("getComputedStyle(document.querySelector('#top'), '::after').animationName") == "shimmer"
+    assert page.evaluate("getComputedStyle(document.querySelector('#top'), '::after').animationName") == "sweep"
     core.current = None
     v = core.services["voice"] = FakeVoice()
     v.speaking = True
@@ -99,9 +103,11 @@ def test_state_motion_and_approvals_pulse(page, core):
     assert float(page.locator("#wave i").last.evaluate("e => e.style.getPropertyValue('--h')") or 0) > 0.5
     v.speaking = False
     t, _ = call_async(core, "schedule_add", name="drive_check", when="every day at 08:00", task="remind me")
-    page.wait_for_selector("#tab-approvals.waiting")
+    page.wait_for_selector("#tab-inbox.waiting")                    # Phase 47: approvals live in the Inbox
     assert wait_attr(page, "body", "data-state", "attention")
-    assert page.locator("#home-ask .card").count() == 1
+    page.evaluate("show('home')")
+    page.wait_for_selector("#home-hero .kicker")
+    assert "Needs your OK" in page.locator("#home-hero").inner_text()  # Home's one priority is the approval
     core.broker.resolve(core.broker.list()[0]["id"], "reject", None)
     t.join(5)
     assert not page.errors, page.errors
@@ -114,8 +120,10 @@ def test_streaming_cursor_and_steps_slide_in(page, core):
     core.add_step("list_contacts", "auto", "1 found")
     core.emit("partial", task=core.current.id, text="I've drafted")
     page.wait_for_selector(".msg.streaming")
-    assert page.evaluate("getComputedStyle(document.querySelector('.msg.streaming'), '::after').animationName") == "blink"
-    page.wait_for_selector("#steps li")
+    assert page.evaluate("getComputedStyle(document.querySelector('.msg.streaming'), '::after').animationName") == "caret"
+    page.wait_for_selector("#steps li", state="attached")          # Phase 47: steps are one collapsed line
+    assert "1 tool" in page.locator("#tl-head").inner_text()
+    page.locator("#tl-toggle").click()
     page.locator("#steps li").first.evaluate("e => e.dataset.mark = 'first'")
     core.add_step("gmail_draft", "auto", "ready")
     page.wait_for_selector("#steps li >> nth=1")
@@ -141,8 +149,9 @@ def test_empty_states_have_a_next_step(page, core):
     page.wait_for_selector(".chat-empty")
     page.locator(".chat-empty .chips button").first.click()
     assert page.locator("#input").input_value()                      # the suggestion is in the composer
-    page.locator("#tab-approvals").click()
-    assert page.locator("#approvals .empty button").inner_text() == "Back to chat"
+    page.locator("#tab-inbox").click()
+    page.locator("#inbox-filters button", has_text="Needs you").click()
+    assert page.locator("#inbox-list .empty button").inner_text() == "Back to chat"
 
 
 def test_first_run_onboarding(page, core):

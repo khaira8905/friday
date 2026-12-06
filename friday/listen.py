@@ -143,7 +143,7 @@ class Listener:
             self.core.emit("mic_listening", on=on)
 
     def _run(self) -> None:
-        import sounddevice as sd
+        from friday import audio
         try:
             while not self.stop_ev.is_set():
                 if self.blocked():
@@ -152,7 +152,8 @@ class Listener:
                     continue
                 wake, clap = self.wants()
                 model = self._load() if wake else None
-                with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK) as stream:
+                stream = audio.open_input(samplerate=RATE, channels=1, dtype="int16", blocksize=CHUNK)
+                try:
                     self._set(True)
                     checked = time.monotonic()
                     while not self.stop_ev.is_set():
@@ -171,6 +172,8 @@ class Listener:
                             checked = now
                             if self.blocked() or self.wants() != (wake, clap):
                                 break
+                finally:
+                    audio.close(stream)
                 self._set(False)
                 self.stop_ev.wait(1.5)
         except Exception as e:  # noqa: BLE001 — no microphone, a driver hiccup: stop quietly, log it

@@ -59,10 +59,8 @@ class BargeDetector:
 
 
 def _sd_out(sr: int):
-    import sounddevice as sd
-    out = sd.OutputStream(samplerate=sr, channels=1, dtype="float32")
-    out.start()
-    return out
+    from friday import audio                   # 2026-12-06: streams open/close one at a time (PortAudio crash fix)
+    return audio.open_output(sr)
 
 
 def voice_args(core: "Friday", text: str, opts: dict | None = None) -> dict:
@@ -251,13 +249,9 @@ class Speaker:
                 self.core.emit("speech_word")                          # the orb pulses while Friday talks
 
     def _close(self, out) -> None:
+        from friday import audio
         for s in (out, self._monitor):
-            try:
-                if s is not None:
-                    s.stop()
-                    s.close()
-            except Exception:  # noqa: BLE001
-                pass
+            audio.close(s)
         self._monitor = None
         return None
 
@@ -270,10 +264,9 @@ class Speaker:
             if self.speaking and det.feed(float(np.sqrt(np.mean(indata[:, 0] ** 2)))):
                 threading.Thread(target=self.stop, args=("voice",), daemon=True).start()
         try:
-            import sounddevice as sd
-            self._monitor = sd.InputStream(samplerate=16000, channels=1, dtype="float32", blocksize=800,
-                                           callback=on_audio)
-            self._monitor.start()
+            from friday import audio
+            self._monitor = audio.open_input(samplerate=16000, channels=1, dtype="float32", blocksize=800,
+                                             callback=on_audio)
         except Exception:  # noqa: BLE001 — no microphone: the hotkey still stops speech
             self._monitor = None
 

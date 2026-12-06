@@ -38,6 +38,7 @@ class Voice:
         self._chunks: list[np.ndarray] = []
         self._stream = None
         self._lock = threading.Lock()
+        self._stop_lock = threading.Lock()
         self._heard_speech_at = 0.0
         self._quiet_since = 0.0
         self._started = 0.0
@@ -99,7 +100,7 @@ class Voice:
             self.start()
 
     def start(self) -> None:
-        import sounddevice as sd
+        from friday import audio
         if self.recording:
             return
         self.speaker.stop("hotkey")                       # barge-in: the hotkey silences Friday, then listens
@@ -108,8 +109,7 @@ class Voice:
         self._heard_speech_at = 0.0
         self._quiet_since = 0.0
         try:
-            self._stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", callback=self._on_audio)
-            self._stream.start()
+            self._stream = audio.open_input(samplerate=RATE, channels=1, dtype="float32", callback=self._on_audio)
         except Exception as e:  # noqa: BLE001 — no microphone, or it is busy
             self.core.notify("Friday", f"Microphone not available: {e}")
             return
@@ -142,15 +142,13 @@ class Voice:
                 self.stop()
 
     def stop(self) -> None:
-        if not self.recording:
-            return
-        self.recording = False
-        try:
-            self._stream.stop()
-            self._stream.close()
-        except Exception:  # noqa: BLE001
-            pass
-        self._stream = None
+        with self._stop_lock:                     # 2026-12-06: the silence timer and the hotkey could both get here
+            if not self.recording:
+                return
+            self.recording = False
+            stream, self._stream = self._stream, None
+        from friday import audio
+        audio.close(stream)
         self.core.emit("state")
         audio = np.concatenate(self._chunks) if self._chunks else np.zeros(0, dtype=np.float32)
         self._chunks = []

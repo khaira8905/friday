@@ -81,11 +81,12 @@ class OllamaBrain:
     def model_for(self, task: "Task") -> str:
         """Routed requests and anything on battery use Local: eco (~1B, context 2048) unless the user turned that
         off (`local.eco_on_battery`); otherwise the model the user picked."""
-        from friday import modes, profiles
+        from friday import modes, profiles, routing
+        eco = modes.eco_model(self.core)
         if task.flags.get("routed"):
-            return modes.eco_model(self.core)
-        if profiles.on_battery() and self.core.settings.get("local.eco_on_battery", True):
-            return modes.eco_model(self.core)
+            return eco
+        if profiles.on_battery() and self.core.settings.get("local.eco_on_battery", True) and routing.installed(eco):
+            return eco                                   # (not downloaded yet: the user's own model, as before)
         return str(self.core.settings.get("local.model", DEFAULT_MODEL))
 
     @property

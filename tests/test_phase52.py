@@ -104,3 +104,9 @@ def test_routine_by_voice_is_previewed_then_saved(core):
     t.join(10)
     saved = core.schedules.load()
     assert len(saved) == 1 and saved[0]["task"] == "check amizone" and "friday" in saved[0]["when"]
+
+
+def test_a_message_body_is_never_split_into_steps():
+    # bug found 2026-12-06: "...saying go home then open the door" became two plan steps
+    assert plans.split("send Ansh a message saying go home then open the door") == []
+    assert plans.split('tell mum "I am late" then lock the screen') == []

@@ -260,9 +260,9 @@ def main() -> int:
     core.on("tick", lambda **_: briefs.tick(core))   # Phase 51: morning and evening brief
     core.on("tick", lambda **_: planner.tick(core))  # Phase 51: study block reminders
     voice = core.services.get("voice")
+    core.on("mic_listening", lambda on: orb.set_mic_dot(on))     # registered before the listener can start
     listen.install(core, on_wake=lambda: voice and not voice.recording and voice.toggle(),   # Phase 51 (both off
                    on_clap=lambda: workspace.open_workspace(core, open_panel=lambda: panel.open(user=True)))  # by default)
-    core.on("mic_listening", lambda on: orb.set_mic_dot(on))
     core.emit("started")
     from friday import perf                       # Phase 48: thread names for `friday.doctor --perf`
     perf.write_threads(core.paths.run_dir)

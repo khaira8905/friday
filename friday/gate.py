@@ -75,6 +75,10 @@ class Gate:
 
         tier = policy.tool_tier(name)
         if tier == "never":
+            if _pending(core, name):                       # Round 10: a new tool still waiting for the user's PIN
+                return finish("denied", tier, f"'{name}' needs a permission you haven't applied yet. Run "
+                              r".venv\Scripts\python scripts\apply_policy_pending.py (it shows the lines and asks "
+                              "for your PIN).", False)
             return finish("denied", tier, f"Denied: '{name}' is never allowed by policy.", False)
 
         gemini = origin.startswith("brain:gemini")
@@ -183,6 +187,7 @@ class Gate:
 NETWORK_ERRORS = ("not reachable", "timed out", "timeout", "temporarily", "connection reset", "rate-limiting", "503")
 DEFAULT_TIMEOUT = 120.0
 SLOW_TOOLS = {"browser_open": 90.0, "browser_read": 60.0, "research_download": 150.0, "send_whatsapp": 120.0,
+              "amizone_sync": 300.0, "amizone_feedback_fill": 180.0, "amizone_draft": 240.0, "amizone_login_fill": 150.0,
               "run_routine": 3600.0, "request_handoff": 6 * 3600.0, "screen_ocr": 90.0}
 
 
@@ -220,6 +225,18 @@ def run_tool(core: "Friday", tool, name: str, args: dict):
             _time.sleep((1, 3)[attempt])
             continue
         raise err
+
+
+def _pending(core: "Friday", name: str) -> bool:
+    """Is this tool one of the new ones listed in config/policy_pending.yaml (and not in policy.yaml's never list)?"""
+    import yaml
+    never = set(((core.policy.raw.get("tiers") or {}).get("never")) or ())
+    try:
+        add = (yaml.safe_load((core.paths.root / "config" / "policy_pending.yaml").read_text(encoding="utf-8")) or {})
+        add = add.get("add") or {}
+    except (OSError, ValueError, AttributeError):
+        return False
+    return name not in never and any(name in (add.get(t) or {}) for t in ("auto", "confirm"))
 
 
 def _crash(core: "Friday", name: str, e: BaseException) -> str:

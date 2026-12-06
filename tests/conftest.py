@@ -38,6 +38,14 @@ class _MemoryKeyring(keyring.backend.KeyringBackend):
 
 
 @pytest.fixture(autouse=True)
+def plugged_in(monkeypatch):
+    """Round 10: tests behave as if the laptop is plugged in (auto = Balanced), whatever the real power state is.
+    Tests about battery behaviour set profiles.on_battery themselves."""
+    from friday import profiles
+    monkeypatch.setattr(profiles, "on_battery", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def fake_keyring():
     """Tests never touch the real Windows Credential Manager."""
     previous = keyring.get_keyring()

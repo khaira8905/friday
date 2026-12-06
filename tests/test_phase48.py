@@ -227,3 +227,10 @@ def test_power_route_and_tray_tooltip(core, monkeypatch):
     assert d["current"] == "eco" and d["profiles"]["performance"]["threads"] == 8 and d["orb_fps"] == 15
     assert route.power_set(core, {"profile": "balanced"})["ok"] and profiles.chosen(core) == "balanced"
     assert tooltip(core).startswith("Friday · Balanced") and len(tooltip(core)) <= 127
+
+
+def test_slow_amizone_tools_get_more_than_the_default_timeout():
+    # bug found 2026-12-06: the gate abandoned amizone_sync after 120 s while the extension may take 240 s
+    from friday.gate import DEFAULT_TIMEOUT, SLOW_TOOLS
+    for name in ("amizone_sync", "amizone_feedback_fill", "amizone_draft"):
+        assert SLOW_TOOLS[name] > DEFAULT_TIMEOUT

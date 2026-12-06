@@ -36,8 +36,10 @@ class Step:
 
 
 def split(text: str) -> list[str]:
-    if re.match(r"\s*(?:every|har)", text or "", re.I):        # "every Friday at 6, do X then Y" is a routine
+    if re.match(r"\s*(?:every|har)\b", text or "", re.I):        # "every Friday at 6, do X then Y" is a routine
         return []
+    if re.search(r"\b(?:saying|that says|with the text|text it|bolo ki|keh do)\b|[\"“”']", text or "", re.I):
+        return []                                         # a message body ("... saying go home then call me") stays whole
     parts = [p.strip(" ,.;") for p in SPLIT.split(text or "") if p.strip(" ,.;")]
     if len(parts) < 2 or not all(VERBS.match(p) for p in parts):
         return []

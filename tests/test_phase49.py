@@ -64,6 +64,7 @@ def test_eco_model_for_routed_tasks_and_on_battery_with_a_2048_context(core, mon
     assert local.model_for(Task(text="x")) == local.model == "granite4.1:3b"
     assert local.model_for(Task(text="x", flags={"routed": True})) == modes.eco_model(core) == "llama3.2:1b"
     monkeypatch.setattr(profiles, "on_battery", lambda: True)
+    monkeypatch.setattr(routing, "installed", lambda m: True)               # once llama3.2:1b is downloaded
     assert local.model_for(Task(text="x")) == "llama3.2:1b"
     local._tl.model = "llama3.2:1b"
     try:
@@ -82,3 +83,12 @@ def test_npu_is_off_until_turned_on_and_installed(core):
     ok, why = npu.status(core)
     assert not ok and "isn't downloaded" in why
     assert modes.current(core) == "claude"
+
+
+def test_local_mode_on_battery_keeps_your_model_until_eco_is_downloaded(core, monkeypatch):
+    # bug found 2026-12-06: on battery, Local mode switched to llama3.2:1b even though it isn't downloaded
+    monkeypatch.setattr(profiles, "on_battery", lambda: True)
+    monkeypatch.setattr(routing, "installed", lambda m: False)
+    assert core.brains["local"].model_for(Task(text="x")) == "granite4.1:3b"
+    monkeypatch.setattr(routing, "installed", lambda m: True)
+    assert core.brains["local"].model_for(Task(text="x")) == "llama3.2:1b"

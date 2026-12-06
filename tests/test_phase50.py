@@ -28,10 +28,19 @@ from apply_policy_pending import merge  # noqa: E402
 EXT_ID = "ijljgnokpoaognkhlldapkafooflikji"
 
 
+PENDING = ("amizone_login_fill", "amizone_feedback_fill", "amizone_draft")
+
+
+def without_pending(text: str) -> str:
+    """The policy as it was before config/policy_pending.yaml was applied (works whether or not the user applied it)."""
+    return "".join(ln for ln in text.splitlines(keepends=True) if not any(f"- {n} " in ln or ln.strip() == f"- {n}"
+                                                                         for n in PENDING))
+
+
 def use_pending_policy(core) -> None:
     """The test policy: today's policy.yaml plus config/policy_pending.yaml, merged exactly as the apply script does."""
     pending = yaml.safe_load((ROOT / "config" / "policy_pending.yaml").read_text(encoding="utf-8"))
-    new, _ = merge(core.paths.policy_file.read_text(encoding="utf-8"), pending)
+    new, _ = merge(without_pending(core.paths.policy_file.read_text(encoding="utf-8")), pending)
     core.paths.policy_file.write_text(new, encoding="utf-8")
     core.policy.reload()
 
@@ -164,6 +173,9 @@ def test_feedback_asks_first_then_stops_before_submit(core, live):
 
 
 def test_new_tools_are_denied_until_the_user_applies_the_pending_policy(core):
+    core.paths.policy_file.write_text(without_pending(core.paths.policy_file.read_text(encoding="utf-8")),
+                                      encoding="utf-8")
+    core.policy.reload()
     for name in ("amizone_login_fill", "amizone_feedback_fill", "amizone_draft"):
         r = core.gate.call(name, {"id": "x"} if name == "amizone_draft" else {}, origin="user")
         assert not r["ok"] and "Denied" in text(r), name
@@ -276,7 +288,7 @@ def test_go_amizone_is_off_by_default(core):
 
 # ---- the pending policy and its one apply command ---------------------------------------------------------------------
 def test_pending_policy_only_adds_and_never_moves_a_tool():
-    policy = (ROOT / "config" / "policy.yaml").read_text(encoding="utf-8")
+    policy = without_pending((ROOT / "config" / "policy.yaml").read_text(encoding="utf-8"))
     pending = yaml.safe_load((ROOT / "config" / "policy_pending.yaml").read_text(encoding="utf-8"))
     new, changes = merge(policy, pending)
     doc = yaml.safe_load(new)
@@ -287,3 +299,14 @@ def test_pending_policy_only_adds_and_never_moves_a_tool():
         merge(policy, {"add": {"auto": {"send_whatsapp": "would loosen a confirm-tier tool"}}})
     for v in pending["add"].values():
         assert all(isinstance(r, str) and len(r) > 10 for r in v.values())      # a one-line reason for each
+
+
+def test_a_pending_tool_says_how_to_apply_it(core):
+    # bug found 2026-12-06: a new tool waiting for the PIN was reported as "never allowed by policy"
+    core.paths.policy_file.write_text(without_pending(core.paths.policy_file.read_text(encoding="utf-8")),
+                                      encoding="utf-8")
+    core.policy.reload()
+    import shutil
+    shutil.copy(ROOT / "config" / "policy_pending.yaml", core.paths.root / "config" / "policy_pending.yaml")
+    r = core.gate.call("amizone_login_fill", {}, origin="user")
+    assert not r["ok"] and "apply_policy_pending.py" in text(r) and "never allowed" not in text(r)

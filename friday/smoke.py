@@ -106,6 +106,9 @@ def run(only: list[str] | None = None, quick: bool = False) -> list[tuple[str, s
     checks = smoke_checks.CHECKS + ([] if quick else smoke_live.CHECKS)
     with tempfile.TemporaryDirectory(prefix="friday-smoke-", ignore_cleanup_errors=True) as tmp:
         core = Friday(sandbox(Path(tmp)), start_worker=False)
+        from friday import prefs                      # Round 10: the same result on battery or plugged in
+        prefs.set_pref(core, "power.profile", "balanced")
+        prefs.set_pref(core, "local.eco_on_battery", False)
         try:
             for name, fn in checks:
                 if not only or name in only:

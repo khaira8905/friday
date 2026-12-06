@@ -56,6 +56,7 @@ EXTRA = {
     # Phase 49: local models
     "local.routing": lambda v: bool(v),
     "local.npu": lambda v: bool(v),
+    "local.eco_on_battery": lambda v: bool(v),
     # Phase 50: Amizone through the extension
     "amizone.sync_times": lambda v: _times(v),
     "amizone.weekly": lambda v: _weekly(v),

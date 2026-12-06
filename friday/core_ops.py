@@ -75,7 +75,7 @@ class CoreOps:
 
         from friday.features import desk, store
         store.announce_due(self)
-        bt = str(self.settings.get("briefing.time", "") or "")
+        bt = "" if self.settings.get("brief.morning", "08:00") else str(self.settings.get("briefing.time", "") or "")
         today = datetime.now().strftime("%Y-%m-%d")
         if bt and datetime.now().strftime("%H:%M") >= bt.zfill(5) and self.state.get("briefing_day") != today:
             self.state.set("briefing_day", today)

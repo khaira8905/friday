@@ -68,6 +68,11 @@ def main() -> int:
     log_file = open(core.paths.logs / "daemon.log", "a", encoding="utf-8", buffering=1)
     sys.stderr = console.Tee(sys.__stderr__, log_file) if console.enabled() else log_file  # pythonw has no console
     print(f"--- start {time.ctime()}", file=sys.stderr)
+    import faulthandler                       # 2026-12-06: a native crash (e.g. in the audio library) leaves every
+    faulthandler.enable(file=log_file, all_threads=True)   # thread's stack in daemon.log instead of vanishing
+    if core.state.get("clean_exit") is False:  # the previous run stopped without a clean quit (crash or killed)
+        core.system_note("Friday restarted", "Friday stopped unexpectedly and the watchdog restarted it. Details are in "
+                         "logs/daemon.log; bring them to the guardian if it keeps happening.", important=True)
     try:   # Phase 48: panels, WebView2, Ollama and helpers left from earlier runs (Friday's own only)
         from friday import cleanup
         n = cleanup.run(paths.root, paths.run_dir, paths.runtime / "panel-webview")

@@ -1,4 +1,4 @@
-"""Guardian tool: Friday's idle CPU, wake-ups and RAM in each power profile (Phase 48 finish step).
+r"""Guardian tool: Friday's idle CPU, wake-ups and RAM in each power profile (Phase 48 finish step).
 
 For each profile: quit Friday, set `power.profile` in data/state.json (Friday is stopped, so nothing races the write),
 start Friday, let it settle, measure 60 s with friday.perf, and print one line. Ends with Friday running in `auto`.

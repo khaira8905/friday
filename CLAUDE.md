@@ -73,6 +73,13 @@ This folder is Friday, a personal Windows desktop agent. `FRIDAY_SPEC.md` is the
     New Round 10 tools have no policy line until the user applies `config/policy_pending.yaml`
     (`scripts/apply_policy_pending.py`, PIN, adds only). The guardian's `tools/keep_awake.py` is not part of Friday.
 
+15. The Friday button on Amizone (2026-12-06, user request): the extension has exactly one content script, `button.js`,
+    on `https://s.amizone.net/*` only (top frame). It acts only on a real click (`event.isTrusted`), reads nothing on the
+    page but whether a password box or a human check is showing, and may send only `button` / `shareProgress`
+    (background.js refuses anything else from a page). The host's `wake` message carries nothing but its kind; it only
+    shows Friday's Amizone tab or starts `pythonw -m friday` (`friday/amizone/wake.py`). Showing or starting Friday
+    approves nothing (`tests/test_amizone_button.py`).
+
 ## Policy summary (`config/policy.yaml`)
 
 - Read zones: Documents, Downloads, Desktop. Write zones: `Downloads\Friday`, `{FridayData}` (`%USERPROFILE%\FridayData`:

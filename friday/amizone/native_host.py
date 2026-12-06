@@ -93,6 +93,13 @@ def _handle(msg: dict, runtime: Path, wait: float) -> dict | None:
                 "status": _public_status(inbox.status(runtime))}
     if msg["kind"] == "status":
         return {"ok": True, "friday_running": inbox.running(), "status": _public_status(inbox.status(runtime))}
+    if msg["kind"] == "wake":                              # the Friday button on an Amizone page (2026-12-06)
+        from friday.amizone import wake
+        out = wake.wake(runtime / "run")
+        _log(runtime, "wake: " + ("Friday shown" if out.get("friday_running") else "Friday started"
+                                  if out.get("started") else "Friday is starting" if out.get("starting")
+                                  else f"failed: {out.get('error', '')}"))
+        return out
     snap = pages.snapshot(msg)
     if not snap:
         return {"ok": True, "page_type": msg["page_type"], "counts": {}, "queued": False,

@@ -256,6 +256,9 @@ def main() -> int:
         threading.Thread(target=lambda: (quitmod.wait(quit_handle), quit_all()), daemon=True,
                          name="friday-quit").start()
     instance.listen(core.paths.run_dir, lambda tab: panel.open(user=True, tab=tab), quit_event)  # 2nd start
+    asked_tab = instance.read_request(core.paths.run_dir, max_age=120)   # 2026-12-06: the Amizone button started us
+    if asked_tab:
+        panel.open(user=True, tab=asked_tab)
     from friday.amizone import inbox as amizone_inbox
     amizone_inbox.listen(core, quit_event)       # Phase 36: pages from the Friday for Amizone extension
     from friday.amizone import autosync, weekly

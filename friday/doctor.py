@@ -39,7 +39,14 @@ def run(core) -> list[tuple[str, str, str]]:
         v.set("doctor_check", "ok")
         ok = v.get("doctor_check") == "ok"
         v.delete("doctor_check")
-        return ("PASS" if ok else "FAIL"), "Windows Credential Manager read/write"
+        if not ok:
+            return "FAIL", "Windows Credential Manager read/write"
+        gone = v.missing()                       # 2026-12-06: secrets removed outside Friday (e.g. a cleanup tool)
+        if gone:
+            from friday.vault import restore_hint
+            return "WARN", (f"{len(gone)} saved secret(s) are gone from Windows Credential Manager (removed outside "
+                            "Friday): " + "; ".join(f"{n}: {restore_hint(n)}" for n in gone))
+        return "PASS", "Windows Credential Manager read/write"
 
     def browsers():
         from friday.browser import BrowserMissing, find_brave
@@ -63,7 +70,7 @@ def run(core) -> list[tuple[str, str, str]]:
                 info = accounts.client(core, label).label_info("INBOX")
                 out.append(f"{label}/{accounts.backend(core, label)} ok ({info.get('messagesUnread', '?')} unread)")
             except Exception as e:  # noqa: BLE001
-                out.append(f"{label} FAILED ({str(e)[:60]})")
+                out.append(f"{label} FAILED ({str(e)[:120]})")
         return ("PASS" if all("ok" in o for o in out) else "FAIL"), "; ".join(out)
 
     def telegram():
@@ -114,8 +121,14 @@ def run(core) -> list[tuple[str, str, str]]:
         import time as _t
         from friday.amizone.sync import get
         v = core.services["vault"]
+        if get(core).extension_only():           # the Friday button / extension only: no saved login needed
+            last = get(core).store.meta("ext_last_sync")
+            if not last:
+                return "WARN", "extension only (no saved login needed); nothing shared yet: press the Friday button on Amizone"
+            return "PASS", f"extension only; last shared {(_t.time() - float(last)) / 3600:.0f} h ago"
         if not (v.has("amizone_username") and v.has("amizone_password")):
-            return "WARN", "not set up (python -m friday.amizone.setup)"
+            return "WARN", ("not set up (python -m friday.amizone.setup); with the Friday button on Amizone you don't "
+                            "need a saved login")
         st = get(core).status()
         if st["needs_user"]:
             return "WARN", f"needs you to log in once ({st['last_error']})"

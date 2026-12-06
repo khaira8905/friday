@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Friday for Amizone",
-  "version": "1.1.0",
-  "description": "Lets Friday on this laptop read your Amizone pages (attendance, courses, marks, timetable, assignments), sync them at the times you choose, and fill feedback forms for you to submit. Amizone only, no network calls.",
+  "version": "1.2.0",
+  "description": "A Friday button on Amizone pages: one click shares your attendance, courses, marks, timetable and assignments with Friday on this laptop and opens Friday. Also syncs at the times you choose and fills feedback forms for you to submit. Amizone only, no network calls.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1yP73t2DvMczWeRKC4uB1qLxZb25l/GOG5iLs0uDIDFYZxVjoprA8qj/BfP9ik3JzxTZFXH5UG3xl0Mghs6Dek6GLxc8AXNQafJJwF0lEV7YjyWrmNPRU6hdg6INZ8w9rrKoJvHM55rzZVaLZxgry4HtSKku+Qb0bkyvUuDa5P0zoTww2q+TbWxjLSMjVt52clxUWRvQYGvahrEreXKfPseEhFjS7rSVG9EvgFbeH7VkY0i/QQTcNrzi/6s5ujCfGX708UhxmS0x+SF6/aVLphdwP9ovFQwDgr48IDdvaspUfMGhpfCbzX/rCqgOvNseTSkG3hTADULzX1pG0uLkOwIDAQAB",
   "permissions": [
     "activeTab",
@@ -12,6 +12,14 @@
   ],
   "host_permissions": [
     "https://s.amizone.net/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://s.amizone.net/*"],
+      "js": ["button.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
   ],
   "background": {
     "service_worker": "background.js",

@@ -12,6 +12,7 @@ instructions.
      "notices": [{"id": "07B1E3FD-...", "title": "...", "date": ""}],
      "events": [{"day": "Mon", "time": "09:15 - 10:10", "text": "IT414 E1-309"}]}
     {"v": 1, "kind": "status"}          {"v": 1, "kind": "ping"}
+    {"v": 1, "kind": "wake"}            the Friday button: show Friday's Amizone tab, starting Friday if needed
 
 Phase 50 (the live port): any message may carry "rid" (the extension's request id, echoed in the reply), and
     {"v": 1, "kind": "hello", "version": "1.1.0"}
@@ -26,8 +27,8 @@ from urllib.parse import urlsplit
 
 MAX_BYTES = 512 * 1024
 HOSTS = ("s.amizone.net",)
-KINDS = ("page", "status", "ping", "hello", "result", "event")
-EVENTS = ("sync_started", "sync_done", "sync_failed", "logged_out", "challenge")
+KINDS = ("page", "status", "ping", "hello", "result", "event", "wake")   # wake: the Friday button (friday/amizone/wake.py)
+EVENTS = ("sync_started", "sync_done", "sync_failed", "logged_out", "challenge", "shared")   # shared: the Friday button
 COMMANDS = ("ping", "schedule", "sync", "open", "fill_login", "fill_feedback", "brief")
 ID_RX = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 KEY_RX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,39}$")
@@ -130,7 +131,7 @@ def validate(msg) -> dict:
     extra = set(msg) - {"v", "kind", "rid"} - fields.get(kind, set())
     if extra:
         raise Invalid(f"a {kind} message can't carry: {', '.join(sorted(extra))[:100]}")
-    if kind in ("status", "ping"):
+    if kind in ("status", "ping", "wake"):                 # wake carries nothing: the host always opens the Amizone tab
         return _rid(msg, {"v": 1, "kind": kind})
     if kind == "hello":
         return _rid(msg, {"v": 1, "kind": "hello", "version": _s(msg.get("version", ""), 20, "version")})

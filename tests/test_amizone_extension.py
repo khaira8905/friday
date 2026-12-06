@@ -30,9 +30,12 @@ def test_manifest_permissions_are_exactly_the_four_allowed():
     assert m["manifest_version"] == 3 and m["name"] == "Friday for Amizone"
     assert sorted(m["permissions"]) == ["activeTab", "alarms", "nativeMessaging", "scripting"]
     assert m["host_permissions"] == ["https://s.amizone.net/*"]
-    for k in ("optional_permissions", "optional_host_permissions", "content_scripts", "externally_connectable",
+    for k in ("optional_permissions", "optional_host_permissions", "externally_connectable",
               "web_accessible_resources", "update_url", "sandbox"):
         assert k not in m, k
+    # 2026-12-06 (user request): exactly one content script, the Friday button, on Amizone pages only, top frame only
+    assert m["content_scripts"] == [{"matches": ["https://s.amizone.net/*"], "js": ["button.js"],
+                                     "run_at": "document_idle", "all_frames": False}]
     csp = m["content_security_policy"]["extension_pages"]
     assert "script-src 'self'" in csp and "connect-src 'none'" in csp and "http" not in csp
 

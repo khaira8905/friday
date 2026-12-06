@@ -141,4 +141,4 @@ def test_orb_draws_the_dot():
     assert o.rec_overlay(img) is img
     o.set_recording_dot(True)
     out = o.rec_overlay(img)
-    assert any(px[0] > 200 and px[1] < 60 for px in out.getdata())
+    assert any(px[0] > 200 and px[1] < 60 for px in (out.get_flattened_data() if hasattr(out, "get_flattened_data") else out.getdata()))

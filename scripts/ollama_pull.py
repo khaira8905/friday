@@ -29,6 +29,7 @@ def main(argv: list[str]) -> int:
             if port_open(HOST):
                 break
             time.sleep(0.25)
+    failed = 0
     try:
         for m in models:
             req = urllib.request.Request(HOST + "/api/pull", data=json.dumps({"model": m, "stream": True}).encode(),
@@ -40,9 +41,11 @@ def main(argv: list[str]) -> int:
                     total = max(total, int(d.get("total") or 0))
                     if total > max_gb * 2 ** 30:
                         print(f"{m}: {total / 2 ** 30:.2f} GB is over the {max_gb} GB limit; stopped", flush=True)
+                        failed += 1
                         break
                     if d.get("error"):
                         print(f"{m}: {d['error']}", flush=True)
+                        failed += 1
                         break
                     if d.get("status") == "success":
                         print(f"{m}: pulled ({total / 2 ** 30:.2f} GB)", flush=True)
@@ -57,7 +60,7 @@ def main(argv: list[str]) -> int:
                     p.terminate()
                 except psutil.Error:
                     pass
-    return 0
+    return 1 if failed else 0          # 2026-12-06: a failed pull used to exit 0
 
 
 if __name__ == "__main__":

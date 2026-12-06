@@ -34,6 +34,19 @@ def check_name(name: str) -> str:
     return name
 
 
+RESTORE = {"telegram_pin_hash": "python -m friday.telegram.pin set",
+           "amizone_username": "python -m friday.amizone.setup (or use the Friday button: no saved login needed)",
+           "amizone_password": "python -m friday.amizone.setup (or use the Friday button: no saved login needed)",
+           "gmail_client": "only for Google sign-in: python -m friday.gmail.setup --label personal (IMAP doesn't need it)"}
+
+
+def restore_hint(name: str) -> str:
+    """The command that puts a missing secret back (the user types it; values are asked for hidden)."""
+    if name.startswith("gmail_app_password_"):
+        return f"python -m friday.gmail.setup --label {name[len('gmail_app_password_'):]} --imap"
+    return RESTORE.get(name, f"python -m friday.vault set {name}")
+
+
 def mask(text: str) -> str:
     return KEY_RX.sub("[secret hidden — use vault_store_from_page to save it]", text or "")
 
@@ -59,6 +72,11 @@ class Vault:
         names = self.names()
         if name not in names:
             self.state.set("vault_names", names + [name])
+
+    def missing(self) -> list[str]:
+        """Names Friday saved that Windows Credential Manager no longer has (removed outside Friday, e.g. by a cleanup
+        tool; seen 2026-12-06). Names only, never values."""
+        return [n for n in self.names() if not self.has(n)]
 
     def delete(self, name: str) -> bool:
         try:

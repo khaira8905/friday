@@ -96,9 +96,12 @@ class Bridge:
         core.audit.log("amizone_ext_event", {"event": event}, "-", "auto", detail[:200], origin="system")
         from friday.amizone.sync import get
         store = get(core).store
-        if event == "sync_done":
+        if event in ("sync_done", "shared"):
             store.set_meta("ext_last_sync", time.time())
             store.set_meta("ext_problem", None)
+            if event == "shared":                          # the Friday button (2026-12-06): the user asked, so say so
+                core.notify("Amizone shared", f"{detail}. Attendance, deadlines and the bunk counter are in the "
+                            "Amizone tab.", kind="amizone")
         elif event == "sync_failed":
             store.set_meta("last_error", f"extension sync failed: {detail}"[:300])
         elif event == "logged_out":

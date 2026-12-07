@@ -15,3 +15,67 @@ trusted_domains.yaml
 # graphify knowledge-graph output (regenerated with /graphify)
 graphify-out/
 tools/go-amizone/
+
+# Secrets: never committed (Friday keeps real secrets in Windows Credential Manager)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+credentials*.json
+client_secret*.json
+service-account*.json
+token.json
+secrets.*
+*.secret
+.netrc
+.npmrc
+.pypirc
+
+# Virtual environments
+venv/
+.venv*/
+env/
+ENV/
+
+# Dependencies, caches and build output
+node_modules/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Logs
+*.log
+
+# Large model and audio files
+models/
+*.onnx
+*.tflite
+*.gguf
+*.ggml
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.h5
+*.wav
+*.mp3
+*.ogg
+*.flac
+*.m4a
+*.aac
+*.opus

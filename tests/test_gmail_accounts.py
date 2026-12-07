@@ -16,8 +16,8 @@ from tests.fake_gmail import FakeGmail
 
 @pytest.fixture
 def two(core):
-    personal = FakeGmail(refresh="refresh-personal", address="[email removed]")
-    academic = FakeGmail(refresh="refresh-academic", address="[email removed]")
+    personal = FakeGmail(refresh="refresh-personal", address="personal@example.com")
+    academic = FakeGmail(refresh="refresh-academic", address="academic@example.com")
     vault = core.services["vault"]
     vault.set("gmail_client", json.dumps({"client_id": "cid", "client_secret": "cs"}))
     for label, fake in (("personal", personal), ("academic", academic)):
@@ -62,15 +62,15 @@ def test_search_both_tags_results_and_ids(core, two):
 def test_named_account_only(core, two):
     personal, academic = two
     out = text(call(core, "gmail_summary", account="academic"))
-    assert out.startswith("[academic] [email removed]") and "[personal]" not in out
+    assert out.startswith("[academic] academic@example.com") and "[personal]" not in out
     assert personal.token_calls == 0
-    assert "khaira8905" in text(call(core, "gmail_summary", account="[email removed]"))   # by address
+    assert "personal@example.com" in text(call(core, "gmail_summary", account="personal@example.com"))   # by address
 
 
 def test_reply_goes_out_from_the_receiving_account(core, two):
     personal, academic = two
     p, r = decide(core, "gmail_send", reply_to_message_id="academic/a2", body="Attached, thanks.")
-    assert p["payload"]["From"].startswith("[email removed]") and r["ok"]
+    assert p["payload"]["From"].startswith("academic@example.com") and r["ok"]
     assert len(academic.sent) == 1 and not personal.sent
     assert academic.sent[0]["msg"]["Subject"] == "Re: Thesis draft"
 
@@ -78,9 +78,9 @@ def test_reply_goes_out_from_the_receiving_account(core, two):
 def test_new_mail_defaults_to_personal_unless_named(core, two):
     personal, academic = two
     p, _ = decide(core, "gmail_send", to="rao@uni.example", subject="Hi", body="x")
-    assert p["payload"]["From"] == "[email removed]  (personal)" and len(personal.sent) == 1
+    assert p["payload"]["From"] == "personal@example.com  (personal)" and len(personal.sent) == 1
     p, _ = decide(core, "gmail_send", account="academic", to="rao@uni.example", subject="Hi", body="x")
-    assert p["payload"]["From"].startswith("[email removed]") and len(academic.sent) == 1
+    assert p["payload"]["From"].startswith("academic@example.com") and len(academic.sent) == 1
 
 
 def test_conflicting_account_for_a_reply_is_refused(core, two):
@@ -99,7 +99,7 @@ def test_contact_preferred_account_used_for_email(core, two):
     contacts(core).save_all([{"name": "Prof Rao", "nicknames": ["professor"], "email": "rao@uni.example",
                               "email_account": "academic"}])
     p, r = decide(core, "send_message", to="professor", text="Draft attached")
-    assert p["payload"]["From"].startswith("[email removed]") and len(academic.sent) == 1
+    assert p["payload"]["From"].startswith("academic@example.com") and len(academic.sent) == 1
 
 
 def test_disconnect_removes_only_that_account(core, two):

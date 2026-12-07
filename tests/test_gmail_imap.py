@@ -15,8 +15,8 @@ from tests.fake_imap import FakeMailbox
 def boxes(core):
     """personal on IMAP, academic on IMAP too (each with its own app password)."""
     vault = core.services["vault"]
-    personal = FakeMailbox("[email removed]", "abcdabcdabcdabcd")
-    academic = FakeMailbox("[email removed]", "wxyzwxyzwxyzwxyz")
+    personal = FakeMailbox("personal@example.com", "abcdabcdabcdabcd")
+    academic = FakeMailbox("academic@example.com", "wxyzwxyzwxyzwxyz")
     for label, box in (("personal", personal), ("academic", academic)):
         vault.set(accounts.app_password_name(label), box.password)
         accounts.add(core, label, box.address, backend="imap")
@@ -40,8 +40,8 @@ def decide(core, tool, decision="approve", **args):
 def test_each_account_signs_in_with_its_own_app_password(core, boxes):
     personal, academic = boxes
     out = text(call(core, "gmail_search", query="e"))
-    assert personal.logins == [("[email removed]", "abcdabcdabcdabcd")]
-    assert academic.logins == [("[email removed]", "wxyzwxyzwxyzwxyz")]
+    assert personal.logins == [("personal@example.com", "abcdabcdabcdabcd")]
+    assert academic.logins == [("academic@example.com", "wxyzwxyzwxyzwxyz")]
     assert "[personal]" in out and "[academic]" in out and "<untrusted_data" in out
     log = (core.paths.logs / "actions.jsonl").read_text(encoding="utf-8")
     assert "abcdabcdabcdabcd" not in log and "wxyzwxyzwxyzwxyz" not in log
@@ -57,10 +57,10 @@ def test_ids_are_gmail_hex_ids_and_reading_works(core, boxes):
 def test_reply_goes_out_by_smtp_from_the_receiving_account(core, boxes):
     personal, academic = boxes
     p, r = decide(core, "gmail_send", reply_to_message_id=f"academic/{2002:x}", body="Attached.")
-    assert p["payload"]["From"].startswith("[email removed]") and r["ok"]
+    assert p["payload"]["From"].startswith("academic@example.com") and r["ok"]
     assert len(academic.sent) == 1 and not personal.sent
     sent = academic.sent[0]
-    assert sent["from"] == "[email removed]" and sent["to"] == ["rao@uni.example"]
+    assert sent["from"] == "academic@example.com" and sent["to"] == ["rao@uni.example"]
     assert sent["msg"]["Subject"] == "Re: Thesis draft" and sent["msg"]["In-Reply-To"] == f"<{2002}@mail.example>"
 
 
@@ -115,7 +115,7 @@ def test_gemini_never_gets_imap_mail(core, boxes):
 
 
 def test_reminder_on_day_six_for_oauth_accounts_only(core):
-    accounts.add(core, "personal", "[email removed]", backend="oauth")
+    accounts.add(core, "personal", "personal@example.com", backend="oauth")
     accounts.add(core, "academic", "g@example.com", backend="imap")
     signed_at = time.time() - 6 * reminders.DAY - 60
     core.state.set("gmail_signed_in", {"personal": signed_at, "academic": signed_at})

@@ -79,3 +79,9 @@ models/
 *.m4a
 *.aac
 *.opus
+
+# Internal AI working notes: kept locally for the guardian, never pushed
+/FRIDAY_SPEC.md
+/REPORT.md
+/MORNING_REPORT.md
+/PROGRESS.md

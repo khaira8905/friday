@@ -7,7 +7,9 @@ tracks university deadlines. It asks before anything risky, and it can never cha
 > **Status:** built and used on my own laptop since October 2026. Windows 10/11 only.
 > Setup and every command are in [docs/USAGE.md](docs/USAGE.md).
 
-<!-- Demo GIF: add assets/demo.gif here -->
+![Friday demo: a typed command makes Friday open arXiv in its own Chrome and click Search, then an Approve / Edit / Reject card asks before it types, and Friday reports back](assets/demo.gif)
+
+Full demo video (68 s, real screen recording): [assets/friday-demo.mp4](assets/friday-demo.mp4)
 
 ---
 

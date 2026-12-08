@@ -7,9 +7,10 @@ tracks university deadlines. It asks before anything risky, and it can never cha
 > **Status:** built and used on my own laptop since October 2026. Windows 10/11 only.
 > Setup and every command are in [docs/USAGE.md](docs/USAGE.md).
 
-![Friday demo: a typed command makes Friday open arXiv in its own Chrome and click Search, then an Approve / Edit / Reject card asks before it types, and Friday reports back](assets/demo.gif)
+![Friday demo (animated walkthrough): Friday asks before it sends a WhatsApp message, checks Amizone attendance, sets a reminder from the phone, and answers a spoken question](assets/demo.gif)
 
-Full demo video (68 s, real screen recording): [assets/friday-demo.mp4](assets/friday-demo.mp4)
+Full demo video (64 s: an animated walkthrough of WhatsApp, voice notes, email, Amizone, phone control and voice,
+then 12 s of real screen recording): [assets/friday-demo.mp4](assets/friday-demo.mp4)
 
 ---
 
